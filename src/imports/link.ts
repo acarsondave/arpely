@@ -6,7 +6,8 @@ import type { Hello } from './helperTypes';
 const API = 1;
 const NEEDS_API = 1;
 const PORTS = [47631, 47632, 47633];
-const ANSWER_MS = 4000;
+/** Long, because a computer busy with a lesson can be slow to answer. Where nothing runs, the browser knows at once. */
+const ANSWER_MS = 10_000;
 /** Looking up a playlist and trying an AI's key wait for someone else's server. */
 const SLOW = /^(playlist|ai)\b/;
 const SLOW_MS = 100_000;
@@ -25,8 +26,11 @@ export class HelperSaid extends Error {
 /** Nothing answered. */
 export class NoHelper extends Error {}
 
-/** `computer` gave the secret, `before` are the ids it had when the helper was installed earlier, and `pairing` is a question still open in its window. */
-type Known = { port?: number; secret?: string; computer?: string; before?: string[]; pairing?: string };
+/**
+ * `computer` gave the secret, `before` are the ids it had when the helper was installed earlier, and `pairing` is a question
+ * still open in its window. `stranger`: the helper found at `port` is another one, so the secret is not for it.
+ */
+type Known = { port?: number; stranger?: boolean; secret?: string; computer?: string; before?: string[]; pairing?: string };
 /** Kept here too, so a tab with storage turned off still works until it closes. */
 let held: Known = {};
 export function known(): Known {
@@ -49,7 +53,7 @@ export const connected = () => !!known().secret;
 /** Let in by this helper. A browser stays on its computer, so another id than last time is the same computer with the helper installed again. */
 export function letIn(secret: string, computer: string) {
   const { computer: last, before = [] } = known();
-  remember({ secret, computer, pairing: undefined, before: last && last !== computer ? [...before, last] : before });
+  remember({ secret, computer, stranger: undefined, pairing: undefined, before: last && last !== computer ? [...before, last] : before });
 }
 
 async function send(port: number, method: string, path: string, { body, secret, ms }: { body?: unknown; secret?: string; ms: number }): Promise<unknown> {
@@ -79,7 +83,11 @@ async function send(port: number, method: string, path: string, { body, secret, 
 }
 
 /** One request to the helper that was found last. */
-export const ask = <T>(method: string, path: string, body?: unknown) => send(known().port ?? 0, method, path, { body, secret: known().secret, ms: SLOW.test(path) ? SLOW_MS : ANSWER_MS }) as Promise<T>;
+export async function ask<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const { port, secret, stranger } = known();
+  if (!port) throw new NoHelper('None was ever found');
+  return (await send(port, method, path, { body, secret: stranger ? undefined : secret, ms: SLOW.test(path) ? SLOW_MS : ANSWER_MS })) as T;
+}
 
 async function greet(port: number, ms: number, secret?: string): Promise<Hello | null> {
   try {
@@ -96,19 +104,23 @@ async function greet(port: number, ms: number, secret?: string): Promise<Hello |
  * computer can have one running too, so the one that let this browser in goes first, and only that one is shown the secret.
  */
 export async function find(ms = ANSWER_MS): Promise<Hello | null> {
-  const { port: last, secret, computer } = known();
+  const { port: last, stranger: was = false, secret, computer } = known();
+  const found = (port: number, stranger: boolean) => {
+    if (port !== last || stranger !== was) remember({ port, stranger: stranger || undefined });
+  };
   let other: { port: number; hello: Hello } | null = null;
   for (const port of new Set([...(last ? [last] : []), ...PORTS])) {
     const stranger = await greet(port, ms);
-    if (!stranger) continue;
-    const hello = secret && stranger.computer.id === computer ? ((await greet(port, ms, secret)) ?? stranger) : stranger;
+    // Ours going quiet between the two is no answer, not a no.
+    const hello = stranger && secret && stranger.computer.id === computer ? await greet(port, ms, secret) : stranger;
+    if (!hello) continue;
     if (hello.paired) {
-      if (port !== last) remember({ port });
+      found(port, false);
       return hello;
     }
     other ??= { port, hello };
   }
-  if (other && other.port !== last) remember({ port: other.port });
+  if (other) found(other.port, !!secret && other.hello.computer.id !== computer);
   return other?.hello ?? null;
 }
 

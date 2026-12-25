@@ -16,7 +16,7 @@ const HELPER = [47631, 47632, 47633].map((port) => `http://127.0.0.1:${port}`).j
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy':
-    `default-src 'self'; script-src 'self' ${YOUTUBE_SCRIPTS}; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${ACCOUNT_HOSTS} ${HELPER}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
+    `default-src 'self'; script-src 'self' ${YOUTUBE_SCRIPTS}; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; media-src 'self' blob:; connect-src 'self' ${ACCOUNT_HOSTS} ${HELPER} https://www.youtube.com/oembed; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'microphone=(self), camera=(self), geolocation=()',

@@ -10,7 +10,7 @@ import { showSaved } from './savedSongs';
  */
 
 /** Later than whatever it follows, even if that device's clock runs ahead. */
-const after = (r: { updatedAt: number } | undefined) => Math.max(Date.now(), (r?.updatedAt ?? 0) + 1);
+export const after = (r: { updatedAt: number } | undefined) => Math.max(Date.now(), (r?.updatedAt ?? 0) + 1);
 
 /** The record of a lesson whose song was deleted, so no computer that still offers it, on any device, brings it back. */
 export const removedRecord = (l: LessonSong, record: ImportRecord | undefined): ImportRecord => ({

@@ -39,6 +39,10 @@ const SONG_PARAM = 'song';
 const TIMING_PARAM = 'timing';
 const EDIT_PARAM = 'edit';
 const NEW_PARAM = 'new';
+const IMPORTS_PARAM = 'imports';
+/** What can be open over the imports list. */
+const IMPORTS_DIALOGS = ['add', 'setup', 'ai', 'settings'] as const;
+export type ImportsDialog = (typeof IMPORTS_DIALOGS)[number];
 /** Ids of songs written on this device; they live in IndexedDB, so the catalogue can't resolve them. */
 export const MINE_PREFIX = 'my-';
 
@@ -55,6 +59,7 @@ function songParam(search: string): string | null {
 export type SongsView =
   | { kind: 'library' }
   | { kind: 'new' }
+  | { kind: 'imports'; dialog: ImportsDialog | null }
   | { kind: 'song' | 'timing' | 'edit'; song: Song<ChordName> }
   | { kind: 'missing'; id: string }
   /** A song of the reader's own: the page waits for the stored list before it knows if it exists. */
@@ -63,6 +68,8 @@ export type SongsView =
 export function songsView(search: string): SongsView {
   const params = new URLSearchParams(search);
   const id = songParam(search);
+  const imports = params.get(IMPORTS_PARAM);
+  if (id === null && imports !== null) return { kind: 'imports', dialog: IMPORTS_DIALOGS.find((d) => d === imports) ?? null };
   if (id === null) return { kind: params.has(NEW_PARAM) ? 'new' : 'library' };
   const open = params.has(EDIT_PARAM) ? 'edit' : params.has(TIMING_PARAM) ? 'timing' : 'song';
   if (id.startsWith(MINE_PREFIX)) return { kind: 'mine', id, open };
@@ -76,6 +83,8 @@ export const songPath = (id: string) => `${APP_PATHS.songs}?${SONG_PARAM}=${enco
 export const timingPath = (id: string) => `${songPath(id)}&${TIMING_PARAM}`;
 /** The chart editor: `?song=<id>&edit` for any song, `?new` for a blank one. */
 export const editPath = (id: string) => `${songPath(id)}&${EDIT_PARAM}`;
+/** The lessons on their way to being songs, with one of its dialogs open. */
+export const importsPath = (dialog?: ImportsDialog) => `${APP_PATHS.songs}?${IMPORTS_PARAM}${dialog ? `=${dialog}` : ''}`;
 export const newSongPath = `${APP_PATHS.songs}?${NEW_PARAM}`;
 
 /** The chart's length at full tempo, as the inspector and the scrubber print it. */

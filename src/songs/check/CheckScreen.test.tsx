@@ -113,7 +113,18 @@ it('doesn’t bring back a song deleted elsewhere', async () => {
   await (await appDb()).commit([{ store: 'songs', key: song.id }]);
   await key({ key: 'Enter' });
   await vi.waitFor(() => expect(heading()).toBeUndefined());
+  expect(page.el.textContent).toContain('This one is not here any more');
   expect(await stored(song.id)).toBeUndefined();
+}, SLOW);
+
+it('doesn’t call a song you delete here removed elsewhere', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })); // A phone, where the confirm is inline.
+  const song = await open(jolene);
+  await press('Delete song');
+  await press('Delete');
+  await vi.waitFor(async () => expect(await stored(song.id)).toBeUndefined());
+  expect(page.el.textContent).not.toContain('This one is not here any more');
+  vi.unstubAllGlobals();
 }, SLOW);
 
 it('still lets a hand-made song’s draft bring its song back', async () => {

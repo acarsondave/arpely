@@ -28,7 +28,7 @@ export function App() {
   const search = useSearch();
   const screen = useScreen(route?.id);
   const shown = route ? screen(search) : NOT_FOUND;
-  const title = route?.title ?? 'Not found';
+  const title = shown.title ?? route?.title ?? 'Not found';
   const library = useLibrary();
   // Only Today opens first-run setup, so a deep link to Settings or Songs still lands where it points.
   const onboarding = route?.id === 'today' && needsOnboarding(library);

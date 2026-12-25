@@ -1,7 +1,8 @@
 import { libraryHandedOver, libraryOwner } from '../account/deviceOwner';
 import { allImports, noteProgress, storeReading } from '../plan/imports';
 import { ReadingError } from '../plan/reading';
-import type { HelperState } from './helperTypes';
+import { failureOf, StorageError, type StorageFailure } from '../store/tx';
+import type { HelperState, Job } from './helperTypes';
 import { ask, find, fitOf, HelperSaid, known, NoHelper, type Fit } from './link';
 import { reconcile } from './reconcile';
 
@@ -15,6 +16,8 @@ export type Ready = {
   computer: { id: string; name: string };
   /** Lessons that can't be handed over, or taken in by this version. */
   damaged: ReadonlySet<string>;
+  /** Why this browser couldn't store what the helper said or finished. The helper keeps it, and the next round tries again. */
+  unsaved: StorageFailure | null;
 };
 export type Round = { reach: 'absent' | Exclude<Fit, 'ready'> } | Ready;
 
@@ -60,8 +63,10 @@ export async function round(ms?: number): Promise<Round | null> {
 
   const hear = async () => {
     const state = await ask<HelperState | null>('GET', `state?${whose}`);
-    if (!Array.isArray(state?.jobs) || !state.ai) throw new HelperSaid('broken');
-    return state;
+    if (!Array.isArray(state?.jobs) || !state.ai || state.jobs.some((j) => !(j as Job | null)?.id)) throw new HelperSaid('broken');
+    // One lesson with something missing must not take the page down with it.
+    const jobs = (state.jobs as Partial<Job>[]).map((j) => ({ ...j, workedSeconds: j.workedSeconds ?? 0, steps: j.steps ?? [], found: j.found ?? {} }) as Job);
+    return { ...state, jobs };
   };
   /** Stored first, told after: a page closed between the two finds the lesson offered again, and recognises it. */
   const collect = async (id: string) => {
@@ -75,6 +80,19 @@ export async function round(ms?: number): Promise<Round | null> {
   };
 
   try {
+    let unsaved: StorageFailure | null = null;
+    /** A full browser must not hide how far the lessons are. */
+    const store = async (run: () => Promise<unknown>) => {
+      try {
+        await run();
+      } catch (err) {
+        // A write can also be turned down on the spot, before the store has put it in its own terms.
+        const why = err instanceof StorageError ? err.failure : failureOf(err);
+        if (!(err instanceof StorageError) && why !== 'quota') throw err;
+        unsaved = why;
+        console.error('Imports: this browser could not store what the helper said', err);
+      }
+    };
     // The first sign-in here takes the signed-out library's lessons with it, as it does the practice.
     if (was) {
       await ask('POST', 'take', { from: was, to: me });
@@ -84,14 +102,14 @@ export async function round(ms?: number): Promise<Round | null> {
     const records = await allImports();
     if (!ours()) return null;
     const { add: missing, stop, collect: read, letGo, order, records: news } = reconcile(records, state, { ...computer, before: known().before }, Date.now());
-    await noteProgress(news, ours);
-    for (const lesson of missing) await each(lesson.id, () => add(lesson));
+    await store(() => noteProgress(news, ours));
+    for (const lesson of missing) await each(lesson.id, () => store(() => add(lesson)));
     for (const id of stop) await each(id, () => ask('DELETE', `jobs/${id}?${whose}`));
     for (const id of letGo) await each(id, () => ask('POST', `jobs/${id}/stored`, { owner: me }));
     if (order) await each('order', () => ask('PUT', 'order', { owner: me, ids: order }));
-    for (const id of read) await each(id, () => collect(id));
+    for (const id of read) await each(id, () => store(() => collect(id)));
     if (missing.length || stop.length || letGo.length || order || read.length) state = await hear();
-    return ours() ? { reach: 'ready', me, state, computer, damaged } : null;
+    return ours() ? { reach: 'ready', me, state, computer, damaged, unsaved } : null;
   } catch (err) {
     if (err instanceof HelperSaid && err.code === 'unpaired') return { reach: 'unpaired' };
     if (err instanceof HelperSaid) console.error('Imports: the helper gave an answer that makes no sense', err);

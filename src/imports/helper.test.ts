@@ -100,18 +100,18 @@ it('connects though a look goes unanswered, and in a browser that keeps nothing'
   await done;
 });
 
-it('goes on waiting for the helper’s window after a reload', async () => {
-  localStorage.setItem('arpely.helper', JSON.stringify({ port: 47631, pairing: 'p1' }));
+it.each([{}, { secret: 'old', computer: 'before' }])('goes on waiting for the helper’s window after a reload, whatever it had before: %o', async (had) => {
+  localStorage.setItem('arpely.helper', JSON.stringify({ port: 47631, pairing: 'p1', ...had }));
   let state = 'waiting';
   answers = (path) => (path === 'hello' ? HELLO : state === 'waiting' ? { state } : { state, secret: 's' });
   const { startHelper, viewNow } = await import('./helper');
-  const { connected } = await import('./link');
+  const { known } = await import('./link');
   startHelper();
   await vi.advanceTimersByTimeAsync(3000);
   expect(viewNow().pairing).toBe('waiting');
   state = 'allowed';
   await vi.advanceTimersByTimeAsync(3000);
-  expect(connected()).toBe(true);
+  expect(known()).toMatchObject({ secret: 's', computer: 'pc' });
   expect(asked.some((u) => u.endsWith('/pair'))).toBe(false);
 });
 
@@ -146,4 +146,64 @@ it('asks more often while someone is looking', async () => {
   expect(asked.length).toBeGreaterThanOrEqual(4);
   leave();
   stop();
+});
+
+it('doesn’t ask the person again when a helper that knows this browser was only closed', async () => {
+  localStorage.setItem('arpely.helper', JSON.stringify({ secret: 's', computer: 'pc' }));
+  const paths: string[] = [];
+  answers = (path) => (paths.push(path), path === 'hello' ? { ...HELLO, paired: true } : { error: 'broken' });
+  const { connect, viewNow } = await import('./helper');
+  await connect('Chrome');
+  expect(paths.filter((p) => p.startsWith('pair'))).toEqual([]);
+  expect(viewNow().pairing).toBe('no');
+});
+
+it.each([
+  [{ api: 0 }, 'old'],
+  [{ needsApi: 2 }, 'ahead'],
+])('says so before asking to connect to a helper it can’t work with: %o is %s', async (change, is) => {
+  const paths: string[] = [];
+  answers = (path) => (paths.push(path), { ...HELLO, ...change });
+  const { connect, viewNow } = await import('./helper');
+  await connect('Chrome');
+  expect([viewNow().reach, viewNow().pairing, paths.includes('pair')]).toEqual([is, 'no', false]);
+});
+
+it.each([
+  ['pair', {}],
+  ['pair/p1', {}],
+  ['pair/p1', { state: 'allowed' }],
+])('says so when the answer to %s makes no sense: %o', async (at, answer) => {
+  answers = (path) => (path === 'hello' ? HELLO : path === at ? answer : { pairing: 'p1' });
+  const { connect, viewNow } = await import('./helper');
+  const { connected } = await import('./link');
+  await connect('Chrome');
+  expect([viewNow().pairing, connected()]).toEqual(['failed', false]);
+});
+
+it('asks nothing of a helper that was never found', async () => {
+  const { ask, NoHelper } = await import('./link');
+  await expect(ask('GET', 'ai/choices')).rejects.toBeInstanceOf(NoHelper);
+  expect(asked).toEqual([]);
+});
+
+it('starts in a tab that was open while another one was let in', async () => {
+  answers = (path) => (path === 'hello' ? HELLO : {});
+  const { joinOtherTab, startHelper } = await import('./helper');
+  startHelper();
+  joinOtherTab();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(asked).toEqual([]);
+  localStorage.setItem('arpely.helper', JSON.stringify({ port: 47631, secret: 's', computer: 'pc' }));
+  joinOtherTab();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(asked.length).toBeGreaterThan(0);
+});
+
+it('counts a computer as set up once an AI is chosen, and doesn’t doubt it before the helper has answered', async () => {
+  const { isSetUp, viewNow } = await import('./helper');
+  const said = (choice: string | null) => ({ ...viewNow(), said: { state: { ai: { choice } } } }) as never;
+  expect(isSetUp(viewNow())).toBe(false);
+  localStorage.setItem('arpely.helper', JSON.stringify({ port: 47631, secret: 's', computer: 'pc' }));
+  expect([isSetUp(viewNow()), isSetUp(said(null)), isSetUp(said('gemini'))]).toEqual([true, false, true]);
 });
