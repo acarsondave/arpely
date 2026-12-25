@@ -4,10 +4,10 @@ import worker from './index';
 
 const robotsOn = (host: string, status?: number) => withHeaders(new Response('x'), host, status).headers.get('X-Robots-Tag');
 
-it('lets the browser reach the account service, and no other host', () => {
+it('lets the browser reach the account service and the helper on this computer, and nothing else', () => {
   const csp = withHeaders(new Response('x'), 'arpely.com').headers.get('Content-Security-Policy');
   const connect = csp?.split('; ').find((d) => d.startsWith('connect-src '));
-  expect(connect).toBe("connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com");
+  expect(connect).toBe("connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com http://127.0.0.1:47631 http://127.0.0.1:47632 http://127.0.0.1:47633");
 });
 
 it('lets a song load the YouTube player, and frames nothing else', () => {
