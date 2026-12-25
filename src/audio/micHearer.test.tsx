@@ -36,11 +36,13 @@ let hook: { unmount: () => void } | undefined;
 afterEach(() => hook?.unmount());
 
 /** One question of the ear quiz: a listener opens, `audio` is played, and it closes. */
-function question(device: string, audio: Float32Array): string[] {
+function question(device: string, audio: Float32Array, swapTo = device): string[] {
   const got: string[] = [];
   mic.device = device;
   hook = mountHook(() => useHeardChord(true, ['Em', 'Dm'], 0, (c) => got.push(c)));
-  for (let i = 0; i < audio.length; i += BLOCK) mic.feed?.(audio.subarray(i, i + BLOCK), RATE);
+  mic.feed?.(audio.subarray(0, BLOCK), RATE);
+  mic.device = swapTo;
+  for (let i = BLOCK; i < audio.length; i += BLOCK) mic.feed?.(audio.subarray(i, i + BLOCK), RATE);
   hook.unmount();
   return got;
 }
@@ -62,4 +64,14 @@ it('takes no answer from a thump on the guitar while a chord still rings', () =>
     const thump = (i: number) => (i < 0 ? 0 : loudest * Math.sin((2 * Math.PI * 95 * i) / RATE) * Math.exp(-i / (0.03 * RATE)));
     expect(question('thumped', ringing.map((v, i) => v + thump(i - 0.4 * RATE)))).toEqual([]);
   }
+});
+
+it('keeps what it learns for the microphone in use, and nothing for one without a name', () => {
+  const strum = boomy(plucked(EM, 1, {}, 1.3, 12));
+  const playing = boomy(plucked(EM, 6, {}, 2.6));
+  question('headset', playing, 'swapped to');
+  expect(question('headset', strum)).toEqual([]);
+  expect(question('swapped to', strum)).toEqual(['Em']);
+  question('', playing);
+  expect(question('', strum)).toEqual([]);
 });

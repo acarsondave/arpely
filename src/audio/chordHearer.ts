@@ -33,7 +33,6 @@ export class ChordHearer {
   private listener: StrumListener | null = null;
   private rate = 0;
   private readonly lowsOf: () => Lows;
-  private lows: Lows = { db: 0 };
   private readonly open = new Map<number, Open>();
   private readonly held = new HeldRing();
   /** Onsets already reported, kept SETTLED_SEC past the newest. */
@@ -48,7 +47,7 @@ export class ChordHearer {
   /** What the last hear() dropped for the diagnostics file: strums without a verdict for every candidate, and ringing chords misread from a new strum's start. */
   unsettled: Heard[] = [];
 
-  /** `lowsOf` says what is known of the microphone, asked when its first block comes in; left out, this starts from nothing. */
+  /** `lowsOf` says what is known of the microphone, asked at every block; left out, this starts from nothing. */
   constructor(names: readonly string[], capo = 0, lowsOf = (): Lows => ({ db: 0 })) {
     this.names = names;
     this.lowsOf = lowsOf;
@@ -64,8 +63,7 @@ export class ChordHearer {
       this.unsettled = this.flush();
       if (this.listener) this.clock++;
       this.lastOnset = -Infinity;
-      this.lows = this.lowsOf();
-      this.listener = new StrumListener({ sampleRate, lowCutDb: this.lows.db });
+      this.listener = new StrumListener({ sampleRate, lowCutDb: this.lowsOf().db });
       this.veto = new StringVeto(this.listener.fsInt, STRING_MODEL);
       this.rate = sampleRate;
       this.settled.clear();
@@ -73,7 +71,8 @@ export class ChordHearer {
     }
     this.samples += block.length;
     const settled = this.listener.push(block).flatMap((ev) => this.take(ev));
-    this.lows.db = this.listener.lowCutDb;
+    // Asked again each time: the microphone can change while this listens.
+    this.lowsOf().db = this.listener.lowCutDb;
     const { heard, misread } = this.held.pass(settled, [...this.open].flatMap(([at, o]) => (o.sustain ? [] : [at])), this.time);
     this.unsettled.push(...misread);
     return heard;

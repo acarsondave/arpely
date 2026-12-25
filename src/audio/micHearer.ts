@@ -6,9 +6,10 @@ const known = new Map<string, Lows>();
 
 /** The microphone in use, kept while the app is open. */
 function lowsOfMic(): Lows {
-  const mic = audioInput.micInfo()?.device ?? '';
-  const lows = known.get(mic) ?? { db: 0 };
-  known.set(mic, lows);
+  const mic = audioInput.micInfo()?.device;
+  const lows = known.get(mic ?? '') ?? { db: 0 };
+  // One without a name could be any microphone, so nothing is kept for it.
+  if (mic) known.set(mic, lows);
   return lows;
 }
 

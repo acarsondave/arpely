@@ -3,7 +3,7 @@ import type { Heard } from './heard';
 
 /**
  * How far the level from 250 Hz up has to jump in a strum. A thump lifts the lows and little else, and the chord still ringing
- * would be named for it. Of 160 strums by a beginner, recorded by a laptop and a phone, one jumped less.
+ * would be named for it. Of a beginner's 80 strums, each heard by a laptop and a phone, one of the 160 jumped less.
  */
 const MIN_MID_RISE = 2;
 

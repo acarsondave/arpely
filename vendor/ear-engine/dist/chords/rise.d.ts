@@ -4,7 +4,7 @@
  *
  * It listens to the input as it came, ahead of `LowCut`, whose changing cut would read as a change in level.
  */
-/** Where the middle starts: a thump on the body is mostly under it, and every strum has plenty over it. */
+/** Where the middle starts: a thump on the body is mostly under it, and nearly every strum has plenty over it. */
 export declare const MID_HZ = 250;
 export declare class LevelRise {
     private readonly size;
