@@ -139,3 +139,17 @@ it('moves focus with a part, so the same key moves it on', async () => {
   await act(async () => (document.activeElement as HTMLElement).click());
   expect(names()).toEqual(['Chorus', 'Verse', 'Intro']);
 }, SLOW);
+
+it('keeps a chart out of Songs until it is saved, marks and all', async () => {
+  const { useMySongs } = await import('../../plan/savedSongs');
+  const { mountHook } = await import('../../app/testDom');
+  const song = await open(jolene, (l) => ({ ...l, draft: true }));
+  const list = mountHook(useMySongs);
+  const listed = () => list.current().songs.some((s) => s.id === song.id);
+  expect(listed()).toBe(false);
+  await press('Save as it is');
+  await vi.waitFor(async () => expect(await stored(song.id)).not.toHaveProperty('draft'));
+  await vi.waitFor(() => expect(listed()).toBe(true));
+  expect((await stored(song.id))?.doubts).toEqual(song.doubts);
+  list.unmount();
+}, SLOW);

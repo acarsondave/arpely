@@ -43,7 +43,7 @@ export function DataGroup() {
     try {
       const f = await exportPractice(await appDb());
       const days = daysIn(f);
-      const practice = (['days', 'routines', 'songs', 'riffs', 'timings', 'history'] as const).some((s) => Object.keys(f.stores[s] ?? {}).length > 0);
+      const practice = (['days', 'routines', 'songs', 'riffs', 'timings', 'history', 'lessons'] as const).some((s) => Object.keys(f.stores[s] ?? {}).length > 0);
       if (!practice) return setOut({ row: 'export', tone: 'warn', text: 'Nothing to export yet' });
       downloadPractice(f);
       setOut({ row: 'export', tone: 'ok', text: days > 0 ? `${days} ${days === 1 ? 'day' : 'days'}` : 'Exported' });

@@ -1,4 +1,4 @@
-import type { LessonSong } from './lessonSong';
+import type { ImportRecord, LessonSong } from './lessonSong';
 import type { DayLog, Meta, Routine, RoutineVersion } from './model';
 import type { Prefs } from './prefTypes';
 import type { ChordName } from './chords';
@@ -111,6 +111,10 @@ type Schema = {
   clips: Clip;
   /** Riffs entered in the riff editor, keyed by riff id. */
   riffs: UserRiff;
+  /** Lessons being imported, and the ones done with, keyed by the id of the song each becomes. */
+  lessons: ImportRecord;
+  /** What was first read from each lesson, untouched, keyed by song id: a second reading is compared with it. */
+  readings: unknown;
   /** Account sync's copy of each document as this device last matched it, keyed `uid/docId`, as JSON. It
       tells a record deleted on another device from one never uploaded. Never exported or synced. */
   syncBase: string;
@@ -155,6 +159,16 @@ export const MIGRATIONS: readonly Migration[] = [
   (db) => void db.createObjectStore('riffs'),
   (db) => void db.createObjectStore('syncBase'),
   (db) => void db.createObjectStore('leftovers'),
+  // Imported lessons and their first readings.
+  (db, tx) => {
+    db.createObjectStore('lessons');
+    db.createObjectStore('readings');
+    const base = tx.objectStore('syncBase');
+    base.getAllKeys().onsuccess = (e) => {
+      const keys = (e.target as IDBRequest<IDBValidKey[]>).result;
+      for (const key of keys) if (/\/(lessons|readings):/.test(String(key))) base.delete(key);
+    };
+  },
 ];
 
 const DB_NAME = 'arpely';

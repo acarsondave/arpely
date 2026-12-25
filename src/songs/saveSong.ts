@@ -1,4 +1,5 @@
-import type { Reader, SavedSong } from '../store/db';
+import { removedRecord } from '../plan/imports';
+import type { Op, Reader, SavedSong } from '../store/db';
 import { appDb } from '../store/prefs';
 import { isLesson } from '../plan/lessonChart';
 import { readable, savedSongs, showSongs, showUnread, toSong } from '../plan/savedSongs';
@@ -65,15 +66,17 @@ export async function saveSong(u: SavedSong, from?: SavedSong) {
 }
 
 /**
- * Deletes the song and its timing in one transaction: a timing left behind would steer nothing. A built-in
- * song goes back to the original instead, whose own timing was never touched. `from` is as in `saveSong`.
+ * Deletes the song and its timing in one transaction: a timing left behind would steer nothing. A lesson's song takes what was
+ * first read with it and marks the lesson as removed, or a computer would store it again. A built-in song goes back to the
+ * original instead, whose own timing was never touched. `from` is as in `saveSong`.
  */
 export async function deleteSong(id: string, from?: SavedSong) {
   const db = await appDb();
   const timing = songById(id) ? editedKey(id) : id;
-  await db.update(['songs', 'timings'], async (r) => {
-    await replaceable(r, id, from);
-    return { ops: [{ store: 'songs', key: id }, { store: 'timings', key: timing }], result: undefined };
+  await db.update(['songs', 'timings', 'readings', 'lessons'], async (r) => {
+    const song = await replaceable(r, id, from);
+    const lesson: Op[] = song && isLesson(song) ? [{ store: 'readings', key: id }, { store: 'lessons', key: id, value: removedRecord(song, await r.get('lessons', id)) }] : [];
+    return { ops: [{ store: 'songs', key: id }, { store: 'timings', key: timing }, ...lesson], result: undefined };
   });
   forgetTiming(timing);
   const byId = new Map(savedSongs());

@@ -35,7 +35,30 @@ export type LessonSong = {
   lesson: { id: string; title: string; by: string; seconds: number };
   /** The recording to play along to, as on any song. */
   youtubeId?: string;
+  /**
+   * Read, but not yet looked over and saved: it waits among the imports, not in Songs. A mark on the song and not a
+   * record of its own, since a chart that became a separate song could come back from another device as both.
+   */
+  draft?: true;
   updatedAt: number;
+};
+
+/**
+ * One lesson someone asked to import, from the moment its link is pasted. Its id is the song's too. Once the chart is
+ * stored or the lesson removed the record stays, with `ended`: a computer that offers the same lesson again is then
+ * recognised, on every device.
+ */
+export type ImportRecord = {
+  id: string;
+  link: string;
+  video?: { id: string; title: string; by: string; seconds: number | null };
+  /** Where it stands in the list, lowest first. Not a position: a lesson moved between two others gets a number between theirs. */
+  place: number;
+  ended?: 'stored' | 'removed';
+  /** When a person last added, moved, removed or put it back. */
+  updatedAt: number;
+  /** What a computer last said about it, timed apart: news of its progress must not undo what a person did meanwhile. */
+  last?: { state: string; computer: { id: string; name: string }; at: number };
 };
 
 export type LessonStrum = {

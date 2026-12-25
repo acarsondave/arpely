@@ -6,7 +6,7 @@ import { DEVICE_PREFS } from '../store/prefs';
 import { mergeRecord, timesOf } from './mergeRecord';
 
 /** What the file and the account carry: every store but clips, whose videos stay on the device that filmed them. */
-export const STORES = ['prefs', 'routines', 'days', 'history', 'meta', 'timings', 'songs', 'riffs'] as const;
+export const STORES = ['prefs', 'routines', 'days', 'history', 'meta', 'timings', 'songs', 'riffs', 'lessons', 'readings'] as const;
 export type SyncedStore = (typeof STORES)[number];
 type Store = SyncedStore;
 
@@ -62,11 +62,20 @@ export function validRecord(store: Store, key: string, v: unknown): boolean {
       return isObj(v) && v.id === key && str(v.title) && list(v.sections) && num(v.updatedAt);
     case 'riffs':
       return isObj(v) && v.id === key && str(v.name) && list(v.notes) && num(v.updatedAt);
+    case 'lessons':
+      return (
+        isObj(v) && v.id === key && str(v.link) && num(v.place) && num(v.updatedAt) && (v.ended === undefined || str(v.ended)) &&
+        (v.video === undefined || (isObj(v.video) && str(v.video.id) && str(v.video.title) && str(v.video.by) && (v.video.seconds === null || num(v.video.seconds)))) &&
+        (v.last === undefined || (isObj(v.last) && str(v.last.state) && num(v.last.at) && isObj(v.last.computer) && str(v.last.computer.id) && str(v.last.computer.name)))
+      );
+    case 'readings':
+      return isObj(v) && v.id === key && num(v.reading);
   }
 }
 
 const KIND = 'arpely-practice';
-const VERSION = 1;
+/** 2 added the imports. */
+const VERSION = 2;
 
 export type PracticeFile = {
   kind: typeof KIND;
@@ -84,7 +93,12 @@ export async function exportPractice(db: Db, now = new Date()): Promise<Practice
   });
   return fileOf(stores, now);
 }
-export const fileOf = (stores: PracticeFile['stores'], now: Date): PracticeFile => ({ kind: KIND, version: VERSION, exportedAt: now.toISOString(), stores });
+/** The stores version 2 added. A file with nothing in them is still a version 1 file, so an older app can read it. */
+const ADDED: readonly string[] = ['lessons', 'readings'] satisfies Store[];
+export function fileOf(all: PracticeFile['stores'], now: Date): PracticeFile {
+  const stores = Object.fromEntries(Object.entries(all).filter(([s, records]) => !ADDED.includes(s) || Object.keys(records).length > 0));
+  return { kind: KIND, version: ADDED.some((s) => s in stores) ? VERSION : 1, exportedAt: now.toISOString(), stores };
+}
 
 /** Days with anything logged: the count the Export row confirms with. */
 export const daysIn = (f: PracticeFile) => Object.keys(f.stores.days ?? {}).length;

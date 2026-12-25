@@ -19,7 +19,9 @@
    - Values are stored as JSON text: Firestore rejects `undefined` and nested arrays, which records hold. */
 import { useSyncExternalStore } from 'react';
 import type { Firestore } from 'firebase/firestore';
-import { writes, type Db, type Op } from '../store/db';
+import { isDraft } from '../plan/lessonChart';
+import { writes, type Db, type Op, type SavedSong } from '../store/db';
+import type { ImportRecord } from '../store/lessonSong';
 import { mergeSince, timesOf } from './mergeRecord';
 import { carried, STORES, type SyncedStore } from './practiceFile';
 import { EDITED, isPref, recordIn, uploads, type RemoteDoc } from './upload';
@@ -33,6 +35,9 @@ const ours = (id: string) => {
   const [store, raw] = id.split(/:(.*)/s) as [string, string];
   return (STORES as readonly string[]).includes(store) && carried(store as SyncedStore, decodeURIComponent(raw));
 };
+const IMPORTS = 2;
+/** The order a document uploads in. */
+const rank = (id: string) => (isPref(id) ? 0 : /^(lessons|readings):/.test(id) ? IMPORTS : 1);
 /** Uploads run at most this often while someone is practising: one batch per burst of writes. */
 const PUSH_DELAY_MS = 1500;
 /** firestore.rules' cap on a record's JSON, in characters. */
@@ -41,6 +46,14 @@ const MAX_VALUE = 300_000;
 const RETRY_MS = 15_000;
 /** Sign-out waits this long for the last upload; offline, Firestore would wait for ever. */
 const FLUSH_MS = 10_000;
+
+/** Charts nobody saved whose lesson was removed since on another device, which had no chart yet to delete with it. */
+function thrownAway(songs: Record<string, unknown>, lessons: Record<string, unknown>): Op[] {
+  return (Object.values(lessons) as ImportRecord[]).flatMap((l): Op[] => {
+    const song = l.ended === 'removed' ? (songs[l.id] as SavedSong | undefined) : undefined;
+    return song && isDraft(song) && song.updatedAt < l.updatedAt ? [{ store: 'songs', key: l.id }, { store: 'readings', key: l.id }] : [];
+  });
+}
 
 /** Every carried record on this device, by document id, as JSON. */
 async function local(d: Db) {
@@ -101,6 +114,8 @@ export async function startSync({ fs, uid, db, onApplied, onStatus }: Options): 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pushing: Promise<void> | null = null;
   let again = false;
+  /** The account's rules refuse imports: they stay on this device until sync next starts or listens again, and hold nothing else up. */
+  let withoutImports = false;
   /** The last upload or merge queued: each starts when the one before it ends. */
   let last: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -135,19 +150,29 @@ export async function startSync({ fs, uid, db, onApplied, onStatus }: Options): 
           else ops.push([id, { store: r.store, key: r.key, value: r.json }]);
         }
         for (const id of new Set([...remote.keys(), ...unsure.keys()])) if (!mine.has(id) && ours(id)) ops.push([id, null]);
-        // Prefs first, so they share a transaction and none uploads without its edit time.
-        ops.sort(([a], [b]) => Number(isPref(b)) - Number(isPref(a)));
+        // Prefs first, so they share a transaction and none uploads without its edit time. Imports last and apart:
+        // an account that refuses them must still take the practice.
+        ops.sort(([a], [b]) => rank(a) - rank(b));
+        const practice = ops.filter(([id]) => rank(id) < IMPORTS).length;
+        if (withoutImports) ops.length = practice;
         if (ops.length === 0) {
           if (again) continue;
           break;
         }
         status('syncing');
         // Small enough for one transaction to read and write at once.
-        for (let i = 0; i < ops.length; i += 100) {
-          const part = ops.slice(i, i + 100);
-          const moved = await write(part);
+        for (let i = 0, to: number; i < ops.length; i = to) {
+          to = Math.min(i + 100, i < practice ? practice : ops.length);
+          const part = ops.slice(i, to);
+          const moved = await write(part).catch((err: unknown) => {
+            if (i < practice || (err as { code?: unknown } | null)?.code !== 'permission-denied') throw err;
+            console.error('Account sync: the account doesn’t take imports', err);
+            withoutImports = true;
+            return null;
+          });
           // Signed out meanwhile: this device may already hold another account's practice.
           if (stopped) return;
+          if (!moved) break;
           const wrote = part.filter(([id]) => !moved.some((m) => m.id === id));
           for (const [id, doc] of wrote) {
             sent.add(id);
@@ -225,8 +250,12 @@ export async function startSync({ fs, uid, db, onApplied, onStatus }: Options): 
         const all = here.get(store) ?? {};
         const mine = all[key];
         const next = mergeSince(store, mine, theirs, remote.get(id), live, key, store === 'prefs' ? timesOf(key, all, theirPrefs) : undefined);
-        if (next !== mine) ops.push({ store, key, value: next } as Op);
+        if (next === mine) continue;
+        ops.push({ store, key, value: next } as Op);
+        // Not a pref: the ones after it are still compared by the times they had here.
+        if (store !== 'prefs') all[key] = next;
       }
+      ops.push(...thrownAway(here.get('songs') ?? (await r.entries('songs')), here.get('lessons') ?? (await r.entries('lessons'))));
       return { ops: [...ops, ...base], result: { changed: ops.length > 0, matched } };
     });
     for (const { id, value } of matched) {
@@ -241,6 +270,7 @@ export async function startSync({ fs, uid, db, onApplied, onStatus }: Options): 
     off?.();
     clearTimeout(relisten);
     ready = false;
+    withoutImports = false;
     const gen = ++generation;
     const retryLater = () => {
       off?.();

@@ -26,7 +26,7 @@ service cloud.firestore {
         allow read, delete: if request.auth != null && request.auth.uid == userId;
         allow create, update: if request.auth != null && request.auth.uid == userId
           && request.resource.data.keys().hasOnly(['store', 'key', 'value', 'at'])
-          && request.resource.data.store in ['days', 'routines', 'history', 'timings', 'songs', 'riffs', 'prefs', 'meta']
+          && request.resource.data.store in ['days', 'routines', 'history', 'timings', 'songs', 'riffs', 'lessons', 'readings', 'prefs', 'meta']
           && request.resource.data.key is string
           && record.matches('^' + request.resource.data.store + ':.+')
           && request.resource.data.at == request.time

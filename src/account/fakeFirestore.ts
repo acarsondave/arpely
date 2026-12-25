@@ -11,6 +11,8 @@ export const fake = {
   gate: null as Promise<void> | null,
   /** Set to lose the next commit's answer: it lands, then rejects with this. */
   lose: null as Error | null,
+  /** Ids the account's rules refuse: one of them refuses everything written with it. */
+  refuses: null as RegExp | null,
 };
 
 export const collection = () => ({});
@@ -26,6 +28,7 @@ export const runTransaction = async <T>(_: unknown, run: (tx: unknown) => Promis
     set: (ref: { id: string }, d: Doc & { at: number }) => ops.push([ref.id, { store: d.store, key: d.key, value: d.value }]),
     delete: (ref: { id: string }) => ops.push([ref.id, null]),
   });
+  if (ops.some(([id, d]) => d && fake.refuses?.test(id))) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
   if (ops.length > 0) committed.push(ops.map(([id, d]) => (d ? `set ${id}` : `delete ${id}`)));
   for (const [id, d] of ops) {
     if (d) server.set(id, d);
