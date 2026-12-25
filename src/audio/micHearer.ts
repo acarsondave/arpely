@@ -8,7 +8,7 @@ const known = new Map<string, Lows>();
 function lowsOfMic(): Lows {
   const mic = audioInput.micInfo()?.device;
   const lows = known.get(mic ?? '') ?? { db: 0 };
-  // One without a name could be any microphone, so nothing is kept for it.
+  // Not known yet: it could be any microphone, so nothing is kept.
   if (mic) known.set(mic, lows);
   return lows;
 }

@@ -33,6 +33,7 @@ export class ChordHearer {
   private listener: StrumListener | null = null;
   private rate = 0;
   private readonly lowsOf: () => Lows;
+  private startedFrom: Lows | null = null;
   private readonly open = new Map<number, Open>();
   private readonly held = new HeldRing();
   /** Onsets already reported, kept SETTLED_SEC past the newest. */
@@ -58,12 +59,14 @@ export class ChordHearer {
   /** Feeds one input block; returns every strum that settled with it, heard as a candidate or not. */
   hear(block: ArrayLike<number>, sampleRate: number): Heard[] {
     this.unsettled = [];
+    const lows = this.lowsOf();
     if (!this.listener || this.rate !== sampleRate) {
       // A new mic rate starts a new listener and clock; strums still open on the old one never settle.
       this.unsettled = this.flush();
       if (this.listener) this.clock++;
       this.lastOnset = -Infinity;
-      this.listener = new StrumListener({ sampleRate, lowCutDb: this.lowsOf().db });
+      this.listener = new StrumListener({ sampleRate, lowCutDb: lows.db });
+      this.startedFrom = lows;
       this.veto = new StringVeto(this.listener.fsInt, STRING_MODEL);
       this.rate = sampleRate;
       this.settled.clear();
@@ -71,8 +74,8 @@ export class ChordHearer {
     }
     this.samples += block.length;
     const settled = this.listener.push(block).flatMap((ev) => this.take(ev));
-    // Asked again each time: the microphone can change while this listens.
-    this.lowsOf().db = this.listener.lowCutDb;
+    // After a change of microphone this still holds the old one's cut, which belongs to neither.
+    if (lows === this.startedFrom) lows.db = this.listener.lowCutDb;
     const { heard, misread } = this.held.pass(settled, [...this.open].flatMap(([at, o]) => (o.sustain ? [] : [at])), this.time);
     this.unsettled.push(...misread);
     return heard;

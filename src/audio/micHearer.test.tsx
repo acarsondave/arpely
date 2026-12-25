@@ -8,7 +8,7 @@ import { RATE } from './strumTone.fixture';
 const mic = vi.hoisted(() => ({ device: '', feed: null as ((block: Float32Array, rate: number) => void) | null }));
 vi.mock('./browser', () => ({
   audioInput: {
-    micInfo: () => ({ device: mic.device }),
+    micInfo: () => (mic.device ? { device: mic.device } : null),
     onBlock: (f: (block: Float32Array, rate: number) => void) => {
       mic.feed = f;
       return () => void (mic.feed = null);
@@ -66,12 +66,15 @@ it('takes no answer from a thump on the guitar while a chord still rings', () =>
   }
 });
 
-it('keeps what it learns for the microphone in use, and nothing for one without a name', () => {
+it('keeps nothing learned across a change of microphone, or before the microphone is known', () => {
   const strum = boomy(plucked(EM, 1, {}, 1.3, 12));
   const playing = boomy(plucked(EM, 6, {}, 2.6));
-  question('headset', playing, 'swapped to');
+  question('headset', playing, 'built in');
   expect(question('headset', strum)).toEqual([]);
-  expect(question('swapped to', strum)).toEqual(['Em']);
+  expect(question('built in', strum)).toEqual([]);
+  question('built in', playing);
+  question('headset', strum, 'built in');
+  expect(question('built in', strum)).toEqual(['Em']);
   question('', playing);
   expect(question('', strum)).toEqual([]);
 });
