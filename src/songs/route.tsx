@@ -8,7 +8,7 @@ import { SONG_TAB_PARAM, songTiming } from '../riffs/songTab';
 import { CheckScreen } from './check/CheckScreen';
 import { EditorScreen } from './EditorScreen';
 import { MissingSong, SongLibrary } from './Library';
-import { isLesson } from '../plan/lessonChart';
+import { isDraft, isLesson } from '../plan/lessonChart';
 import { toSong, useMySongs } from '../plan/savedSongs';
 import { editable } from './mine';
 import type { ChordName } from '../store/chords';
@@ -39,6 +39,8 @@ function Mine({ id, open }: { id: string; open: 'song' | 'timing' | 'edit' }) {
   const unread = mine.unread.has(id);
   if (open === 'edit') return <Edit key={id} id={id} saved={saved} unread={unread} />;
   if (!saved) return unread ? <UnreadSong id={id} /> : <MissingSong />;
+  // Not looked over yet, so there is no song to open.
+  if (isDraft(saved)) return <Edit key={id} id={id} saved={saved} unread={unread} />;
   const song = toSong(saved);
   return open === 'timing' ? <TimingScreen key={id} song={song} /> : <SongScreen key={id} song={song} />;
 }

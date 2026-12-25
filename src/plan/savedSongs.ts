@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { rereads, type SavedSong, type UserSong } from '../store/db';
 import { appDb } from '../store/prefs';
 import { chordsOf, readableBar } from './barChords';
-import { chartOf, isLesson, readableLesson } from './lessonChart';
+import { chartOf, isDraft, isLesson, readableLesson } from './lessonChart';
 import { songById, SONGS, type Song } from './songs';
 
 /*
@@ -64,7 +64,7 @@ const listeners = new Set<() => void>();
 /** Shows this list on every screen; the write that made it comes first. */
 export function showSongs(byId: ReadonlyMap<string, SavedSong>, unread = state.unread) {
   // Newest edit first: the song just written is the one being looked for.
-  const own = [...byId.values()].filter((u) => !songById(u.id)).sort((a, b) => b.updatedAt - a.updatedAt);
+  const own = [...byId.values()].filter((u) => !songById(u.id) && !isDraft(u)).sort((a, b) => b.updatedAt - a.updatedAt);
   const songs = [...own.map(toSong), ...builtIn(byId)];
   state = { status: 'ready', byId, songs, unread, error: null };
   listeners.forEach((l) => l());
@@ -96,10 +96,17 @@ function load() {
     );
 }
 
-rereads.add(() => {
+function reload() {
   loading = null;
   load();
-});
+}
+rereads.add(reload);
+
+/** Shows a song just stored from outside the song screens. Before the list has been read there is nothing to add it to, so it is read. */
+export function showSaved(u: SavedSong) {
+  if (state.status === 'ready') showSongs(new Map(state.byId).set(u.id, u));
+  else reload();
+}
 
 /** The saved songs as last read, by id. */
 export const savedSongs = () => state.byId;

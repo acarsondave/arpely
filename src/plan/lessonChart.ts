@@ -32,6 +32,13 @@ function fits(u: LessonSong): boolean {
 
 /** Which of the two kinds of saved song this is. */
 export const isLesson = (u: SavedSong): u is LessonSong => 'format' in u;
+/** Read from a lesson but not saved yet, so not one of the reader's songs. */
+export const isDraft = (u: SavedSong): u is LessonSong => isLesson(u) && !!u.draft;
+/** Looked over and wanted: from here on it is one of the reader's songs. */
+export function undraft(l: LessonSong): LessonSong {
+  const { draft, ...song } = l;
+  return draft ? song : l;
+}
 
 /** Whether a stored record is a lesson song this version can show whole. */
 export function readableLesson(x: unknown): x is LessonSong {
@@ -40,7 +47,7 @@ export function readableLesson(x: unknown): x is LessonSong {
     Number.isInteger(x.capo) && Number(x.capo) >= 0 &&
     (x.bpm === null || (Number(x.bpm) >= 1 && Number(x.bpm) <= 1000 && Number.isFinite(x.bpm))) &&
     Number.isInteger(x.beatsPerBar) && Number(x.beatsPerBar) >= 2 && Number(x.beatsPerBar) <= 12 &&
-    listOf(x.strums, isStrum) && listOf(x.sections, isPart) && strings(x.order) && listOf(x.doubts, isDoubt) && strings(x.notes) && maybe(x.asked, Number.isFinite) &&
+    listOf(x.strums, isStrum) && listOf(x.sections, isPart) && strings(x.order) && listOf(x.doubts, isDoubt) && strings(x.notes) && maybe(x.asked, Number.isFinite) && maybe(x.draft, (v) => v === true) &&
     isObj(x.lesson) && str(x.lesson.id) && str(x.lesson.title) && str(x.lesson.by) && Number.isFinite(x.lesson.seconds) && maybe(x.youtubeId, str) && Number.isFinite(x.updatedAt) &&
     fits(x as LessonSong)
   );

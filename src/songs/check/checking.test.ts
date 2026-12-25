@@ -147,3 +147,28 @@ it('drops the warning about an answer that a copy from elsewhere has replaced', 
   c.takeNewer();
   expect(c.state).toMatchObject({ unsaved: false, newer: null, adopted: 1, song: { capo: 5 } });
 });
+
+it('becomes the saved song when it is saved on another device, answers given here included', async () => {
+  const s = store();
+  const chart = { ...song, draft: true as const };
+  s.put(chart);
+  const c = new Checking(chart, s.write);
+  c.arrived({ ...song, updatedAt: 200 });
+  expect(c.state.song).not.toHaveProperty('draft');
+
+  const s2 = store();
+  s2.put(chart);
+  const busy = new Checking(chart, s2.write);
+  busy.change((l) => setCapo(l, 1));
+  await busy.save();
+  const theirs = { ...song, updatedAt: Date.now() + 60_000 };
+  s2.put(theirs);
+  busy.arrived(theirs);
+  busy.keepMine();
+  await busy.save();
+  expect(s2.held()).toMatchObject({ capo: 1 });
+  expect(s2.held()).not.toHaveProperty('draft');
+  busy.undo();
+  await busy.save();
+  expect(s2.held()).not.toHaveProperty('draft');
+});

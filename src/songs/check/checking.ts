@@ -1,7 +1,7 @@
 import type { SavedSong } from '../../store/db';
 import type { LessonSong } from '../../store/lessonSong';
 import { sameEdit } from '../sameEdit';
-import { isLesson, readableLesson } from '../../plan/lessonChart';
+import { isLesson, readableLesson, undraft } from '../../plan/lessonChart';
 import { NewerEdit, Refused, saveSong } from '../saveSong';
 import type { Edit } from './edits';
 import { stopsOf } from './stops';
@@ -96,8 +96,8 @@ export class Checking {
   /** The saved list's copy of the song, whenever it changes: usually the answer just given, sometimes another device's edit. */
   arrived = (saved: LessonSong) => {
     const mine = [this.stored, this.writing, this.state.newer].some((s) => s && sameEdit(s, saved));
-    // An older copy is a slow read of what was here before: sync only ever brings a newer one.
-    if (!mine && saved.updatedAt >= this.stored.updatedAt) this.meet(saved);
+    // An older copy is a slow read of what was here before: sync only ever brings a newer one, or the song saved from this chart.
+    if (!mine && (saved.updatedAt >= this.stored.updatedAt || (this.stored.draft && !saved.draft))) this.meet(saved);
   };
 
   /** Another edit is what this device holds. With answers given here the reader picks; with none it is simply shown. */
@@ -115,11 +115,13 @@ export class Checking {
     if (newer) this.adopt(newer);
   };
   keepMine = () => {
-    const { newer, song } = this.state;
+    const { newer, song, past } = this.state;
     if (!newer) return;
     this.stored = newer;
-    this.set({ newer: null });
-    this.keep(song);
+    // Saved on another device meanwhile: these answers go into that song, and neither they nor an undo make a chart to check of it again.
+    const as = newer.draft ? (l: LessonSong) => l : undraft;
+    this.set({ newer: null, past: past.map((p) => ({ ...p, song: as(p.song) })) });
+    this.keep(as(song));
   };
 }
 

@@ -20,7 +20,7 @@ import { AboutEditor, OrderEditor, PartsEditor } from './SongEditors';
 import { StrumEditor } from './StrumEditor';
 import { stopsOf, type Stop } from './stops';
 import { sayTuning } from './ToCheck';
-import { NO_CHORD } from '../../plan/lessonChart';
+import { NO_CHORD, undraft } from '../../plan/lessonChart';
 
 /*
  * Checking a song read from a lesson: the chart, the lesson at the bar in question, and one question at a time about
@@ -115,7 +115,7 @@ function Facts({ song, onOpen }: { song: LessonSong; onOpen: (fact: Fact) => voi
 }
 
 /** Nothing in question: after the last answer, or because the song was opened just to change something. */
-function Clear({ answered, onDone }: { answered: boolean; onDone: () => void }) {
+function Clear({ answered, draft, onDone }: { answered: boolean; draft: boolean; onDone: () => void }) {
   return (
     <>
       {answered && (
@@ -125,7 +125,7 @@ function Clear({ answered, onDone }: { answered: boolean; onDone: () => void }) 
       )}
       <h2 className="text-title3 font-semibold outline-none" tabIndex={-1} data-card-title>{answered ? 'Nothing left to check' : 'Change anything'}</h2>
       <p className="mt-1 mb-4 text-callout leading-snug text-label2">{answered ? 'Look it over once more if you like. Any chord opens to be changed.' : 'Any chord in the chart opens to be changed, and so do the speed, capo, strum and order.'}</p>
-      <Button data-lead className="w-full" onClick={onDone}>Done</Button>
+      <Button data-lead className="w-full" onClick={onDone}>{draft ? 'Save song' : 'Done'}</Button>
     </>
   );
 }
@@ -158,6 +158,7 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
     setOpen(null);
   }
 
+  const draft = !!song.draft;
   const stops = stopsOf(song);
   const total = Math.max(song.asked ?? 0, stops.length);
   const index = Math.min(at, Math.max(0, stops.length - 1));
@@ -185,11 +186,16 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
     if (cameFrom.current !== null) phoneScroll.current?.scrollTo({ top: cameFrom.current });
     cameFrom.current = null;
   };
-  const go = () => navigate(songPath(song.id), { replace: true });
+  // A chart that isn't saved has no page of its own to go back to.
+  const go = () => navigate(checking.state.song.draft ? ROUTES.songs.path : songPath(song.id), { replace: true });
   const leave = async () => {
     await checking.save();
     if (checking.kept() || unread) go();
     else setLeaving(true);
+  };
+  const finish = () => {
+    checking.change(undraft);
+    return leave();
   };
   /** Closes whatever is open and goes to the question it brought back. */
   const undo = () => {
@@ -229,7 +235,7 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
   ) : stop ? (
     <Asked stop={stop} song={song} change={checking.change} onOther={() => setOpen(stop.kind === 'chord' ? { chords: stop.chords } : { fact: 'strum', parts: song.sections.filter((p) => p.strum === stop.doubt.strum).map((p) => p.id) })} />
   ) : (
-    <Clear answered={past.length > 0} onDone={() => void leave()} />
+    <Clear answered={past.length > 0 || draft} draft={draft} onDone={() => void finish()} />
   );
   const question = (
     <section ref={card} aria-label="Check" className="rounded-panel bg-cell p-4 card-edge">
@@ -268,8 +274,8 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
     // Enter on a button here always presses that button: "Hear it" clicked and then pressed again must not answer the question.
     <div className="flex h-full flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)] text-label" onKeyDown={(e) => e.key === 'Enter' && e.target instanceof HTMLButtonElement && e.stopPropagation()}>
       <header className={`flex shrink-0 items-center gap-2 ${desk ? 'h-16 border-b border-sep px-6' : 'h-14 pr-4 pl-2'}`}>
-        <KeyHint label="Back to the song" keys={['Esc']} side="bottom">
-          <button type="button" aria-label="Back to the song" onClick={() => void leave()} className="press grid size-11 shrink-0 place-items-center text-tint-text">
+        <KeyHint label={draft ? 'Back to songs' : 'Back to the song'} keys={['Esc']} side="bottom">
+          <button type="button" aria-label={draft ? 'Back to songs' : 'Back to the song'} onClick={() => void leave()} className="press grid size-11 shrink-0 place-items-center text-tint-text">
             <CaretLeft size={24} weight="bold" aria-hidden />
           </button>
         </KeyHint>
@@ -278,7 +284,7 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
           <div className="truncate text-footnote text-label2">{[song.artist, sayTuning(song)].filter(Boolean).join(' · ')}</div>
         </div>
         {desk ? <KeyHint label="Undo" keys={['U']} side="bottom">{undoBtn}</KeyHint> : undoBtn}
-        {stops.length > 0 && <Button size="desk" kind="tonal" onClick={() => void leave()}>Done</Button>}
+        {stops.length > 0 && <Button size="desk" kind="tonal" onClick={() => void finish()}>{draft ? 'Save as it is' : 'Done'}</Button>}
       </header>
       {problem && <ErrLine className="mx-4 mt-2">{problem}</ErrLine>}
       {(unsaved || (leaving && newer)) && (
