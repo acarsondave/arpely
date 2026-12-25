@@ -26,7 +26,7 @@ import { Logo } from '../ui/Logo';
 import { Wordmark } from '../ui/Wordmark';
 import { useDesktop } from '../ui/media';
 import { PlanPreview } from '../ui/PlanPreview';
-import { ChordHearer } from '../audio/chordHearer';
+import { micHearer } from '../audio/micHearer';
 import { ProvenChords } from '../audio/struck';
 import { useHeardNotes } from '../audio/notes';
 import { OPEN_STRINGS } from '../audio/openStrings';
@@ -443,7 +443,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
 
   useEffect(() => {
     if (!live) return;
-    const hearer = new ChordHearer(STARTER_CHORDS, capo);
+    const hearer = micHearer(STARTER_CHORDS, capo);
     proven.current = new ProvenChords();
     return audioInput.onBlock((block, rate) => {
       const got = hearer.hear(block, rate).flatMap((h) => proven.current.take(h) ?? []);
