@@ -130,7 +130,15 @@ function Clear({ answered, draft, onDone }: { answered: boolean; draft: boolean;
   );
 }
 
-export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit this version can't read has synced in: nothing may replace it. */ unread: boolean }) {
+type Props = {
+  saved: LessonSong;
+  /** An edit this version can't read has synced in: nothing may replace it. */
+  unread: boolean;
+  /** The reader is deleting it here, so its going is no news to them. */
+  onDeleting?: (now: boolean) => void;
+};
+
+export function CheckScreen({ saved, unread, onDeleting }: Props) {
   const desk = useDesktop();
   const [checking] = useState(() => new Checking(saved));
   const { song, past, unsaved, newer, adopted } = useSyncExternalStore(checking.subscribe, () => checking.state);
@@ -209,9 +217,11 @@ export function CheckScreen({ saved, unread }: { saved: LessonSong; /** An edit 
     setLost(false);
     try {
       await checking.save();
+      onDeleting?.(true);
       await deleteSong(song.id, checking.stored);
     } catch (e) {
       if (!(e instanceof Deleted)) {
+        onDeleting?.(false);
         setLost(true);
         return false;
       }

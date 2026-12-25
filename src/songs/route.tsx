@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { flagOn } from '../app/flags';
 import type { Page } from '../app/pages';
+import { Imports } from '../imports/Imports';
 import { NEW_RIFF, RIFF_EDIT, RIFF_PARAM, RiffDrill } from '../riffs/Drill';
 import { RiffEditor } from '../riffs/Editor';
 import { useMyRiffs } from '../riffs/mine';
@@ -22,11 +23,13 @@ import { UnreadSong } from './Unread';
 /** The chart editor. It never opens over an edit it can't read, but once open it keeps its draft when one syncs in. */
 function Edit({ id, saved, unread }: { id: string; saved: SavedSong | undefined; unread: boolean }) {
   const [opened, setOpened] = useState(saved);
+  const [deleting, setDeleting] = useState(false);
   if (saved && saved.updatedAt !== opened?.updatedAt) setOpened(saved);
   const song = saved ?? opened;
   if (!song) return unread ? <UnreadSong id={id} /> : <MissingSong />;
   // The chart editor writes whole bars and would drop what a lesson's song holds beyond them. Every answer is saved, so there is no draft to keep once the song is gone.
-  if (isLesson(song)) return saved || unread ? <CheckScreen saved={song} unread={unread} /> : <MissingSong />;
+  // Deleted from this very screen, it stays up until the page has changed.
+  if (isLesson(song)) return saved || unread || deleting ? <CheckScreen saved={song} unread={unread} onDeleting={setDeleting} /> : <MissingSong removed />;
   return <EditorScreen saved={song} unread={unread} />;
 }
 
@@ -110,6 +113,7 @@ export function songsPage(search: string): Page {
   if (view.kind === 'missing') return { body: <MissingSong /> };
   if (view.kind === 'new') return { body: <EditorScreen key="new" />, ...own };
   if (view.kind === 'mine') return { body: <Mine id={view.id} open={view.open} />, ...own };
+  if (view.kind === 'imports') return flagOn('import') ? { title: 'Imports', body: <Imports dialog={view.dialog} />, full: true } : { body: <SongLibrary /> };
   if (view.kind === 'library') return { body: <SongLibrary /> };
   return { body: <BuiltIn song={view.song} open={view.kind} />, ...own };
 }

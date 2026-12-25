@@ -1,7 +1,7 @@
 /* What the helper says about itself and its lessons: the program on the learner's computer that reads them. */
 
 type Refusal = 'private' | 'gone' | 'age' | 'members' | 'live' | 'region' | 'not-youtube' | 'no-lookup';
-type StepId = 'fetch' | 'look' | 'listen' | 'read' | 'build';
+export type StepId = 'fetch' | 'look' | 'listen' | 'read' | 'build';
 type Step = { id: StepId; state: 'next' | 'now' | 'done' | 'failed'; done?: number; of?: number; part?: string };
 export type Job = {
   id: string;
@@ -17,8 +17,8 @@ export type Job = {
   steps: Step[];
   found: { chords?: string[]; capo?: number };
 };
-type AiChoice = 'chatgpt' | 'claude' | 'gemini' | 'openai-key' | 'anthropic-key';
-type Ai = { choice: AiChoice | null; state: 'none' | 'ready' | 'limit' | 'signin' | 'key' | 'down' | 'ask' | 'asked'; until: number | null };
+export type AiChoice = 'chatgpt' | 'claude' | 'gemini' | 'openai-key' | 'anthropic-key';
+export type Ai = { choice: AiChoice | null; state: 'none' | 'ready' | 'limit' | 'signin' | 'key' | 'down' | 'ask' | 'asked'; until: number | null };
 export type HelperState = {
   rev: number;
   hold: { why: 'offline' | 'disk' | 'battery' | 'paused' | 'youtube'; tryAt: number | null } | null;

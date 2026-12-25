@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 import { CalendarCheck, ChartLineUp, FilmStrip, FrameCorners, GearSix, Guitar, Info, Lightning, MusicNotes, TunerNeedle, type Icon } from '../ui/icons';
+import { cameFrom, goBack } from './cameFrom';
 import { APP_PATHS, normalizePath, type RouteId } from './paths';
 
 // Six flat routes under /app need a path match and pushState, nothing more: no params, no nesting,
@@ -69,10 +70,9 @@ export function useSearch(): string {
   return useSyncExternalStore(subscribe, () => location.search);
 }
 
-/** Did the page that pushed this entry mark it? Setup's sign-in sets `{ setup: true }`, Settings' Legal links `{ settings: true }`. */
-export const cameFrom = (flag: string) => !!(history.state as Record<string, unknown> | null)?.[flag];
+export { cameFrom };
 /** Back to that page, else to `to` in place, so a page reached from a link or a reload never sends Back out of the app. */
-export const backOr = (flag: string, to: string = APP_PATHS.today) => (cameFrom(flag) ? history.back() : navigate(to, { replace: true }));
+export const backOr = (flag: string, to: string = APP_PATHS.today) => (cameFrom(flag) ? goBack() : navigate(to, { replace: true }));
 
 /**
  * `replace` for a page that hands the visit on (Practice with no session): Back must not land on it again.

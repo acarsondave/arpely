@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import type { RouteId } from './router';
 
 export type Page = {
+  /** The page's own name, where it isn't the route's. */
+  title?: string;
   /** The one-line context under the title; only set when there is something true to say. */
   sub?: ReactNode;
   body: ReactNode;

@@ -2,9 +2,8 @@ import { StrictMode, startTransition, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CrashBoundary } from './Crash';
-import { registerServiceWorker } from './update';
+import { startBackground } from './background';
 import { listenForInstall } from './installState';
-import { resumeAccount } from '../account/session';
 import { settleLaunchUrl } from './launch';
 import { bootReady } from './boot';
 import { readyToDraw } from './readyToDraw';
@@ -51,6 +50,5 @@ if ((import.meta.env.DEV || import.meta.env.MODE === 'fixture') && new URLSearch
   // Before the first render: Chromium fires its install offer early, before any screen asks for it.
   listenForInstall();
   void readyToDraw().then(render);
-  registerServiceWorker();
-  resumeAccount();
+  startBackground();
 }

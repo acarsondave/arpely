@@ -4,12 +4,14 @@ import { EmptyState } from '../ui/EmptyState';
 import { Button, buttonClass } from '../ui/Button';
 import { Kbd, KeyHint } from '../ui/Kbd';
 import { useDesktop } from '../ui/media';
+import { flagOn } from '../app/flags';
 import { Link, navigate, ROUTES } from '../app/router';
+import { ImportButton, ImportsLine } from '../imports/ImportsLine';
 import { useShortcuts } from '../app/shortcuts';
 import { newRiffPath, RiffShelf, useShelf } from '../riffs/Shelf';
 import type { Song } from '../plan/songs';
 import { useMySongs } from '../plan/savedSongs';
-import { editPath, hitIn, MINE_PREFIX, newSongPath, searchSongs, songPath, songSeconds } from './search';
+import { editPath, hitIn, importsPath, MINE_PREFIX, newSongPath, searchSongs, songPath, songSeconds } from './search';
 import { LessonNote, useToCheck } from './check/ToCheck';
 import { ChordChips, sig } from './parts';
 import { ChordShapes } from './ChordShapes';
@@ -151,7 +153,9 @@ function PhoneLibrary() {
       <div className="flex flex-col gap-3">
         <SearchField q={q} setQ={setQ} inputRef={input} desk={false} />
         <div className="flex gap-2.5"><NewSong desk={false} />{riffs && riffs !== 'failed' && <NewRiff desk={false} />}</div>
+        {flagOn('import') && <ImportButton desk={false} />}
       </div>
+      {flagOn('import') && <ImportsLine />}
       {riffs && <RiffShelf riffs={riffs} q={q} desk={false} />}
       <UnreadNote />
       <section aria-label="Songs">
@@ -274,9 +278,11 @@ function DeskLibrary() {
           <div className="min-w-0 flex-1">
             <SearchField q={q} setQ={setQ} inputRef={input} onKeyDown={onKeyDown} desk />
           </div>
+          {flagOn('import') && <ImportButton desk />}
           <NewSong desk />
           {riffs && riffs !== 'failed' && <NewRiff desk />}
         </div>
+        {flagOn('import') && <ImportsLine />}
         {riffs && <RiffShelf riffs={riffs} q={q} desk />}
         <UnreadNote />
         {songs.length ? (
@@ -298,19 +304,20 @@ function DeskLibrary() {
   );
 }
 
-/** A `?song=` link to a chart the catalogue doesn't have: said plainly, with the way back. */
-export function MissingSong(): ReactNode {
+/** A `?song=` link to a chart the catalogue doesn't have: said plainly, with the way back. `removed`: it was open here a moment ago. */
+export function MissingSong({ removed = false }: { removed?: boolean }): ReactNode {
+  const imports = removed && flagOn('import');
   return (
     <EmptyState
       icon={<MusicNotes size={28} />}
-      title="This song isn’t in the library"
+      title={removed ? 'This one is not here any more' : 'This song isn’t in the library'}
       action={
-        <Link to={ROUTES.songs.path} className={buttonClass()}>
-          Go to Songs
+        <Link to={imports ? importsPath() : ROUTES.songs.path} className={buttonClass()}>
+          {imports ? 'Go to Imports' : 'Go to Songs'}
         </Link>
       }
     >
-      The link may be old or mistyped.
+      {removed ? 'It was removed in another tab or on another device.' : 'The link may be old or mistyped.'}
     </EmptyState>
   );
 }

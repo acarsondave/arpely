@@ -1,4 +1,4 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import jolene from '../plan/fixtures/lessons/jolene.json';
 import type { ImportRecord } from '../store/lessonSong';
@@ -173,4 +173,43 @@ it('stores one song when two tabs collect it at the same moment', async () => {
   await Promise.all([round(), round(), round()]);
   expect(await d.getAll('songs')).toHaveLength(1);
   expect(await d.getAll('lessons')).toMatchObject([{ id: 'my-a', ended: 'stored' }]);
+});
+
+it('never shows the secret to another helper, whatever is asked of it', async () => {
+  const { round } = await app();
+  const { ask } = await import('./link');
+  answer = (c) => (c.path === 'hello' ? hello('someone-else', false) : {});
+  expect(await round()).toEqual({ reach: 'unpaired' });
+  await ask('GET', 'ai/choices');
+  expect(calls.length).toBeGreaterThan(1);
+  expect(calls.filter((c) => c.secret)).toEqual([]);
+  answer = (c) => (c.path === 'hello' ? hello() : state());
+  expect(await round()).toMatchObject({ reach: 'ready' });
+});
+
+it('says the helper is not there when its list makes no sense', async () => {
+  const { round } = await app();
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  answer = (c) => (c.path === 'hello' ? hello() : { ...state(), jobs: [null] });
+  expect(await round()).toEqual({ reach: 'absent' });
+  said.mockRestore();
+});
+
+it('fills in what a lesson came without', async () => {
+  const { round } = await app();
+  answer = (c) => (c.path === 'hello' ? hello() : { ...state(), jobs: [{ id: 'my-a', link: 'https://youtu.be/x', state: 'running' }] });
+  expect(await round()).toMatchObject({ state: { jobs: [{ steps: [], found: {}, workedSeconds: 0 }] } });
+});
+
+it('goes on saying how far the lessons are when this browser is full, and stores the song once there is room', async () => {
+  const { d, round, put } = await app();
+  await put(record('my-a'));
+  answer = (c) => (c.path === 'hello' ? hello() : c.path === 'state' ? state(job('my-a', 'ready')) : reading('my-a'));
+  const full = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  expect(await round()).toMatchObject({ reach: 'ready', state: { jobs: [{ id: 'my-a' }] }, unsaved: 'quota', damaged: new Set() });
+  full.mockRestore();
+  expect(await round()).toMatchObject({ unsaved: null });
+  expect(await d.getAll('songs')).toHaveLength(1);
 });
