@@ -32,6 +32,9 @@ function boomy(x: Float32Array): Float32Array {
   });
 }
 
+const strum = boomy(plucked(EM, 1, {}, 1.3, 12));
+const playing = boomy(plucked(EM, 6, {}, 2.6));
+
 let hook: { unmount: () => void } | undefined;
 afterEach(() => hook?.unmount());
 
@@ -50,25 +53,23 @@ function question(device: string, audio: Float32Array, swapTo = device): string[
 it('starts each question from what the last ones learned of the same microphone', () => {
   const strums = [12, 13, 15].map((seed) => boomy(plucked(EM, 1, {}, 1.3, seed)));
   for (const x of strums) expect(question(`new ${strums.indexOf(x)}`, x)).toEqual([]);
-  question('phone', boomy(plucked(EM, 6, {}, 2.6)));
+  question('phone', playing);
   for (const x of strums) expect(question('phone', x)).toEqual(['Em']);
-  expect(question('another', boomy(plucked(EM, 1, {}, 1.3, 12)))).toEqual([]);
+  expect(question('another', strum)).toEqual([]);
 });
 
 it('takes no answer from a thump on the guitar while a chord still rings', () => {
+  question('thumped', playing);
   for (const seed of [11, 12, 13, 14]) {
-    question('thumped', boomy(plucked(EM, 6, {}, 2.6)));
-    const strum = boomy(plucked(EM, 1, {}, 1.8, seed));
-    const loudest = strum.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
-    const ringing = strum.slice(Math.round(0.6 * RATE));
+    const rung = boomy(plucked(EM, 1, {}, 1.8, seed));
+    const loudest = rung.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    const ringing = rung.slice(Math.round(0.6 * RATE));
     const thump = (i: number) => (i < 0 ? 0 : loudest * Math.sin((2 * Math.PI * 95 * i) / RATE) * Math.exp(-i / (0.03 * RATE)));
     expect(question('thumped', ringing.map((v, i) => v + thump(i - 0.4 * RATE)))).toEqual([]);
   }
 });
 
 it('keeps nothing learned across a change of microphone, or before the microphone is known', () => {
-  const strum = boomy(plucked(EM, 1, {}, 1.3, 12));
-  const playing = boomy(plucked(EM, 6, {}, 2.6));
   question('headset', playing, 'built in');
   expect(question('headset', strum)).toEqual([]);
   expect(question('built in', strum)).toEqual([]);

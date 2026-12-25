@@ -231,7 +231,7 @@
     "src/audio/metronome.leakReal.test.ts": 45,
     "src/audio/metronome.test.tsx": 107,
     "src/audio/metronome.ts": 64,
-    "src/audio/micHearer.test.tsx": 80,
+    "src/audio/micHearer.test.tsx": 81,
     "src/audio/micHearer.ts": 20,
     "src/audio/nearChords.test.ts": 37,
     "src/audio/nearStrum.test.ts": 18,
