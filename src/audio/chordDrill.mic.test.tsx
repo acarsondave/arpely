@@ -11,10 +11,7 @@ const mic = vi.hoisted(() => ({ feed: null as ((block: Float32Array, rate: numbe
 vi.mock('./browser', () => ({
   audioInput: {
     micInfo: () => null,
-    onBlock: (f: (block: Float32Array, rate: number) => void) => {
-      mic.feed = f;
-      return () => void (mic.feed = null);
-    },
+    onBlock: (f: typeof mic.feed) => ((mic.feed = f), () => void (mic.feed = null)),
   },
   inputScript: null,
 }));

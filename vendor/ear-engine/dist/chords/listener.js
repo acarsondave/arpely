@@ -2,7 +2,7 @@
 import { FFT } from '../pitch/fft.js';
 import { DfChroma } from './chroma.js';
 import { LowCut } from './low-cut.js';
-import { LevelRise } from './rise.js';
+import { LevelRise, MID_HZ } from './rise.js';
 import { NoteSalience, SAL_NOTES } from './salience.js';
 export const DEFAULT_LISTENER = {
     checkpoints: [0.12, 0.19, 0.28], skipSec: 0.012, minWindowSec: 0.07, fluxK: 2.0, fluxFloor: 0.5, onsetShiftSec: 0.02, refractorySec: 0.15, minRise: 1, minSnrDb: 0, sustainSec: 0.5, activeRatio: 3, lowCutDb: 0,
@@ -36,6 +36,7 @@ export class StrumListener {
     dfc;
     lowCut;
     rise;
+    midRise;
     opts;
     fft = new FFT(ODF_FRAME);
     re = new Float64Array(ODF_FRAME);
@@ -88,6 +89,7 @@ export class StrumListener {
         this.dfc = new DfChroma(this.fsInt);
         this.lowCut = new LowCut(this.fsInt, this.opts.lowCutDb);
         this.rise = new LevelRise(o.sampleRate);
+        this.midRise = new LevelRise(o.sampleRate, MID_HZ);
         for (let i = 0; i < ODF_FRAME; i++)
             this.win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / ODF_FRAME);
         this.kLo = Math.max(1, Math.round((70 * ODF_FRAME) / this.fsInt));
@@ -141,6 +143,7 @@ export class StrumListener {
             const v = Number.isFinite(x[i]) ? x[i] : 0; // a NaN would stay in the running levels for good
             this.firBuf[this.firPos] = v;
             this.rise.sample(v);
+            this.midRise.sample(v);
             this.firPos = (this.firPos + 1) % taps;
             if (++this.phase === this.factor) {
                 this.phase = 0;
@@ -295,8 +298,8 @@ export class StrumListener {
         const start = p.onsetIdx + Math.round(o.skipSec * this.fsInt);
         let L = Math.min(4096, end - start);
         L = Math.floor(L / 128) * 128;
-        const onsetTime = p.onsetIdx / this.fsInt, rise = p.sustain ? undefined : this.rise.at(onsetTime);
-        const base = { onsetTime, time: end / this.fsInt, checkpoint: cp, cut, ...(p.sustain ? { sustain: true, ...(p.afterStrike ? { afterStrike: true } : {}) } : {}), ...(rise !== undefined ? { rise } : {}) };
+        const onsetTime = p.onsetIdx / this.fsInt, rise = p.sustain ? undefined : this.rise.at(onsetTime), midRise = p.sustain ? undefined : this.midRise.at(onsetTime);
+        const base = { onsetTime, time: end / this.fsInt, checkpoint: cp, cut, ...(p.sustain ? { sustain: true, ...(p.afterStrike ? { afterStrike: true } : {}) } : {}), ...(rise !== undefined ? { rise } : {}), ...(midRise !== undefined ? { midRise } : {}) };
         if (L < Math.round(o.minWindowSec * this.fsInt) || L < 512) {
             return { ...base, windowSec: Math.max(0, L) / this.fsInt, act: new Float64Array(SAL_NOTES), chroma: new Float64Array(12), residual: 1, noiseShare: 1, snrDb: -99, weak: true };
         }
