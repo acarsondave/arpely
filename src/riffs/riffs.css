@@ -1,0 +1,58 @@
+/* riffs: local motion only. Durations and easings come from the shared tokens (styles.css). */
+
+/* Heard: the newest digit pulses once with the ok halo (same keyframes as the chord drill's target). */
+.rf-heard { animation: fx-pulse var(--dur-pulse) var(--ease-out) 1; box-shadow: inset 0 0 0 1.5px var(--ok), 0 0 14px var(--halo-ok) !important; }
+
+/* Playhead glides between slots; on playback it moves with the notes. */
+.rf-playhead { transition: left var(--dur-base) var(--ease-out); pointer-events: none; }
+.rf-playhead.rf-play { transition: none; }
+
+/* Now dot on the fretboard pops when it moves to a new fret. */
+.rf-dot { transform-box: fill-box; transform-origin: center; animation: fx-pop var(--dur-enter) var(--ease-out) both; }
+
+/* Grid editor caret blinks slowly (the only looping motion in the editor). */
+@keyframes rf-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .25; } }
+.rf-caret { animation: rf-blink calc(var(--dur-meter) * 1.2) steps(1) infinite; }
+
+/* Speed-up: the thumb slides from the old step to the new one; the old position stays as a tick. */
+.rf-thumb { transition: left var(--dur-enter) var(--ease-out); }
+@keyframes rf-step { 0% { transform: translateY(6px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.rf-step { animation: rf-step var(--dur-enter) var(--ease-out) both; }
+
+/* Phone staff window: past notes fade out on the left, the future on the right. */
+.rf-fade-x { -webkit-mask-image: linear-gradient(90deg, transparent, black 9%, black 88%, transparent); mask-image: linear-gradient(90deg, transparent, black 9%, black 88%, transparent); }
+
+/* At the riff's start nothing has scrolled away, so the first notes and their wrong marks stay solid. */
+.rf-from-start { -webkit-mask-image: linear-gradient(90deg, black 88%, transparent); mask-image: linear-gradient(90deg, black 88%, transparent); }
+
+/* The board fades in whenever its scale changes (a far-off wrong fret widens it, then it returns), instead of cutting. */
+.rf-board { animation: fx-fade var(--dur-base) var(--ease-out); }
+
+/* Loop grips: a pointer that says "drag". */
+.rf-grip { cursor: ew-resize; }
+
+/* Search hit inside a riff name. */
+.rf-hit { background: color-mix(in oklab, var(--tint) 22%, transparent); color: inherit; border-radius: 4px; }
+
+/* Riff card hover (desktop): lifts its edge, no movement. */
+.rf-card { transition: box-shadow var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .rf-card:hover { box-shadow: inset 0 0 0 1.5px var(--label3); } }
+
+/* Song tab roll: when a seek lands while paused, the line glides to the bar instead of cutting. Playing, it
+   moves every frame and must not lag behind the clock, so no transition then. */
+.rl-settle { transition: transform var(--dur-base) var(--ease-out); }
+
+/* Rotate prompt: the phone turns onto its side, back, and onto its side again, then rests there. */
+@keyframes rl-turn { 0%, 25% { transform: rotate(0); } 75%, 100% { transform: rotate(-90deg); } }
+.rl-turn { animation: rl-turn calc(var(--dur-meter) * 1.6) var(--ease-in-out) var(--dur-enter) 3 alternate both; }
+
+@keyframes rl-rest { from, to { transform: rotate(-90deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Rests on its side, so the still frame still says turn. Still an animation, over the app-wide `none`: its end is what
+     gives the line back to the tab's source. */
+  .rl-turn { animation: rl-rest calc(var(--dur-meter) * 4.8) var(--dur-enter) both !important; }
+  .rl-settle { transition: none; }
+  .rf-heard, .rf-dot, .rf-step, .rf-caret { animation: none; }
+  .rf-playhead, .rf-thumb { transition: none; }
+}

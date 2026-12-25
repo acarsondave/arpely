@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Title, description, canonical, Open Graph and structured data for each screen (scripts/seo.ts). -->
+    <!-- seo:head -->
+    <!-- data-light/data-dark: what each meta shows when the user overrides the OS theme (theme.ts). -->
+    <meta name="theme-color" content="#f2f2f7" data-system="#f2f2f7" data-light="#f2f2f7" data-dark="#0f0f11" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0f11" data-system="#0f0f11" data-light="#f2f2f7" data-dark="#0f0f11" media="(prefers-color-scheme: dark)" />
+    <script src="/app/theme-boot.js"></script>
+    <!-- The launch screen: painted from this file alone, before the bundle and its stylesheet land. Colours copy
+         tokens.css (canvas, tint, brand, label3) and motion its --dur-hold-wait, --dur-enter, --dur-base and --ease-out;
+         scripts/boot.test.ts keeps them in step. Transform and opacity only, so it runs while the main thread parses. -->
+    <style>
+      :root { color-scheme: light dark; background: light-dark(#f2f2f7, #0f0f11); }
+      :root.light { color-scheme: light; } :root.dark { color-scheme: dark; }
+      .js #intro { display: none; }
+      #boot { display: none; }
+      .js #boot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: light-dark(#f2f2f7, #0f0f11); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+      #boot.is-out { opacity: 0; pointer-events: none; }
+      /* Stills that land under the cover skip their own fade: they arrive with the cover's. */
+      body:has(#boot) [data-art-group] > div > :not(.art-skel), body:has(#boot) [data-art-group] > picture, body:has(#boot) [data-art-group] > ol { transition: none; }
+      .boot-art { --mark: 84px; position: relative; width: var(--mark); height: var(--mark); animation: boot-in 250ms cubic-bezier(0.23, 1, 0.32, 1) 400ms both; }
+      .boot-art > svg { position: relative; display: block; width: 100%; height: 100%; }
+      /* The mark's string runs on past the tile, and each pluck rings out along it from the a. */
+      .boot-string, .boot-ring { position: absolute; left: 50%; top: 74.9%; width: min(360px, 84vw); translate: -50% -50%; mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); }
+      .boot-string { height: calc(var(--mark) * .05); border-radius: 9px; background: light-dark(rgb(106 106 112 / .32), rgb(138 138 143 / .4)); }
+      .boot-ring { height: 10px; border-radius: 5px; background: linear-gradient(transparent, light-dark(rgb(201 52 0 / .9), rgb(255 159 10 / .9)), transparent); opacity: 0; animation: boot-ring 1.6s cubic-bezier(0.23, 1, 0.32, 1) 650ms infinite; }
+      @media (min-width: 1024px) { .boot-art { --mark: 104px; } .boot-string, .boot-ring { width: 480px; } }
+      @keyframes boot-in { from { opacity: 0; transform: scale(.96); } }
+      @keyframes boot-ring { 0% { opacity: 0; transform: scale(.2, 1); } 12% { opacity: 1; transform: scale(.45, .9); } 70%, 100% { opacity: 0; transform: scale(1, .3); } }
+      @media (prefers-reduced-motion: reduce) { .boot-art { animation-name: boot-fade; } .boot-ring { display: none; } }
+      @keyframes boot-fade { from { opacity: 0; } }
+    </style>
+    <link rel="manifest" href="/app/manifest.webmanifest" />
+    <link rel="icon" href="/app/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/app/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png" />
+    <!-- Opens Add to Home Screen as an app even if the manifest can't be read. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Arpely" />
+    <!-- Roboto is font-display: optional (styles.css). Fetched this early, the two body weights land before the first
+         paint, so a first visit off Apple devices renders in Roboto instead of the fallback. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/roboto/files/roboto-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2" />
+  </head>
+  <body>
+    <!-- Shown from the first paint until the first screen is ready (src/app/boot.ts); hidden without scripts. -->
+    <div id="boot" role="status">
+      <div class="boot-art">
+        <span class="boot-string"></span><span class="boot-ring"></span>
+        <svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="boot-clip"><rect width="100" height="100" rx="28" /></clipPath><rect width="100" height="100" rx="28" fill="#c93400" /><g clip-path="url(#boot-clip)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M0 74.9H100" stroke-width="5" opacity=".72" /><g stroke-width="8.6"><circle cx="50" cy="44.5" r="17.5" /><path d="M67.5 27v35" /></g></g></svg>
+      </div>
+      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Loading Arpely</span>
+    </div>
+    <!-- What a reader or crawler without the app sees; the app removes it when it starts. A browser that
+         runs scripts never paints it: theme-boot.js marks the page .js before the body arrives. -->
+    <main id="intro" class="mx-auto max-w-prose px-5 py-12 font-sans text-label in-[.js]:hidden">
+      <!-- seo:intro -->
+    </main>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

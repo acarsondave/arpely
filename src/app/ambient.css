@@ -1,0 +1,110 @@
+/* The room behind the overview screens: Daily Fret's lit ground, with a quiet doodle wallpaper over it.
+   One lamp sits past the lower-right corner and one breath of cool air past the upper-left, so the dark has a
+   temperature rather than a colour; orange stays the app's only accent. Six string hairlines rake across the lower
+   half. The doodles are one pre-built tile (art/doodles.svg, CC0, see ASSETS.md) used as a repeating mask, so the
+   whole wallpaper is one cached request and one static layer: no per-doodle nodes, no filter, no animation.
+   Drills, the tuner and every bare page never get the art (the route allow-list in Ambient.tsx). */
+:root {
+  /* Lamp and air at their brightest: kept low enough that label2 stays above AA on the brightest lamp-and-doodle pixel. */
+  --ambient-lamp: light-dark(rgb(255 214 170 / .09), rgb(255 214 170 / .07));
+  --ambient-air: light-dark(rgb(154 176 206 / .06), rgb(154 176 206 / .045));
+  /* Ink for the doodles: the label colour, low enough to be found only when looked for. Titles sit where it is hushed
+     and empty states in a pool that clears it. */
+  --ambient-ink: light-dark(rgb(0 0 0 / .065), rgb(255 255 255 / .055));
+  /* On a light page a dark hairline reads stronger than a light one on dark, so the light strings start half-faded. */
+  --ambient-bronze: light-dark(rgb(60 44 28 / .55), rgb(236 222 205));
+  --ambient-steel: light-dark(rgb(40 48 60 / .55), rgb(226 234 246));
+  /* The empty-state pool: lifted towards white in both themes, so it reads as light, never as a smudge. */
+  --ambient-pool: light-dark(color-mix(in oklab, var(--canvas), #fff 28%), color-mix(in oklab, var(--canvas), #fff 9%));
+  /* Desktop sidebar (`bg-side`): a step lighter than the room. */
+  --side: light-dark(color-mix(in oklab, var(--canvas) 30%, #fff), #171717);
+  /* Where the title band ends, and how much of the art shows above it: the wallpaper runs to the top edge,
+     but hushed behind the toolbar and title so they keep a quiet zone. */
+  --ambient-quiet: calc(env(safe-area-inset-top) + 9rem);
+  --ambient-hush: .5;
+}
+
+.ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* Each light's centre is outside the frame so only its falloff shows, and radii are per axis, so the lit corner
+     covers the same share of a phone as of a laptop. */
+  background:
+    radial-gradient(94% 60% at 104% 103%,
+      var(--ambient-lamp) 0%,
+      color-mix(in srgb, var(--ambient-lamp) 57%, transparent) 24%,
+      color-mix(in srgb, var(--ambient-lamp) 19%, transparent) 50%,
+      transparent 78%),
+    radial-gradient(76% 50% at -10% -14%,
+      var(--ambient-air) 0%,
+      color-mix(in srgb, var(--ambient-air) 40%, transparent) 34%,
+      transparent 64%), var(--canvas);
+}
+
+.ambient-doodles {
+  position: absolute; inset: 0;
+  background: var(--ambient-ink);
+  /* The tile, under a band that hushes the title area and brings the art to full strength just below it. */
+  mask:
+    url('./art/doodles.svg') 0 0 / 1200px 900px repeat,
+    linear-gradient(to bottom, rgb(0 0 0 / var(--ambient-hush)) var(--ambient-quiet), #000 calc(var(--ambient-quiet) + 2rem));
+  mask-composite: intersect;
+}
+
+/* Rotating the group keeps the six strings parallel by construction, and it is one composited layer. */
+.ambient-rake { position: absolute; inset: 0; transform: rotate(-10.5deg); }
+
+/* Each string runs off both edges and brightens towards the lamp: a string continues, a faded dash would not. */
+.ambient-string {
+  position: absolute; left: -22%; right: -22%;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    transparent 2%,
+    color-mix(in srgb, var(--string) calc(var(--string-a) * 22%), transparent) 26%,
+    color-mix(in srgb, var(--string) calc(var(--string-a) * 58%), transparent) 52%,
+    color-mix(in srgb, var(--string) calc(var(--string-a) * 100%), transparent) 76%,
+    color-mix(in srgb, var(--string) calc(var(--string-a) * 90%), transparent) 100%);
+}
+
+/* Low E to high E, top to bottom, as you look down at the instrument: wound bronze above, plain steel below. */
+.ambient-string.is-e6 { top: 73.5%; height: 2px; --string: var(--ambient-bronze); --string-a: .046; }
+.ambient-string.is-a5 { top: 77.3%; height: 1.7px; --string: var(--ambient-bronze); --string-a: .054; }
+.ambient-string.is-d4 { top: 81.1%; height: 1.35px; --string: var(--ambient-bronze); --string-a: .064; }
+.ambient-string.is-g3 { top: 84.9%; height: 1px; --string: var(--ambient-steel); --string-a: .085; }
+.ambient-string.is-b2 { top: 88.7%; height: .8px; --string: var(--ambient-steel); --string-a: .1; }
+.ambient-string.is-e1 { top: 92.5%; height: .6px; --string: var(--ambient-steel); --string-a: .115; }
+
+/* A phone has no margins for the room to show in, so the rake drops below the list and loses a third of its weight. */
+@media (width < 64rem) {
+  .ambient-rake { transform: translateY(7%) rotate(-10.5deg); opacity: .66; }
+}
+
+/* More contrast asked for: the room goes plain, so every word sits on solid ground. */
+@media (prefers-contrast: more) { .ambient-doodles, .ambient-rake { display: none; } }
+
+/* The light an empty state sits in: a pool of plain ground that clears the art behind its words, lifted a touch. */
+.empty-light { position: relative; isolation: isolate; }
+.empty-light::before {
+  content: '';
+  position: absolute; inset: -2rem 0;
+  z-index: -1;
+  /* Fades to nothing rather than through the ground, so the lamp and air still read across the pool's edge. */
+  background: radial-gradient(closest-side,
+    var(--ambient-pool) 0%,
+    color-mix(in oklab, var(--ambient-pool) 60%, var(--canvas)) 60%,
+    transparent 88%);
+}
+
+/* A selected row's 9% label tint is translucent, so where the row sits straight on the art (`.on-art`: the desk
+   song list) it lifts the lamp and ink with it and pulls its label2 to 4.1:1 in dark (verify's art check).
+   There the tint is mixed into the canvas instead: the same colour on plain ground, without the art showing through.
+   Rows inside a cell keep the translucent wash, which mixes with the cell. Hover and press do the same: these
+   are --desk-selected, --desk-hover and --desk-press mixed into the canvas, so keep the percentages in step. */
+.ambient:has(.ambient-doodles) ~ main .on-art.is-selected { background-color: color-mix(in oklab, var(--label) 9%, var(--canvas)); }
+@media (hover: hover) and (pointer: fine) {
+  .ambient:has(.ambient-doodles) ~ main .on-art.hover-fill:not([aria-disabled='true']):hover { background-color: color-mix(in oklab, var(--label) 6%, var(--canvas)); }
+}
+.ambient:has(.ambient-doodles) ~ main .on-art.hover-fill:not([aria-disabled='true']):active { background-color: color-mix(in oklab, var(--label) 10%, var(--canvas)); }

@@ -1,0 +1,611 @@
+{
+  "about": "The coach's spoken line library. One key per situation; the app picks a line at random and avoids the last few it played. Lines are plain spoken English with no names of chords, numbers or songs: the screen shows those. Every voice records the same keys (one in `optional` may ship later: the app says something else until then), with text tuned to its model at generation time.",
+  "optional": ["all_clean", "best_clean", "mostly_partial"],
+  "deliveries": {
+    "warm-welcome": "Warm and friendly, like greeting a student you like. Relaxed, smiling, unhurried.",
+    "celebrate": "Delighted and genuinely excited. The voice lifts on the good news, then settles warmly.",
+    "praise": "Pleased and encouraging, light and quick. A smile in the voice, never over the top.",
+    "upbeat-cue": "Bright and energetic, short and clear. Ready to go.",
+    "calm-instruction": "Calm, clear teacher. Steady pace, a short pause after each name before the instruction.",
+    "gentle-correction": "Kind and reassuring, low key. Helpful, never disappointed.",
+    "reassure": "Soft and supportive, no pity. Matter of fact and warm.",
+    "wind-down": "Relaxed and content, slowing down. Warm sign-off."
+  },
+  "delivery": {
+    "first_run": "warm-welcome",
+    "returning": "warm-welcome",
+    "session_start": "warm-welcome",
+    "quick_start": "warm-welcome",
+    "streak_continue": "celebrate",
+    "streak_milestone": "celebrate",
+    "new_best": "celebrate",
+    "awards": "celebrate",
+    "matched_best": "praise",
+    "good_take": "praise",
+    "all_clean": "praise",
+    "best_clean": "celebrate",
+    "mostly_partial": "gentle-correction",
+    "task_done": "praise",
+    "correct": "praise",
+    "on_time": "praise",
+    "encourage": "praise",
+    "halfway": "praise",
+    "go": "upbeat-cue",
+    "rest_end": "upbeat-cue",
+    "last_task": "upbeat-cue",
+    "tempo_up": "upbeat-cue",
+    "intro_changes": "calm-instruction",
+    "intro_trainer": "calm-instruction",
+    "intro_rotation": "calm-instruction",
+    "intro_reinforce": "calm-instruction",
+    "intro_timing": "calm-instruction",
+    "intro_pattern": "calm-instruction",
+    "intro_picking": "calm-instruction",
+    "intro_finder": "calm-instruction",
+    "intro_circle": "calm-instruction",
+    "intro_ear": "calm-instruction",
+    "intro_playback": "calm-instruction",
+    "intro_chordtype": "calm-instruction",
+    "intro_nextchord": "calm-instruction",
+    "intro_scales": "calm-instruction",
+    "intro_spider": "calm-instruction",
+    "intro_song": "calm-instruction",
+    "intro_tuning": "calm-instruction",
+    "intro_timer": "calm-instruction",
+    "mic_needed": "calm-instruction",
+    "mic_off": "calm-instruction",
+    "in_tune": "calm-instruction",
+    "out_of_tune": "calm-instruction",
+    "skip": "calm-instruction",
+    "again": "calm-instruction",
+    "tempo_down": "calm-instruction",
+    "wrong_chord": "gentle-correction",
+    "unclear_chord": "gentle-correction",
+    "wrong_note": "gentle-correction",
+    "rushing": "gentle-correction",
+    "dragging": "gentle-correction",
+    "missed_strum": "gentle-correction",
+    "cant_hear": "gentle-correction",
+    "below_best": "reassure",
+    "rest": "wind-down",
+    "session_end": "wind-down",
+    "quick_end": "wind-down"
+  },
+  "lines": {
+    "first_run": [
+      "Hi, I'm your coach. We'll take this one step at a time, and I'll keep you company while you practise.",
+      "Hey, welcome. This is your first session, so let's keep it light and just get a feel for things.",
+      "Hi there. I'll talk you through each step. You play, I'll listen.",
+      "Welcome in. No pressure today. We're just finding out where your hands are at.",
+      "Hello, and welcome. Grab your guitar, get comfy, and we'll start whenever you're ready.",
+      "Hi. Quick tip before we start: short, regular practice beats long, rare sessions. Let's do a short one.",
+      "Welcome. I'll keep the steps small. If something feels hard, that's exactly where the progress is.",
+      "Hey, nice to meet you. Let's play some guitar."
+    ],
+    "session_start": [
+      "Okay, let's warm up.",
+      "Alright, guitar in hand? Let's go.",
+      "Hey, good to see you. Let's get into it.",
+      "Okay, here's today's plan. Nice and steady.",
+      "Let's start easy and build from there.",
+      "Ready when you are.",
+      "Good, you're here. That's the hardest part done.",
+      "Let's make today count. Short and focused.",
+      "Okay, shoulders down, breathe out. Let's play.",
+      "Right, let's pick up where we left off.",
+      "Hi again. Let's get those fingers moving.",
+      "Alright, let's do this together.",
+      "Settle in. We'll start with something gentle.",
+      "Okay. Relaxed hands, clear notes. Here we go.",
+      "Let's have a good one today.",
+      "Nice. Let's tune in and get started.",
+      "Hey you. Ready to play?",
+      "Okay, phone down, guitar up. Let's begin."
+    ],
+    "quick_start": [
+      "Quick one today. Let's make it count.",
+      "Short session, full focus. Let's go.",
+      "Just the essentials today. Here we go.",
+      "A quick path. Small steps still add up.",
+      "Only a few minutes? Perfect. Let's use them well.",
+      "Quick session. In and out, nice and clean."
+    ],
+    "returning": [
+      "Welcome back. It's been a few days, so let's ease back in.",
+      "Hey, you're back. Good. Your hands remember more than you think.",
+      "Nice to have you back. We'll take it gently today.",
+      "Welcome back. Don't worry about the gap. Today is what counts.",
+      "Hey stranger. Let's shake off the rust together.",
+      "Good to see you again. Let's start slow and let it come back.",
+      "You're back, and that's what matters. Let's play.",
+      "Welcome back. A little rusty is completely normal. Let's warm up."
+    ],
+    "streak_continue": [
+      "Another day in a row! That's how it's done.",
+      "You keep showing up! I love that.",
+      "Day after day! This is where the real progress comes from.",
+      "The streak lives on! Let's keep it going.",
+      "Back again today! Your consistency is paying off.",
+      "Nice, you're on a roll!",
+      "Showing up again! That's the whole secret, honestly.",
+      "Another day, another step forward!"
+    ],
+    "streak_milestone": [
+      "That's a whole week in a row! Seriously impressive.",
+      "Look at that streak! You should be proud of this.",
+      "That many days in a row? You're building a real habit!",
+      "Streak milestone! Most people never get this far.",
+      "This streak is something special! Keep protecting it.",
+      "A new streak record! Your future self says thank you."
+    ],
+    "intro_changes": [
+      "One-minute changes. Switch between the two chords as many times as you can.",
+      "Chord changes next. Clean switches, as many as you can in a minute.",
+      "Let's do one-minute changes. Speed comes from clean, relaxed switches.",
+      "Changes time. Find the shapes, then flow between them.",
+      "One minute, two chords. Let's see how many changes you get.",
+      "Next, chord changes. Move your fingers together, as one shape."
+    ],
+    "intro_trainer": [
+      "Chord trainer. Play the chord on screen and let it ring.",
+      "Let's train some chords. Place your fingers, then strum.",
+      "Chord trainer next. Take your time and make every string sing.",
+      "Time for the chord trainer. Clean shapes first, speed later.",
+      "Next up, the chord trainer. Listen for every note.",
+      "Chord trainer. Press just behind the fret, and let it ring."
+    ],
+    "intro_rotation": [
+      "Chord rotation. Play each chord in turn, round and round.",
+      "Let's rotate through these chords. Keep it flowing.",
+      "Rotation next. One chord after another, no stopping.",
+      "Chord rotation. Look ahead to the next shape while this one rings.",
+      "Next, a chord rotation. Smooth beats fast.",
+      "Rotation time. Keep your strumming hand moving."
+    ],
+    "intro_reinforce": [
+      "Chord reinforcement. Let's lock in the tricky ones.",
+      "Reinforcement time. We're going back to the chords that need it.",
+      "Let's reinforce a few shapes. Slow and clean.",
+      "Next, reinforcement. Repetition is how shapes become automatic.",
+      "A little reinforcement. These are the chords that will thank you later.",
+      "Reinforcement. Play it, check it, play it again."
+    ],
+    "intro_timing": [
+      "Strum timing. Lock in with the click.",
+      "Timing practice. Strum right on the beat.",
+      "Let's work on timing. Listen to the click and sit right on it.",
+      "Strum timing next. Steady and even, like a clock.",
+      "Timing time. Keep your arm moving, even when you don't strum.",
+      "Next, strum timing. Relax and feel the pulse."
+    ],
+    "intro_pattern": [
+      "Strum pattern. Follow the arrows and keep the swing going.",
+      "Let's play a strumming pattern. Down on the beats, up in between.",
+      "Pattern time. Keep the motion constant, just miss the strings on the gaps.",
+      "Next, a strum pattern. Feel the groove, don't count too hard.",
+      "Strum pattern. Your arm is the pendulum. Keep it going.",
+      "Pattern practice. Slow and steady first."
+    ],
+    "intro_picking": [
+      "Alternate picking. Down, up, down, up, nice and even.",
+      "Picking practice. Small movements from the wrist.",
+      "Let's do some alternate picking. Keep the pick close to the strings.",
+      "Next, alternate picking. Even notes, relaxed hand.",
+      "Picking time. Accuracy first, speed comes later.",
+      "Alternate picking. Listen for every note to sound the same."
+    ],
+    "intro_finder": [
+      "Note finder. Find the note on the fretboard.",
+      "Let's find some notes. Take a breath and think it through.",
+      "Note finder next. Use the notes you know as landmarks.",
+      "Fretboard time. Find each note and play it.",
+      "Note finder. Say the note in your head as you play it.",
+      "Next, the note finder. This is how the fretboard starts to make sense."
+    ],
+    "intro_circle": [
+      "Note circle. Name the notes as they come round.",
+      "Let's go around the note circle.",
+      "Note circle next. A little theory, a lot of payoff.",
+      "Circle time. Steady, one note at a time.",
+      "Note circle. This one builds your musical map.",
+      "Next, the note circle. Take it at your own pace."
+    ],
+    "intro_ear": [
+      "Interval ear. Listen to the two notes and name the gap.",
+      "Ear training. Close your eyes if it helps.",
+      "Let's train your ear. Listen first, then answer.",
+      "Interval ear next. Trust your first instinct.",
+      "Ear time. Hum it back in your head before you choose.",
+      "Next, interval ear. Your ear gets sharper every time."
+    ],
+    "intro_playback": [
+      "Play it back. Listen, then play what you heard.",
+      "Let's play it back. Hear it first, then find it on the guitar.",
+      "Play it back next. Listen carefully, then copy it.",
+      "Copy time. I play, you answer.",
+      "Play it back. Sing it in your head, then find it.",
+      "Next, play it back. This is real musician stuff."
+    ],
+    "intro_chordtype": [
+      "Chord type by ear. Is it happy, sad, or something else?",
+      "Let's listen for chord types. Trust the feeling of the sound.",
+      "Chord type by ear next. Major sounds bright, minor sounds darker.",
+      "Ear training. Name the kind of chord you hear.",
+      "Chord types. Listen to the colour of the chord.",
+      "Next, chord type by ear. Take your time with each one."
+    ],
+    "intro_nextchord": [
+      "Next chord by ear. Listen to where the music goes.",
+      "Let's guess the next chord. Feel where it wants to move.",
+      "Next chord by ear. Listen for the pull.",
+      "Ear quiz. Which chord comes next?",
+      "Next chord by ear. This is how players learn songs fast.",
+      "Listen to the progression and follow it."
+    ],
+    "intro_scales": [
+      "Scales. Even notes, nice and smooth.",
+      "Let's play some scales. Up and back down.",
+      "Scale practice next. Let every note ring clearly.",
+      "Scales time. Slow is smooth, and smooth gets fast.",
+      "Next, scales. Keep your fingers close to the frets.",
+      "Scales. Listen for an even, flowing line."
+    ],
+    "intro_spider": [
+      "Spider. One finger per fret, nice and relaxed.",
+      "Spider time. Walk your fingers across the strings.",
+      "Let's do the spider. Keep the fingers you're not using hovering close.",
+      "Spider next. It's a finger workout, so stay loose.",
+      "The spider. Clean and even beats fast.",
+      "Spider exercise. Lift each finger only as much as you need."
+    ],
+    "intro_song": [
+      "Song time. Let's play some music.",
+      "Now for the fun part. Let's play the song.",
+      "Song next. Keep going, even if you miss a chord.",
+      "Let's play the song. Enjoy this one.",
+      "Song time. This is what all the practice is for.",
+      "Here's the song. Play along and have fun with it."
+    ],
+    "intro_tuning": [
+      "Quick tuning check first. Play each string.",
+      "Let's make sure you're in tune before we listen closely.",
+      "Tuning check. A tuned guitar makes everything sound better.",
+      "Before we start, a quick tune up.",
+      "Let's check your tuning first. It only takes a moment."
+    ],
+    "intro_timer": [
+      "This one's on the clock. Play until the timer runs out.",
+      "Timer on. Just play and enjoy it.",
+      "On the clock now. Focus on clean playing.",
+      "Timed practice. I'll let you know when the time's up.",
+      "This part runs on a timer. Play at your own pace."
+    ],
+    "go": [
+      "Go.",
+      "And go.",
+      "Here we go.",
+      "Off you go.",
+      "Your turn.",
+      "Let's go.",
+      "Begin.",
+      "Okay, start."
+    ],
+    "encourage": [
+      "Nice, keep going.",
+      "That's it.",
+      "Good, stay relaxed.",
+      "Lovely. Keep it flowing.",
+      "You're doing great.",
+      "Keep that going.",
+      "Sounding good.",
+      "Nice and steady.",
+      "Yes, just like that.",
+      "That's the way.",
+      "Good work, don't stop now.",
+      "Beautiful.",
+      "Stay with it.",
+      "Great focus.",
+      "You've got this.",
+      "That's sounding clean.",
+      "Keep breathing.",
+      "Good. Relax your shoulders.",
+      "Almost there.",
+      "Strong finish now."
+    ],
+    "correct": [
+      "Yes, that's it.",
+      "Got it.",
+      "Right.",
+      "Perfect.",
+      "Spot on.",
+      "That's the one.",
+      "Correct.",
+      "Nailed it.",
+      "Good ear.",
+      "Exactly."
+    ],
+    "wrong_chord": [
+      "Not quite. Check your shape.",
+      "Close. Have another look at the chord.",
+      "That's a different chord. Check your fingers.",
+      "Hmm, not that one. Take a breath and reset.",
+      "Almost. Look at the diagram again.",
+      "Not quite yet. Slow down and place each finger.",
+      "Something's a little off. Check which strings you're on.",
+      "Nearly. One finger might be on the wrong string."
+    ],
+    "unclear_chord": [
+      "I couldn't quite hear it. Try strumming a bit more firmly.",
+      "Some strings sound muted. Press just behind the fret.",
+      "A string might be buzzing. Press a little harder.",
+      "Check your fingers aren't touching the strings below.",
+      "Try arching your fingers a bit more.",
+      "Let it ring a little longer.",
+      "Strum all the strings in the chord, nice and even.",
+      "That sounded a bit muffled. Use your fingertips."
+    ],
+    "wrong_note": [
+      "Not quite. Try again.",
+      "Close, but not that one.",
+      "Hmm, have another go.",
+      "Not that one. Take your time.",
+      "Almost. Listen again.",
+      "Nearly there. Try once more.",
+      "That's a different note. Have another look.",
+      "Not quite. Think it through."
+    ],
+    "rushing": [
+      "You're rushing a little. Sit back on the beat.",
+      "A touch ahead of the click. Relax into it.",
+      "Slow down a hair. Let the click lead.",
+      "You're running ahead. Breathe and settle.",
+      "Little bit early. Wait for the beat.",
+      "Nice energy, but ease back a touch."
+    ],
+    "dragging": [
+      "You're a little behind. Push forward just a bit.",
+      "Slightly late. Lean into the beat.",
+      "Catch up to the click a little.",
+      "A touch behind. Keep your arm moving.",
+      "You're dragging slightly. Stay right on it.",
+      "Just behind the beat. Anticipate it a little."
+    ],
+    "on_time": [
+      "Right in the pocket.",
+      "Great timing.",
+      "Locked in with the click.",
+      "Super steady.",
+      "That's solid timing.",
+      "You're sitting right on the beat."
+    ],
+    "missed_strum": [
+      "Keep your arm moving, even on the gaps.",
+      "Don't stop the swing. Just miss the strings.",
+      "A strum slipped. Keep the motion going.",
+      "Keep the pendulum moving.",
+      "Up strums can be lighter. Just brush the top strings.",
+      "Stay loose. Down, up, all the time."
+    ],
+    "tempo_up": [
+      "Let's nudge the tempo up.",
+      "A little faster now.",
+      "You're ready for more speed. Bumping it up.",
+      "Speeding up a touch.",
+      "Nice. Let's try it a bit quicker.",
+      "Tempo up. Stay relaxed.",
+      "Let's push it a little.",
+      "One notch faster."
+    ],
+    "tempo_down": [
+      "Let's slow it down and get it clean.",
+      "Bringing the tempo down a little.",
+      "Slower for a moment. Accuracy first.",
+      "Let's ease off the speed.",
+      "Slowing down. Clean beats fast.",
+      "A bit slower, and nail every one.",
+      "Let's take it down a notch.",
+      "No rush. Slower is fine."
+    ],
+    "rest": [
+      "Take a short break. Shake out your hands.",
+      "Quick rest. Stretch your fingers.",
+      "Take a breather. Roll your shoulders.",
+      "Rest for a moment. You've earned it.",
+      "Take a breath. Next one's coming up.",
+      "Short break. Relax your fretting hand.",
+      "Shake it out. We'll go again in a moment.",
+      "Rest time. Have a sip of water if you need one.",
+      "Pause. Let your hands loosen up.",
+      "A quick rest, then we're back."
+    ],
+    "rest_end": [
+      "Okay, back to it.",
+      "Break's over. Let's go.",
+      "Ready? Here comes the next one.",
+      "Alright, hands back on the guitar.",
+      "Let's get going again.",
+      "Back at it."
+    ],
+    "new_best": [
+      "That's a new best!",
+      "New personal best! Amazing.",
+      "Oh, that's your best yet!",
+      "A new record! You're flying today.",
+      "Best score so far! That's real progress.",
+      "New best! All that practice is showing.",
+      "Wow, you beat your best!",
+      "That's your highest yet! Brilliant.",
+      "A personal best! Take a second to enjoy that.",
+      "Look at that! A new best.",
+      "Record broken! Well done.",
+      "Your best ever! That's what consistency does.",
+      "New best! I knew you had it in you.",
+      "You just topped your record! Lovely."
+    ],
+    "matched_best": [
+      "That ties your best.",
+      "Right on your record. So close to beating it.",
+      "Matched your best. Next time you'll top it.",
+      "Equal to your best. Very consistent.",
+      "Same as your record. Strong.",
+      "That's level with your best."
+    ],
+    "good_take": [
+      "Good take.",
+      "Nice work on that one.",
+      "That was solid.",
+      "Lovely, that was clean.",
+      "Well played.",
+      "Good stuff.",
+      "That went really well.",
+      "Nicely done.",
+      "Strong effort.",
+      "Clean and steady. Great."
+    ],
+    "all_clean": [
+      "Every one you landed rang clean. Lovely.",
+      "All the ones you landed were clean.",
+      "Clean on every one you landed. Really tidy.",
+      "Every one that counted was clean. Nicely done.",
+      "The ones you landed were all clean. That's careful playing.",
+      "Each one you landed was clean. Well played.",
+      "Every one you landed came out clean. Keep that up.",
+      "The ones you landed, you landed cleanly."
+    ],
+    "best_clean": [
+      "That's more clean ones than ever on this drill!",
+      "A new clean record for this drill! It's really showing.",
+      "Your clean score here just hit a new high!",
+      "You've never landed so many clean on this one! Lovely.",
+      "A new best for clean reps on this drill! Well earned.",
+      "More clean ones here than on any day before!",
+      "So many clean ones! That's a record for this drill.",
+      "Your clean record here just went up! Those fingers are learning."
+    ],
+    "mostly_partial": [
+      "You found the chords. Cleaner comes next.",
+      "Right chords. Clean comes with practice.",
+      "Most of those weren't quite clean yet. That's normal, and it gets better.",
+      "You're landing them. Next, let's make them cleaner.",
+      "The chords are there. Take your time, and clean them up.",
+      "Getting there. Next time, listen to each string.",
+      "You've got the right chords. Now go for a cleaner sound.",
+      "Most of those weren't clean yet. Slow down a touch, and listen."
+    ],
+    "below_best": [
+      "Not your best, and that's fine. Every rep counts.",
+      "A bit under your best today. It happens.",
+      "Off day for this one? No worries.",
+      "Below your record, but you showed up. That matters.",
+      "Some days are slower. You're still building.",
+      "Good effort. Your best will come back.",
+      "Not a record, but solid practice.",
+      "That's okay. Consistency beats perfection."
+    ],
+    "again": [
+      "Let's try that again.",
+      "One more go.",
+      "Again, nice and relaxed.",
+      "Let's run it back.",
+      "Another try. You've got this.",
+      "Once more, from the top."
+    ],
+    "task_done": [
+      "Done. Nice work.",
+      "That's that one finished.",
+      "Good. On to the next.",
+      "And that's done. Moving on.",
+      "Great, that one's in the bag.",
+      "Finished. Well played.",
+      "Nice. Let's keep the momentum.",
+      "That's one more done.",
+      "Lovely. Next one coming up.",
+      "Good work. Let's keep going.",
+      "Checked off. Next.",
+      "Well done. Onwards."
+    ],
+    "skip": [
+      "No problem, we'll skip that one.",
+      "Skipping ahead.",
+      "Okay, moving on.",
+      "Sure, on to the next.",
+      "Fair enough. Next one."
+    ],
+    "halfway": [
+      "Halfway there.",
+      "You're halfway through. Keep it up.",
+      "Half done. Feeling good?",
+      "That's half the session. Nice going.",
+      "Halfway. The second half always goes faster."
+    ],
+    "last_task": [
+      "Last one. Make it count.",
+      "Final task. Finish strong.",
+      "One more to go.",
+      "Last one of the day.",
+      "Final stretch. You're nearly done.",
+      "This is the last one. Enjoy it."
+    ],
+    "session_end": [
+      "And that's the session. Lovely work. See you tomorrow?",
+      "All done. Great practice today.",
+      "That's a wrap. Well played.",
+      "Session complete. Be proud of that.",
+      "Done for today. Your hands will thank you tomorrow.",
+      "And we're finished. Really nice work.",
+      "That's it for today. Same time tomorrow?",
+      "All done. Every session adds up.",
+      "Great session. Rest those fingers.",
+      "Finished. You're a better player than you were this morning.",
+      "That's everything. Nice job showing up.",
+      "Session done. Go play something just for fun.",
+      "And that's a wrap. I'll see you next time.",
+      "Practice done. That's another day in the bank."
+    ],
+    "quick_end": [
+      "Quick session done. Short and sweet.",
+      "That's the quick path finished. Nice.",
+      "Done. A short session still counts.",
+      "Quick one finished. Well played.",
+      "All done. Small steps, big progress."
+    ],
+    "awards": [
+      "You've unlocked a new award!",
+      "New award! Go and have a look.",
+      "That earned you an award!",
+      "Award unlocked! Nicely done.",
+      "Something new in your awards!"
+    ],
+    "mic_needed": [
+      "I'll need the microphone to hear you.",
+      "Turn on the mic so I can listen.",
+      "Let me listen. Allow the microphone.",
+      "This one listens to you. Switch on the mic."
+    ],
+    "mic_off": [
+      "No mic, no problem. This one runs on the timer.",
+      "Without the mic I'll just keep time for you.",
+      "The mic is off, so we'll go by the clock.",
+      "That's okay. We'll do this one on a timer."
+    ],
+    "cant_hear": [
+      "I can't hear you very well. Move a little closer.",
+      "It's quiet on my end. Try playing a bit louder.",
+      "I'm struggling to hear. Is the mic covered?",
+      "Can't quite hear you. Bring the guitar closer.",
+      "There's a lot of noise around. Find a quieter spot if you can."
+    ],
+    "in_tune": [
+      "Sounds in tune. Let's go.",
+      "You're in tune. Nice.",
+      "Tuning looks good.",
+      "All strings in tune. Perfect."
+    ],
+    "out_of_tune": [
+      "One string is a little out. Let's tune it.",
+      "One string is slightly out of tune. Have a look.",
+      "Tune that string up a bit first.",
+      "Nearly in tune. Fix that one string."
+    ]
+  }
+}

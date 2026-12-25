@@ -1,0 +1,67 @@
+# Decisions
+
+Choices that someone could undo by accident, with the reason for each. If you want to change one, open an issue first. When a decision changes, edit its entry here in the same pull request.
+
+## Product
+
+- **Web and PWA only.** There are no app-store builds. One codebase serves phone and desktop, and desktop gets its own layouts instead of a stretched phone screen.
+- **The app is served at the root.** `/` is Today and every screen has its own path. There are no marketing pages. Old `/app` addresses still work, and the manifest keeps `id: /app` so existing installs stay the same app.
+- **A drill's setup never stands in front of a routine task.** It opens from Any drill and from Edit chords only.
+- **A free drill counts as practice.** It keeps the streak and adds its minutes, but ticks no task and keeps no score.
+- **Today says nothing about missed days.** The coach's spoken welcome back is enough.
+- **Songs never claim to be the record.** Without a saved tab, Tab mode writes out the chart's own chords and labels them as chords. A transcription needs a source we can check and the right to publish it.
+
+## Listening
+
+- **Detection lives in [ear-engine](https://github.com/acarsondave/ear-engine).** Arpely adds no pitch or chord rules of its own.
+- **Never credit the wrong chord.** An extra open string ringing under the right shape, or one string slightly out of tune, can count with a tip. The wrong chord never does, and that includes major for minor. The full policy is in ear-engine's [strictness policy](https://github.com/acarsondave/ear-engine/blob/main/docs/STRICTNESS-POLICY.md).
+- **Two matching levels, Strict and Standard.** A looser third level was tried. It added wrong chords and no right ones.
+- **A ringing chord counts once.** In a clean chord drill, a strike counts only if its level rose at least 1.1 times and 0.6 s have passed since the last count. Some soft strums over a loud ring are missed.
+- **Strum drills use ear-engine's `StrumDetector`.** In recordings of real players it hears about nine strums in ten; the old method heard fewer than half. Talking near the microphone can still read as strums.
+- **Note drills hear plucks, except Play it back.** That drill keeps the older listener (`src/audio/heldNotes.ts`) because it handles a first note played slightly early. Measure that again before switching it.
+- **Riffs place a note by when it was played, not when it was named.** Naming takes about 0.1 s, so using the later time marked right notes as wrong. The rules are in `src/riffs/playhead.ts`.
+- **The riff drill calls a note missed only after listening past it.** On a busy device sound arrives up to a second late, and right playing once scored 9%.
+- **A riff beat with two or more pitches isn't scored.** The app names one note at a time, so those beats could never be finished. They are shown in grey, and the drill says so before it starts.
+- **The app's guitar and the microphone never run together.** The player stops when the mic turns on, so the app can't score its own sound (`src/audio/ownSound.test.ts`).
+- **The chart follows the sound's clock.** Play shows as playing only once sound is really coming out, and a start that fails says why.
+- **The guitar never plays beside a video.** The two aren't in time with each other.
+- **The tuner and the tuning check follow one string.** They listen through `audioInput.onString`, ear-engine's `StringTracker`. The older tracker's answer moved as a string died away: green came and went, and a low E well out of tune could read as a B. Singing and Play it back keep `onPitch`, because they need every note.
+- **The tuner settles before it speaks.** Green needs 200 ms inside 5 cents. Another string takes over as soon as two readings agree, but only once the pitch is 10 cents past the middle between the two. Without that, the name flipped up to 47 times in one ring.
+- **Green is what the tuner hears, not what it remembers.** It dims 1.5 s after the last reading. A string can sink under the room's noise while it still rings, and a peg turned then used to leave the green on for good.
+- **Wireless headphones don't get to be the microphone unless you pick them.** Opening their microphone puts them in call mode, which thins the sound and hears a guitar badly, so `src/audio/headset.ts` moves to the phone's or computer's own. It has only names and sample rates to go on. If that mic gives nothing but exact zeros for two seconds (a closed laptop's, say), it goes back to the browser's choice, and doesn't move to that mic again until the page reloads. Firefox is left alone: its prompt already asks which microphone to use.
+- **The microphone belongs to the surface that turned it on.** `src/audio/lease.ts` turns it off on close only if that surface started it.
+
+## Coach voice
+
+- **Every line is recorded ahead of time.** Nothing is synthesised on the device, and lines never contain chord names, numbers from your session or task names.
+- **The coach only claims what the app measured.** It says a tie, a record or a run well below the best, and stays quiet in between.
+- **Clips are checked before they ship.** The scripts in `scripts/coach` check the words, the loudness and that the speaker is the right one. `publish.mjs` refuses a clip that skipped a step.
+- **Sound plays with an iPhone on silent.** `src/audio/speaker.ts` asks for a playback session just before a sound, and gives it back when the microphone turns on. Safari would otherwise end the recording.
+
+## Data and accounts
+
+- **Practice lives in IndexedDB, and the app works without an account.** An account adds sync through Firebase Auth and Firestore. The Firebase SDK loads only when it is needed.
+- **Each change is one read-and-write transaction.** Two open tabs can then never overwrite each other's work.
+- **A ready-made riff keeps only your progress until you edit it.** A note corrected in a later version then still reaches you. When two devices disagree, the newer notes are kept along with the later practice and the higher speed.
+- **A riff stores its tempo twice.** `bpm` counts slots a minute, so older versions still play it right, and `tempo` is the beats a minute you see.
+- **Practice from Daily Fret keeps arriving.** Both apps share a Firebase project. Arpely reads the old record after sign-in and later on return, and never writes to it. A day already brought across is not taken again, so something you cleared stays cleared.
+- **The theme choice is in localStorage.** It has to be read before the first paint, or the wrong theme flashes.
+
+## Interface
+
+- **Design tokens only.** `arpely/tokens-only` in `eslint.config.js` rejects raw colours, sizes and durations. See [DESIGN.md](DESIGN.md).
+- **Safari 17.5, Chrome 123 and Firefox 120 are the oldest supported browsers.** Every colour uses CSS `light-dark()`, which older browsers can't read.
+- **Tablets use the phone layout.** The desktop shell starts at 1024 px.
+- **Segmented controls are radio groups, not tabs.** They change a setting and have no panel to announce.
+- **An open dialog makes the rest of the app inert.** That keeps screen readers inside it, which a keyboard trap alone does not.
+- **Icons are Hugeicons free, through `src/ui/icons.ts`.** Missing guitar icons are drawn in `src/ui/glyphs`.
+- **The tuner's needle moves itself.** It glides to the latest reading once a frame, outside React (`src/tuner/Gauge.tsx`). A CSS transition restarted by every reading never arrived, and redrawing the tuner for every cent dropped frames on slow phones.
+
+## Build and offline
+
+- **No router library.** The routes are few and simple, and `src/app/router.tsx` is short.
+- **ear-engine is copied into `vendor/`.** It lives inside a workspace and its build output isn't in git, so npm can't install it from there. Update it with `scripts/sync-ear-engine.sh <sha>` and never edit the copy.
+- **Pages come from the network first.** A new version waits until you accept it, so code never changes under a running session.
+- **Offline files arrive in two parts.** Installing takes only what starts the app. Guitar notes and art follow when the app is idle.
+- **File length and lint suppressions can only go down.** `npm run ratchet` enforces it.
+- **knip fails the build on unused code.** Exports used only by tests are fine.

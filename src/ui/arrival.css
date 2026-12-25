@@ -1,0 +1,51 @@
+/* Art arrives whole. A [data-art-group] is one picture: a still plus whatever is drawn on it (a headstock's
+   maker's mark, its lit string, the key letters). A still that lands within --dur-hold-wait of mounting (memory, disk
+   cache, the service worker: every repeat visit and offline launch) is "cached" and shows on its first frame. A
+   slower one keeps every part hidden, shows the quiet placeholder after that wait, then all parts fade in together.
+   One that stalls (art.ts) drops the placeholder and shows only the key letters until it lands.
+   The placeholder is hidden unless a still is loading, so a browser without :has never sees it stuck on. */
+.art-skel {
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+/* The wait is an animation delay, not a transition from @starting-style: a first style never transitions, and Safari
+   before 17.5 has no @starting-style, so it showed the placeholder from the first frame of every launch. */
+[data-art-group]:has(img[data-art='loading']) .art-skel {
+  opacity: 1;
+  animation: fx-fade var(--dur-enter) var(--ease-out) var(--dur-hold-wait) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No fade, but still the wait, like .fx-hold-in: a still from the cache mustn't flash its placeholder. */
+  [data-art-group]:has(img[data-art='loading']) .art-skel {
+    animation: fx-fade 1ms linear var(--dur-hold-wait) both !important;
+  }
+}
+/* The pulse stops once the still is in, so a hidden placeholder costs nothing. */
+[data-art-group]:not(:has(img[data-art='loading'])) .art-skel > .skel {
+  animation: none;
+}
+[data-art-group] > div > :not(.art-skel),
+[data-art-group] > picture,
+[data-art-group] > ol {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+[data-art-group]:has(img[data-art='loading']) > div > :not(.art-skel),
+[data-art-group]:has(img[data-art='loading']) > picture,
+[data-art-group]:has(img[data-art='loading']) > ol,
+[data-art-group]:has(img[data-art='stalled']) > div > :not(.art-skel),
+[data-art-group]:has(img[data-art='stalled']) > picture {
+  opacity: 0;
+}
+[data-art-group]:has(img[data-art='cached']) > div > *,
+[data-art-group]:has(img[data-art='cached']) > picture,
+[data-art-group]:has(img[data-art='cached']) > ol {
+  transition: none;
+}
+/* Screen readers and the keyboard skip a hidden picture's keys until it is in. */
+[data-art-group]:has(img[data-art='loading']) > ol {
+  visibility: hidden;
+}
+/* No still: the mark and lit string would float on an empty panel, so only the key letters stay. */
+[data-art-group]:has(img[data-art='failed']) > div > :not(.art-skel) {
+  opacity: 0;
+}

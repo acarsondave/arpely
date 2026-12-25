@@ -1,0 +1,56 @@
+/* Award medals (src/progress/medals.tsx): the locked surface follows the theme; metals don't. */
+:root {
+  /* Relief on a struck medal: the groove round the face, its lit bevel, and the emblem's shadow and highlight. */
+  --aw-lit-groove: rgb(0 0 0 / 0.32);
+  --aw-bevel: rgb(255 255 255 / 0.22);
+  --aw-relief-shade: rgb(0 0 0 / 0.5);
+  --aw-relief-light: rgb(255 255 255 / 0.55);
+  --aw-bronze-rim0: #ffd9b8; --aw-bronze-rim1: #cf7a45; --aw-bronze-rim2: #6e3212; --aw-bronze-rim3: #eda070; --aw-bronze-face0: #a15a2c; --aw-bronze-face1: #4e230b; --aw-bronze-emb0: #ffe6d0; --aw-bronze-emb1: #f2ae80;
+  --aw-silver-rim0: #ffffff; --aw-silver-rim1: #c6ccd5; --aw-silver-rim2: #6c7684; --aw-silver-rim3: #e6eaf0; --aw-silver-face0: #8e949b; --aw-silver-face1: #43474d; --aw-silver-emb0: #ffffff; --aw-silver-emb1: #d3d9e1;
+  --aw-gold-rim0: #fff6c4; --aw-gold-rim1: #f5c534; --aw-gold-rim2: #a26d00; --aw-gold-rim3: #ffe27a; --aw-gold-face0: #dca01c; --aw-gold-face1: #8a5600; --aw-gold-emb0: #fffbe6; --aw-gold-emb1: #ffe28e;
+  --aw-off-track: rgb(0 0 0 / .16); /* the rest of the unlit surface is in src/ui/art.css */
+  --aw-ring-bronze: #b5541a; --aw-ring-silver: #5f6b7b; --aw-ring-gold: #b97c00;
+  /* The unlock's own clock, seen once per award so it may run longer than UI motion; the sheet's contents don't
+     wait for it. The swing starts after the sheet lands, the halo blooms as it settles, the shine follows. */
+  --aw-swing-dur: 640ms; --aw-swing-delay: 200ms;
+  --aw-shine-dur: 760ms; --aw-shine-delay: 600ms;
+  --aw-halo-dur: 900ms; --aw-halo-delay: 380ms;
+  --aw-swing-in: cubic-bezier(.33, .6, .45, 1); --aw-swing-settle: cubic-bezier(.45, 0, .3, 1);
+}
+:root.dark {
+  --aw-off-track: rgb(255 255 255 / .14);
+  --aw-ring-bronze: #ec8a50; --aw-ring-silver: #dfe5ee; --aw-ring-gold: #ffc531;
+}
+@media (prefers-color-scheme: dark) { :root:not(.light) {
+  --aw-off-track: rgb(255 255 255 / .14);
+  --aw-ring-bronze: #ec8a50; --aw-ring-silver: #dfe5ee; --aw-ring-gold: #ffc531;
+} }
+.aw-lit .aw-drop { filter: drop-shadow(0 3px 4px rgb(0 0 0 / .22)) drop-shadow(0 1px 1px rgb(0 0 0 / .18)); }
+:root.dark .aw-lit .aw-drop { filter: drop-shadow(0 3px 6px rgb(0 0 0 / .6)); }
+@media (prefers-color-scheme: dark) { :root:not(.light) .aw-lit .aw-drop { filter: drop-shadow(0 3px 6px rgb(0 0 0 / .6)); } }
+
+/* Unlock: the medal swings in on its vertical axis and settles, then one shine crosses it (tokens in :root above). */
+/* rotateY needs the <svg> box itself: 3D transforms on SVG children are flattened. */
+.aw-new { transform-origin: 50% 50%; animation: aw-swing var(--aw-swing-dur) linear var(--aw-swing-delay) both; }
+.aw-new .aw-shine { animation: aw-shine var(--aw-shine-dur) var(--ease-out) var(--aw-shine-delay) both; }
+@keyframes aw-swing {
+  0% { transform: perspective(500px) scale(.9) rotateY(-75deg); opacity: 0; animation-timing-function: var(--aw-swing-in); }
+  65% { transform: perspective(500px) scale(1.03) rotateY(9deg); opacity: 1; animation-timing-function: var(--aw-swing-settle); }
+  100% { transform: perspective(500px) scale(1) rotateY(0deg); }
+}
+@keyframes aw-shine { from { transform: skewX(-18deg) translateX(0); } to { transform: skewX(-18deg) translateX(190px); } }
+.aw-halo { position: absolute; inset: 8% 4% 14%; border-radius: 9999px; background: radial-gradient(closest-side, var(--aw-halo, rgb(255 190 60 / .4)) 30%, transparent); animation: aw-halo var(--aw-halo-dur) var(--ease-out) var(--aw-halo-delay) both; pointer-events: none; }
+@keyframes aw-halo { 0% { opacity: 0; transform: scale(.7); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) {
+  .aw-new { animation: fx-fade var(--dur-base) var(--ease-out) both; }
+  .aw-new .aw-shine, .aw-halo { animation: none; opacity: 0; }
+}
+
+/* Tier text and fills: the metal's mid tone, darkened on light surfaces for contrast. */
+.aw-tier-bronze { color: var(--aw-ring-bronze); } .aw-tier-silver { color: var(--aw-ring-silver); } .aw-tier-gold { color: var(--aw-ring-gold); }
+.aw-tier-gold { color: var(--aw-text-gold); } .aw-tier-bronze { color: var(--aw-text-bronze); }
+:root { --aw-text-gold: #946200; --aw-text-bronze: #a84d16; }
+:root.dark { --aw-text-gold: var(--aw-ring-gold); --aw-text-bronze: var(--aw-ring-bronze); }
+@media (prefers-color-scheme: dark) { :root:not(.light) { --aw-text-gold: var(--aw-ring-gold); --aw-text-bronze: var(--aw-ring-bronze); } }
+.aw-fill-bronze { background: var(--aw-ring-bronze); } .aw-fill-silver { background: var(--aw-ring-silver); } .aw-fill-gold { background: var(--aw-ring-gold); }
+.aw-halo-bronze { --aw-halo: rgb(236 138 80 / .38); } .aw-halo-silver { --aw-halo: rgb(210 222 238 / .4); } .aw-halo-gold { --aw-halo: rgb(255 197 49 / .42); }

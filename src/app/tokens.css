@@ -1,0 +1,378 @@
+/* Fonts, tokens and the base rules; styles.css imports them under its Tailwind layers. */
+/* Roboto, bundled and first in the stack off Apple devices, so Android, Windows
+   and Linux get the same face instead of a wide fallback. Latin, 400/500/700.
+   font-semibold (600) has no face of its own and resolves to 700.
+   Declared here rather than through @fontsource's latin-*.css, which also ships .woff files (precached for
+   nothing, every browser we support takes woff2) and never tries an installed Roboto first.
+   unicode-range is fontsource's latin subset. `optional`, not `swap`: a late face re-sets every line it
+   reaches and moves the screen under the user. Bundled and precached, it is there in time after
+   the first visit. */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'), url('@fontsource/roboto/files/roboto-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500;
+  font-display: optional;
+  src: local('Roboto Medium'), local('Roboto-Medium'), url('@fontsource/roboto/files/roboto-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: local('Roboto Bold'), local('Roboto-Bold'), url('@fontsource/roboto/files/roboto-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Arpely tokens. docs/DESIGN.md is the spec for every value here; components use the Tailwind
+   aliases (bg-cell, text-label2, rounded-card, ease-out …) and the --dur-* variables, never raw values.
+
+   Theme: each colour is one light-dark() pair, so the OS setting drives it by default and the explicit
+   override only switches `color-scheme` on <html> (class .light or .dark, set by src/app/theme.ts). */
+:root {
+  color-scheme: light dark;
+
+  /* Icons (src/ui/Icon): Hugeicons draws at 1.5 on its 24 grid; bold matches the old Phosphor bold's weight at
+     the 16-22px the app uses. The wash is duotone's tint behind an outline. */
+  --icon-stroke: 1.5;
+  --icon-stroke-small: var(--icon-stroke);
+  --icon-stroke-small-dark: 1.75;
+  --icon-stroke-bold: 2;
+  --icon-wash: 0.2;
+
+  --canvas: light-dark(#f2f2f7, #0f0f11);
+  --cell: light-dark(#fff, #18181b);
+  --cell2: light-dark(#e5e5ea, #27272a);
+  --sep: light-dark(#c6c6c8, #38383a);
+  /* A sparkline's total when a clean line runs under it: 3:1 on cell, still apart from the full tint. */
+  --tint-total: light-dark(color-mix(in oklab, var(--tint) 74%, var(--cell2)), color-mix(in oklab, var(--tint) 50%, var(--cell2)));
+  /* Empty track for bars and progress pills: reads on cell and on cell2 alike (cell2 vanished on the week band). */
+  --track: light-dark(rgb(0 0 0 / .12), rgb(255 255 255 / .16));
+  /* Text fields: one step above cell2, because the dark sheet itself is cell2 and fields vanished on it. */
+  --field: light-dark(#e5e5ea, #3a3a3c);
+  /* Cards get a hairline edge in both themes; white on #f2f2f7 alone was too faint to read as a card. */
+  --cell-edge: light-dark(transparent, rgb(255 255 255 / .09));
+  --label: light-dark(#000, #fff);
+  --label2: light-dark(#55555a, #9b9ba1);
+  /* Dark label3 raised from #6e6e73 (3.4:1 on cell) to 4.9:1, still clearly below label2. */
+  --label3: light-dark(#6a6a70, #8a8a8f);
+  /* Non-text graphics in the label3 role (chord strings, chevrons, info glyphs) keep a dimmer dark
+     #6e6e73: 3.4:1 on cell clears the 3:1 WCAG 1.4.11 asks of graphics; only text needed AA. */
+  --label3-graphic: light-dark(#6a6a70, #6e6e73);
+  /* cell2 before a pop or sheet steps it: a disabled button keeps this flat fill everywhere. */
+  --cell2-flat: var(--cell2);
+  --tint: light-dark(#c93400, #ff9f0a);
+  --tint-text: light-dark(#a82b00, #ff9f0a);
+  --on-tint: light-dark(#fff, #000);
+  /* The Arpely mark keeps its brand colours in both themes, like the app icon it matches. */
+  --brand: #c93400;
+  --on-brand: #fff;
+  /* A picked chord that can't place you sits on a half-strength tint. Fading the
+     whole chip to 50%, label too, gave 2.3:1 in light. This stays quieter than a placed chip's white (5.28:1)
+     yet clear: 5.27:1 light (5.50:1 on the desktop stage), and white in dark, 6.85:1 (5.58:1). */
+  --on-tint-faded: light-dark(rgb(0 0 0 / .7), #fff);
+  /* Glyphs on a lane or ok fill (setup's plan bar, the heard peg): white in both modes. */
+  --on-lane: #fff;
+  --ok: light-dark(#1b7a31, #30d158);
+  --bad: light-dark(#d70015, #ff453a);
+  --bad-text: light-dark(#d70015, #ff6961); /* red labels on menus and card rows: dark --bad is 4.09:1 on the menu #2c2c2e and 4.44 on a hovered card; this is 4.94 and 5.36 */
+  --rec: light-dark(#d30f45, #ff375f);
+  /* The camera frame before and behind its picture: near black in both modes. */
+  --cam: #111113;
+  /* Chips and buttons laid over a live camera picture: dark in both modes, so they read on any frame. */
+  --cam-chip: rgb(0 0 0 / .55);
+  /* The capo's lift off the fretboard, and the heavier bass strings drawn under it. */
+  --shadow-capo: 0 2px 8px rgb(0 0 0 / .25);
+  --string-heavy: 1.6px;
+  --nut-edge: inset -4px 0 0 var(--label2);
+  --fret-edge: inset -2px 0 0 var(--sep);
+  /* Desktop Settings: the section list's width and the detail's side padding grow with the window. */
+  --settings-aside: clamp(260px, 21vw, 320px);
+  --settings-pad: clamp(24px, 2.6vw, 48px);
+  --ring-bad: inset 0 0 0 1.5px var(--bad);
+  --ok-bg: light-dark(rgb(36 138 61 / .14), rgb(48 209 88 / .15));
+  --bad-bg: light-dark(rgb(215 0 21 / .12), rgb(255 69 58 / .16));
+  --tint-bg: color-mix(in oklab, var(--tint) 12%, transparent);
+  /* Practice's End and done marks draw a fixed share of the state colour in both modes,
+     not the state washes above, which are stronger in dark. */
+  --end-wash: color-mix(in oklab, var(--bad) 12%, transparent);
+  --end-label: color-mix(in oklab, var(--bad) 75%, var(--label));
+  --end-edge: color-mix(in oklab, var(--bad) 55%, transparent);
+  --done-wash: color-mix(in oklab, var(--ok) 15%, transparent);
+  --halo-ok: color-mix(in oklab, var(--ok) 24%, transparent);
+  --halo-bad: color-mix(in oklab, var(--bad) 26%, transparent);
+  --toggle-off: light-dark(#b4b4bb, #39393d);
+  --seg-thumb: light-dark(#fff, #636366);
+  --knob: #fff;
+  /* Text on a solid bad fill (a confirmed Delete). */
+  --on-bad: #fff;
+
+  --lane-picking: light-dark(#0a7e8f, #40c8e0);
+  --lane-chords: light-dark(#c93400, #ff9f0a);
+  --lane-changes: light-dark(#0a62d6, #0a84ff);
+  --lane-rhythm: light-dark(#d30f45, #ff375f);
+  --lane-theory: light-dark(#248a3d, #30d158);
+  --lane-songs: light-dark(#a36a00, #ffd60a);
+
+  /* Settings group tiles: iOS system hues, the same in both themes. */
+  --tile-practice: #ff9500; --tile-guitar: #007aff; --tile-audio: #ff3b30; --tile-rec: #ff2d55;
+  --tile-offline: #34c759; --tile-ai: #5856d6; --tile-new: #5ac8fa; --tile-account: #8e8e93;
+
+  /* Overlays */
+  --scrim: light-dark(rgb(60 60 67 / .30), rgb(0 0 0 / .6));
+  --scrim-desk: light-dark(rgb(28 28 30 / .28), rgb(0 0 0 / .62));
+  /* Chips, counts and guides drawn over camera video: video is dark in both themes, so these don't follow the theme. */
+  --video-chip: rgb(0 0 0 / .6);
+  --on-video: #fff;
+  /* Desktop Footage: the clip list column, and the head plus controls a single frame leaves room for. */
+  --footage-list: clamp(calc(var(--spacing) * 85), 28vw, calc(var(--spacing) * 120));
+  --footage-chrome: calc(var(--spacing) * 73);
+  --pop-bg: light-dark(#fff, #2c2c2e);
+  /* Light pops get a hairline ring outside; dark ones an inner highlight, which reads better on near-black. */
+  --pop-ring: light-dark(rgb(0 0 0 / .08), transparent);
+  --pop-inset: light-dark(transparent, rgb(255 255 255 / .08));
+  /* Phone sheets: grouped canvas with white cells in light; in dark an
+     elevated cell with cell2 cells. The light edge is a hairline above, the dark one a highlight inside. */
+  --sheet-bg: light-dark(var(--canvas), var(--cell));
+  --sheet-cell: light-dark(var(--cell), var(--cell2));
+  --sheet-edge: light-dark(rgb(0 0 0 / .06), transparent);
+  --sheet-edge-in: light-dark(transparent, rgb(255 255 255 / .12));
+  --pop-shadow: light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .28));
+  --pop-shadow-near: light-dark(rgb(0 0 0 / .08), rgb(0 0 0 / .18));
+  /* Today's menus sit higher and darker than other pops, with the same ring/inset split. */
+  --menu-hi: light-dark(transparent, rgb(255 255 255 / .06));
+  --menu-ring: light-dark(var(--sep), transparent);
+  /* Outline buttons: a separator ring in light; in dark the card edge replaces it. */
+  --outline-ring: light-dark(var(--sep), rgb(255 255 255 / .09));
+  --menu-inset: light-dark(transparent, rgb(255 255 255 / .1));
+  --menu-shadow: light-dark(rgb(0 0 0 / .22), rgb(0 0 0 / .6));
+  --sheet-shadow: light-dark(rgb(0 0 0 / .25), rgb(0 0 0 / .6));
+
+  /* Desktop fills: hover is quiet, selected is neutral. Amber never means "hovered". */
+  --desk-hover: color-mix(in oklab, var(--label) 6%, transparent);
+  --desk-press: color-mix(in oklab, var(--label) 10%, transparent);
+  --desk-selected: color-mix(in oklab, var(--label) 9%, transparent);
+  /* Split dialogs (routine manager): the list side is a recessed well; panels in the detail sit a step
+     towards the canvas so they read as grouped on the dialog material. */
+  --desk-well: color-mix(in oklab, var(--canvas) 30%, transparent);
+  --desk-panel: color-mix(in oklab, var(--canvas) 28%, var(--cell));
+
+  /* Phone nav bar and its capsules: after Konsta's iOS navbar and glass.
+     The bar fades from the canvas (half-strength black in dark) to clear over its own height. */
+  --nav-fade: light-dark(var(--canvas), color-mix(in srgb, var(--canvas) 50%, transparent));
+  --glass: light-dark(rgb(255 255 255 / .75), rgb(50 50 50 / .5));
+  /* Light and dark glass edges differ in shape, not just colour, so they are two lists switched below. */
+  --glass-edge-light:
+    inset -1px -1px 0 -.5px #fff, inset 1px 1px 0 -.5px #fff,
+    inset 3px 3px 10px -3px #ddd, inset -3px -3px 10px -3px #ddd, inset 0 0 5px 1px #fff,
+    inset 0 0 0 .5px rgb(0 0 0 / .25), inset 0 0 24px 0 rgb(0 0 0 / .1), 0 0 25px 0 rgb(0 0 0 / .2);
+  --glass-edge-dark:
+    inset -2px -2px .5px -2.5px rgb(255 255 255 / .4), inset 3px 3px .5px -3.5px rgb(255 255 255 / .4),
+    inset 2px 2px .5px -2px #262626, inset -2px -2px .5px -2px #262626, inset 0 0 5px 1px #141414,
+    inset 0 0 0 1px rgb(255 255 255 / .15), inset 0 0 10px 0 rgb(255 255 255 / .075),
+    inset 0 0 24px 0 rgb(255 255 255 / .05), 0 0 25px 0 rgb(0 0 0 / .15);
+  --glass-edge: var(--glass-edge-light);
+
+  --desk-nav: 236px;
+  --desk-rail: 72px;
+  --desk-side-panel: clamp(380px, 30vw, 480px);
+  /* Today's inspector: wide enough for a chord diagram, narrow enough to leave the list 60%. */
+  --desk-inspector: clamp(320px, 25vw, 400px);
+  --desk-dialog-max-h: min(86vh, 880px);
+  /* A split dialog keeps one height as its detail changes, so the footer never jumps. */
+  --desk-manager-h: min(68vh, 660px);
+  --sheet-max-h: 88%;
+  /* A sheet whose list changes (routines, Quick) opens at full height, so editing rows never moves it. */
+  --sheet-tall: min(88%, 760px);
+  /* Drill layouts (docs/DESIGN.md §10): routine rail, side column, summary column, bounded result. */
+  --desk-routine: clamp(264px, 20vw, 340px);
+  --desk-side: clamp(288px, 22vw, 380px);
+  --desk-log: clamp(216px, 13vw, 260px);
+  --desk-summary: clamp(300px, 26vw, 420px);
+  --result-w: clamp(720px, 52vw, 1000px);
+  --setup-form-w: 620px;
+  /* The desktop setup's still of the drill; a pattern's row runs wider. */
+  --setup-preview-w: 760px;
+  --setup-pattern-w: 820px;
+  --setup-error-h: 28px;
+  /* Strum timing's stage: the groove rail and the inline fix under the arrow. */
+  --rail-desk: 880px;
+  --fix-desk: 720px;
+  /* Strum patterns' stage: the row at its largest. */
+  --pattern-desk: 980px;
+  /* Note circle: the answer tray's width on the desktop stage. */
+  --circle-tray-desk: 820px;
+  --finder-neck-desk: 980px;
+  --ear-stage-desk: 920px;
+  --pattern-slot-desk: clamp(104px, 16vh, 176px);
+  --pad-stage-x: clamp(20px, 2.4vw, 48px);
+  --gap-stage: clamp(28px, 4vw, 88px);
+  --glyph-stage: clamp(150px, min(15vw, 30vh), 340px);
+  /* The trainer's one shape: as wide as the stage allows on desktop; on a phone, grows into a tall screen's spare height. */
+  --trainer-shape: clamp(150px, 23svh, 196px);
+  --trainer-shape-desk: clamp(220px, min(19vw, 40vh), 340px);
+  --act-rest-w: clamp(240px, 22vw, 360px);
+  /* Desktop setup: the title, the heard note and the chord tiles grow with the window. */
+  --text-setup-title: clamp(28px, 2.4vw, 40px);
+  --setup-note: clamp(112px, 9vw, 156px);
+  --text-setup-note: clamp(64px, 5.4vw, 92px);
+  --setup-chord-h: clamp(60px, 5.6vw, 88px);
+  --text-setup-chord: clamp(20px, 1.6vw, 26px);
+  /* Desktop page gutter: setup's header and Today's columns. */
+  --pad-desk-x: clamp(24px, 2.6vw, 48px);
+  /* Desktop setup: the page's side padding, the copy-to-stage gap, and the stage's insets (heard note, chords and plan). */
+  --pad-setup-x: clamp(24px, 4vw, 80px);
+  --gap-setup: clamp(32px, 4vw, 72px);
+  --pad-setup-note: clamp(24px, 3vw, 48px);
+  --pad-setup-stage: clamp(20px, 2.4vw, 40px);
+  --resume-actions-w: 640px;
+  --tip-w: 520px;
+  --summary-w: 1320px;
+  --gap-stage-wide: clamp(40px, 5vw, 112px);
+  /* The chord shape beside its name. */
+  --preview-chord: clamp(170px, min(15vw, 32vh), 280px);
+  --pad-timed-y: clamp(28px, 4vh, 48px);
+  --pad-result-x: clamp(28px, 2.6vw, 48px);
+  --pad-result-y: clamp(24px, 3.4vh, 40px);
+  --gap-result: clamp(28px, 3vw, 56px);
+  --end-w: clamp(200px, 18vw, 260px);
+  --gap-coach: clamp(24px, 4vh, 48px);
+  --gap-rest: clamp(32px, 5vw, 96px);
+  --gap-stack: clamp(16px, 3vh, 36px);
+  /* Desktop tuner: the gauge grows with the window, within the pitch panel (cqh) less the glyph and the line under it; the string column stays readable. */
+  --tuner-glyph: clamp(104px, min(9vw, 15vh), 176px);
+  --tuner-icon: clamp(72px, 6vw, 104px);
+  --tuner-gauge: min(920px, 78vh, (100cqh - var(--tuner-glyph) - 44px) * 1.5625);
+  --tuner-strings: clamp(300px, 40vw, 760px);
+
+  /* Motion (DESIGN.md §6) */
+  --dur-press: 140ms; --dur-fast: 150ms; --dur-base: 200ms; --dur-enter: 250ms;
+  --dur-shake: 320ms; --dur-pulse: 520ms; --dur-meter: 900ms;
+  --dur-tip: 120ms; --dur-tip-wait: 380ms; --dur-side: 240ms;
+  /* The Live dot's slow breath. */
+  --dur-rec: 1.6s;
+  /* Desktop menus open a touch quicker, and from closer to full size, than phone ones. */
+  --dur-menu-desk: 140ms;
+  /* The mark assembling (install's first open): the string draw and the waits after the tile. */
+  --dur-string: 300ms; --dur-string-wait: 180ms;
+  --dur-note-wait: 520ms; --dur-pluck: 240ms; --dur-pluck-wait: 700ms; --dur-word-wait: 380ms;
+  --dur-sweep: 1.4s;
+  /* Slow-only states (setup's account check, art's placeholder): a fast one never flashes them. */
+  --dur-hold-wait: 400ms;
+  /* A still not in by now has stalled: its placeholder goes and the keys drawn on it show. */
+  --dur-art-stall: 4s;
+  /* Show me lays the phrase's dots on the neck one after another, in playing order. */
+  --dur-stagger: 50ms;
+  /* The phone long-press scrim blurs the page behind the lifted row. */
+  --blur-scrim: 6px;
+
+  /* Display glyph sizes, phone; stepped up from 1024 below. */
+  --glyph-drill: 188px; --glyph-drill-letter: var(--glyph-drill); --glyph-song: 128px; --glyph-note: 104px; --count-drill: 64px;
+  /* The tuner's note on a short phone (styles.css short-phone). */
+  --glyph-note-short: 76px;
+  /* compact-phone: the note beside its readout, and a gauge as wide as the height left over once the mode row,
+     note row and sideways electric (the tallest board) are placed; 1.5625 is the gauge's width per unit of height. */
+  --glyph-note-compact: 56px;
+  --tuner-gauge-compact: clamp(9.5rem, (100svh - 34rem) * 1.5625, 16rem);
+  /* The mic panel stands in for the gauge at the same height (gauge, note row, py-2.5), so the pegs don't drop. */
+  --tuner-stage-compact: calc(var(--tuner-gauge-compact) * 0.64 + var(--glyph-note-compact) + 1.25rem);
+  /* What the mode switch keeps beside the tuning pill: "Per string" whole at 320. */
+  --tuner-mode-min: 10.5rem;
+  /* The gauge scale's ♭ 0 ♯, in the svg's 400-unit space: about 10px on a 152px compact gauge. */
+  --gauge-mark-compact: 26px;
+}
+:root.light { color-scheme: light; }
+:root.dark { color-scheme: dark; --glass-edge: var(--glass-edge-dark); --icon-stroke-small: var(--icon-stroke-small-dark); }
+@media (prefers-color-scheme: dark) { :root:not(.light) { --glass-edge: var(--glass-edge-dark); --icon-stroke-small: var(--icon-stroke-small-dark); } }
+
+/* A phone under 720 tall (as useLowPhone): the trainer's shape gives the drill's metronome row the room it would overflow into. */
+@media (width < 64rem) and (max-height: 720px) { :root { --trainer-shape: clamp(76px, 12svh, 150px); } } /* A phone on its side (as `sideways`): the gauge shares the row with the pegs, so its width comes from the height left after the bars, the title and the card's note line (14.5rem). */ @media (width < 64rem) and (orientation: landscape) and (max-height: 500px) { :root { --tuner-gauge-compact: clamp(9.5rem, (100svh - 14.5rem) * 1.5625, 16rem); } }
+/* Under 375 a one-letter glyph, a miss chip and a two-digit count still share the row. Under 360 the lone letter shrinks again, and up to 640 high the whole row does, or the rotation drill outgrows its space. */
+@media (width < 375px) { :root { --glyph-drill: 160px; } } @media (width < 360px) { :root { --glyph-drill-letter: 120px; } } @media (width < 360px) and (max-height: 640px) { :root { --glyph-drill: 120px; } }
+/* As the tiny-phone variant: the glyph and the count give up height so a live drill keeps clear of its metronome row. */
+@media (width < 64rem) and (max-height: 600px) { :root { --glyph-drill: 116px; --glyph-drill-letter: 116px; --glyph-song-tiny: min(76px, 18.75vh); --count-drill: 48px; } }
+@media (min-width: 1024px) {
+  :root { --glyph-drill: 320px; --glyph-song: 200px; --glyph-note: 128px; --count-drill: 96px; }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas); --color-side: var(--side); --color-cell: var(--cell); --color-cell2: var(--cell2); --color-sep: var(--sep); --color-track: var(--track);
+  --color-label: var(--label); --color-label2: var(--label2); --color-label3: var(--label3); --color-label3-graphic: var(--label3-graphic);
+  /* A past bar in a chart: the tint held back toward the card, so the current one stands out. Inline so cell2 reads where it's used. */
+  --color-tint-soft: color-mix(in oklab, var(--tint) 38%, var(--cell2));
+  --color-tint: var(--tint); --color-tint-text: var(--tint-text); --color-on-tint: var(--on-tint); --color-on-tint-faded: var(--on-tint-faded); --color-on-lane: var(--on-lane);
+  --color-ok: var(--ok); --color-bad: var(--bad); --color-bad-text: var(--bad-text); --color-rec: var(--rec); --color-cam: var(--cam);
+  --color-ok-bg: var(--ok-bg); --color-bad-bg: var(--bad-bg); --color-tint-bg: var(--tint-bg); --color-on-bad: var(--on-bad);
+  --color-end-wash: var(--end-wash); --color-end-label: var(--end-label); --color-done-wash: var(--done-wash);
+  --color-seg-thumb: var(--seg-thumb); --color-knob: var(--knob);
+  --color-video-chip: var(--video-chip); --color-on-video: var(--on-video);
+}
+
+@theme {
+  /* Narrow phones (under 360px): the header cluster sheds labels to stay inside its insets. */
+  --breakpoint-narrow: 22.5rem;
+  /* Desktop Today: rows gain their result column at 1200px, tool tiles widen at 1700px. */
+  --breakpoint-desk-m: 75rem;
+  --breakpoint-desk-l: 106.25rem;
+  /* Tablet (640-1023): the phone layout's reading column caps here and centres, so rows and buttons don't run edge to edge. */
+  --container-read: 42rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', Roboto, 'Google Sans Text', system-ui, sans-serif;
+  --font-rounded: ui-rounded, 'SF Pro Rounded', -apple-system, Roboto, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Roboto Mono', monospace;
+
+  --text-tab: 12px; --text-tab--line-height: 16px;
+  --text-caption: 13px; --text-footnote: 14px; --text-subhead: 15px; --text-callout: 16px; --text-body: 17px;
+  --text-title3: 20px; --text-title2: 22px; --text-title1: 26px; --text-large: 34px;
+  --text-display-s: 40px; --text-display-m: 56px;
+
+  --radius-micro: 3px; --radius-swatch: 4px; --radius-tip: 10px; --radius-card: 20px; --radius-panel: 26px; --radius-stage: 28px;
+  /* Install drawings: a home-screen icon and a dock, at the sizes the OS draws them. */
+  --radius-icon: 14px; --radius-dock: 22px;
+  --shadow-window: 0 0 0 .5px var(--sep), 0 12px 32px rgb(0 0 0 / .12);
+  --shadow-menu: 0 0 0 .5px var(--sep), 0 8px 24px rgb(0 0 0 / .14);
+  --shadow-ring: 0 0 0 2px var(--tint);
+  --shadow-knob: 0 1px 2px rgb(0 0 0 / .3);
+  /* A QR is black on white in both themes, so every camera reads it. */
+  --color-qr-ink: #000; --color-qr-paper: #fff;
+  /* Desktop setup's large title sits tight on its lines. */
+  --leading-setup-title: 1.1;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+body {
+  font-family: var(--font-sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  background: var(--canvas); color: var(--label);
+}
+.num { font-variant-numeric: tabular-nums; }
+.rounded-face { font-family: var(--font-rounded); }
+::selection { background: color-mix(in oklab, var(--tint) 35%, transparent); }
+:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+.card-edge { box-shadow: inset 0 0 0 1px var(--cell-edge); }
+/* A chord diagram that fills its box and stops at --chord-max high (inspector, big diagrams). */
+.chord-fit { width: 100%; height: 100%; max-height: var(--chord-max, 340px); }
+
+/* Press feedback: scale .97, never a bounce. Segmented tabs change fill instead, so the track never wobbles. */
+.press { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease, color var(--dur-fast) ease; -webkit-tap-highlight-color: transparent; }
+/* An aria-disabled control (it keeps focus mid-drill) neither presses nor reacts to hover. */
+.press:not([aria-disabled='true']):active { transform: scale(0.97); }
+/* A press whose label changes colour with its fill (setup's chord chips): fading the label between black and white
+   passes it through grey, so only the fill fades and the label switches in one frame. */
+.press.press-fill { transition-property: transform, background-color; }
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-fill:not([aria-disabled='true']):hover { background-color: var(--desk-hover); }
+  .hover-bright:not([aria-disabled='true']):hover { filter: brightness(1.06); }
+  /* The outlined button's ring darkens instead of filling. */
+  .hover-lift:not([aria-disabled='true']):hover { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--label) 22%, transparent); }
+}
+.hover-fill:not([aria-disabled='true']):active { background-color: var(--desk-press); }

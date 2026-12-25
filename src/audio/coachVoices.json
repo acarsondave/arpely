@@ -1,0 +1,35 @@
+{
+  "default": "v2",
+  "voices": {
+    "v10": {
+      "dir": "v10.796cd0a9",
+      "bytes": 10733935,
+      "files": 821,
+      "preview": "session_start-8"
+    },
+    "v12": {
+      "dir": "v12.c9dd8d5e",
+      "bytes": 10411497,
+      "files": 822,
+      "preview": "session_start-3"
+    },
+    "v13": {
+      "dir": "v13.f8b5f440",
+      "bytes": 10947681,
+      "files": 822,
+      "preview": "session_start-6"
+    },
+    "v2": {
+      "dir": "v2.8ff97213",
+      "bytes": 10655832,
+      "files": 821,
+      "preview": "session_start-2"
+    },
+    "v8": {
+      "dir": "v8.f2397387",
+      "bytes": 12033990,
+      "files": 822,
+      "preview": "session_start-2"
+    }
+  }
+}

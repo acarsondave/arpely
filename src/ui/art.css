@@ -1,0 +1,44 @@
+/* Drawn art shared by the award medals (src/progress/medals.tsx) and the plaques (./Plaque.tsx). */
+/* --aw-white: the one white the struck metals and plaques catch light with. */
+:root {
+  --aw-white: #fff;
+  /* The unlit surface: a locked medal, and the quiet plaque. Follows the theme; metals don't. */
+  --aw-off-rim1: #eceef1; --aw-off-rim2: #b2b6be; --aw-off-face1: #dcdfe4; --aw-off-face2: #c6cad1;
+  --aw-off-emb: #646a75; --aw-off-lip: rgb(255 255 255 / .9); --aw-off-groove: rgb(0 0 0 / .1);
+}
+:root.dark {
+  --aw-off-rim1: #4a4a50; --aw-off-rim2: #26262a; --aw-off-face1: #303034; --aw-off-face2: #222225;
+  --aw-off-emb: #7a7a82; --aw-off-lip: rgb(0 0 0 / .55); --aw-off-groove: rgb(0 0 0 / .4);
+  --aw-off-rim-lift0: #77777f; --aw-off-rim-lift1: #3a3a3f;
+}
+@media (prefers-color-scheme: dark) { :root:not(.light) {
+  --aw-off-rim1: #4a4a50; --aw-off-rim2: #26262a; --aw-off-face1: #303034; --aw-off-face2: #222225;
+  --aw-off-emb: #7a7a82; --aw-off-lip: rgb(0 0 0 / .55); --aw-off-groove: rgb(0 0 0 / .4);
+  --aw-off-rim-lift0: #77777f; --aw-off-rim-lift1: #3a3a3f;
+} }
+
+/* Plaques: the medal's pick in enamel of one state colour. The face sinks darker than the token so a light
+   emblem keeps its contrast on dark mode's brighter tints; the rim catches light top left like the metals. */
+.pl { --pl-shade: rgb(0 0 0 / .42); --pl-light: rgb(255 255 255 / .45); --pl-groove: rgb(0 0 0 / .28); --pl-bevel: rgb(255 255 255 / .22);
+  --pl-cut: color-mix(in oklab, var(--pl-face0), var(--pl-face1)); }
+.pl-tint { --pl: var(--tint); }
+.pl-ok { --pl: var(--ok); }
+.pl-bad { --pl: var(--bad); }
+.pl-tint, .pl-ok, .pl-bad {
+  --pl-rim0: color-mix(in oklab, var(--pl) 55%, white); --pl-rim1: color-mix(in oklab, var(--pl) 72%, black);
+  --pl-face0: color-mix(in oklab, var(--pl) 88%, black); --pl-face1: color-mix(in oklab, var(--pl) 52%, black);
+  --pl-emb0: var(--aw-white); --pl-emb1: color-mix(in oklab, var(--pl) 18%, var(--aw-white));
+}
+.pl-off {
+  --pl-rim0: var(--aw-off-rim1); --pl-rim1: var(--aw-off-rim2); --pl-face0: var(--aw-off-face1); --pl-face1: var(--aw-off-face2);
+  --pl-emb0: color-mix(in oklab, var(--label) 78%, transparent); --pl-emb1: color-mix(in oklab, var(--label) 64%, transparent); --pl-shade: var(--aw-off-lip); --pl-groove: var(--aw-off-groove);
+}
+/* On dark mode's black canvas the unlit rim lifts a step so the pick keeps its edge. */
+:root.dark .pl-off { --pl-rim0: var(--aw-off-rim-lift0); --pl-rim1: var(--aw-off-rim-lift1); }
+@media (prefers-color-scheme: dark) { :root:not(.light) .pl-off { --pl-rim0: var(--aw-off-rim-lift0); --pl-rim1: var(--aw-off-rim-lift1); } }
+/* Dark mode's tint is a light amber: sink the new-best face further so the white arrow keeps its contrast. */
+:root.dark .pl-tint { --pl-face0: color-mix(in oklab, var(--pl) 62%, black); --pl-face1: color-mix(in oklab, var(--pl) 40%, black); }
+@media (prefers-color-scheme: dark) { :root:not(.light) .pl-tint { --pl-face0: color-mix(in oklab, var(--pl) 62%, black); --pl-face1: color-mix(in oklab, var(--pl) 40%, black); } }
+.pl-lit .pl-drop { filter: drop-shadow(0 3px 4px rgb(0 0 0 / .2)) drop-shadow(0 1px 1px rgb(0 0 0 / .16)); }
+:root.dark .pl-lit .pl-drop { filter: drop-shadow(0 3px 6px rgb(0 0 0 / .55)); }
+@media (prefers-color-scheme: dark) { :root:not(.light) .pl-lit .pl-drop { filter: drop-shadow(0 3px 6px rgb(0 0 0 / .55)); } }

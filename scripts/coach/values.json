@@ -1,0 +1,52 @@
+{
+  "about": "Coach lines that say a value: a count, a tempo, a streak or chord names. A number or name is never spliced into a sentence clip. Every value in its range is recorded as its own whole sentence, with the value ending its own phrase before the next one starts. values.mjs expands these into one line per value; lint.mjs checks them with the rest.",
+  "ranges": {
+    "count": { "from": 1, "to": 100 },
+    "bpm": { "from": 40, "to": 200, "step": 4 },
+    "days": { "list": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 40, 50, 60, 75, 100, 150, 200, 250, 300, 365] },
+    "chord": { "list": ["A", "C", "D", "E", "G", "Am", "Dm", "Em", "F"] },
+    "pair": { "pairsOf": "chord" }
+  },
+  "spoken": {
+    "about": "How each chord is written for the voices: the letter, then the quality as words. Sharps and sevenths follow the same rule for chords added later.",
+    "quality": { "": "", "m": "minor", "maj7": "major seven", "m7": "minor seven", "7": "seven", "sus2": "sus two", "sus4": "sus four", "5": "five" },
+    "accidental": { "#": "sharp", "b": "flat" }
+  },
+  "templates": {
+    "changes_pair": {
+      "delivery": "calm-instruction",
+      "value": "pair",
+      "text": "One-minute changes. {pair}. Start whenever you're ready."
+    },
+    "trainer_chord": {
+      "delivery": "calm-instruction",
+      "value": "chord",
+      "text": "Next up, {chord}. Let it ring."
+    },
+    "best_count": {
+      "delivery": "celebrate",
+      "value": "count",
+      "text": "Oh, that's a new best! {count} {changes}! You're flying today."
+    },
+    "take_count": {
+      "delivery": "praise",
+      "value": "count",
+      "text": "{count} {changes}. Nice work."
+    },
+    "tempo_up_to": {
+      "delivery": "upbeat-cue",
+      "value": "bpm",
+      "text": "Let's go up to {bpm}. Nice and steady."
+    },
+    "tempo_down_to": {
+      "delivery": "calm-instruction",
+      "value": "bpm",
+      "text": "Let's drop to {bpm}. Get it clean first."
+    },
+    "streak_days": {
+      "delivery": "celebrate",
+      "value": "days",
+      "text": "That's {days} days in a row! Keep it going."
+    }
+  }
+}

@@ -1,0 +1,111 @@
+import { IN_TIME_MS, MIN_STRUMS, place } from './groove';
+
+type Stroke = 'down' | 'up' | 'rest';
+
+/** A strum pattern: one stroke per slot, counted the way the sheet counts it. */
+export type StrumPattern = {
+  name: string;
+  strokes: readonly Stroke[];
+  /** The spoken count under each slot: "1 & 2 &" in 4/4, "1 2 3 4 5 6" in 6/8. */
+  counts: readonly string[];
+  /** Slots per click: two in 4/4 (the "&" between clicks), one in 6/8 (a click per count). */
+  perClick: 1 | 2;
+  /** Slots between the row's dividers: a beat in 4/4, half the bar in 6/8. */
+  group: number;
+};
+
+const EIGHTHS = ['1', '&', '2', '&', '3', '&', '4', '&'];
+const SIX_EIGHT = ['1', '2', '3', '4', '5', '6'];
+/** 6/8 strums are written with this prefix and one stroke per click ("68.D-DUDU"). */
+const SIX_EIGHT_PREFIX = '68.';
+
+/**
+ * Reads a strum as written in a task: D down, U up, - rest, one character per slot. Eight slots are a
+ * 4/4 bar of eighths; "68." and six slots are a 6/8 bar counted per click. Anything else is refused.
+ */
+export function parseStrum(name: string, written: string): StrumPattern {
+  const six = written.startsWith(SIX_EIGHT_PREFIX);
+  const body = six ? written.slice(SIX_EIGHT_PREFIX.length) : written;
+  const counts = six ? SIX_EIGHT : EIGHTHS;
+  if (body.length !== counts.length || !/^[DU-]+$/.test(body)) throw new Error(`Strum "${written}" is not a ${six ? '6/8' : '4/4'} bar of D, U and -`);
+  const strokes = [...body].map((c): Stroke => (c === 'D' ? 'down' : c === 'U' ? 'up' : 'rest'));
+  return { name, strokes, counts, perClick: six ? 1 : 2, group: six ? 3 : 2 };
+}
+
+/** The built-in patterns, which can't be deleted. A task without its own strum runs the first. */
+export const BUILT_IN: readonly StrumPattern[] = [
+  parseStrum('Old faithful', 'D-DU-UDU'),
+  parseStrum('Down-ups', 'DUDUDUDU'),
+  parseStrum('Push', 'D-DU-U-U'),
+  parseStrum('6/8 lilt', '68.D-DUDU'),
+];
+
+/**
+ * The pattern a task drills: the built-in or saved pattern (Settings → Strum patterns) its title
+ * names. Any other title runs the first built-in, which the drill shows by name.
+ */
+export function patternOf(task: { title: string }, saved: readonly StrumPattern[] = []): StrumPattern {
+  // A split task is titled "<group> · <block>": the block is the pattern's name.
+  const name = task.title.split(' · ').pop()?.trim().toLowerCase() ?? '';
+  return [...BUILT_IN, ...saved].find((p) => p.name.toLowerCase() === name) ?? (BUILT_IN[0] as StrumPattern);
+}
+
+/** The tally of a Strum patterns take, by slot from the take's first click. */
+export type PatternTally = {
+  /** Offset of the strum nearest each played slot, in ms: negative is ahead. */
+  hits: Map<number, number>;
+  /** Slots that should rest but got a strum. */
+  extras: Set<number>;
+};
+
+export const newPatternTally = (): PatternTally => ({ hits: new Map(), extras: new Set() });
+
+/** Adds a strum (context time, latency taken off) to the take; the one nearest its slot wins. */
+export function tallyPatternStrum(tally: PatternTally, pattern: StrumPattern, t: number, start: number, beat: number) {
+  const { index, ms } = place(t, start, beat / pattern.perClick);
+  if (index < 0) return;
+  if (pattern.strokes[index % pattern.strokes.length] === 'rest') {
+    tally.extras.add(index);
+    return;
+  }
+  const had = tally.hits.get(index);
+  if (had === undefined || Math.abs(ms) < Math.abs(had)) tally.hits.set(index, ms);
+}
+
+/** Up slots that must have passed before the take can say the ups are too quiet: two bars of old faithful. */
+const QUIET_UP_SLOTS = 6;
+/** Ups heard below this share, while the downs are heard, means the mic isn't hearing them. */
+const QUIET_UP_SHARE = 0.25;
+const HEARD_DOWN_SHARE = 0.6;
+
+export type PatternScore = {
+  /** Percent of the pattern's strokes met in time, a strum on a rest counting against; null until enough strums to say. */
+  percent: number | null;
+  /** The downs are heard but the ups aren't: the take can't be scored as played. */
+  quietUp: boolean;
+};
+
+/**
+ * Scores the take from the first strum heard to `lastSlot`, the last slot already played. A stroke
+ * with no strum is not in time; a strum where the pattern rests is a stroke too many.
+ */
+export function patternScore(tally: PatternTally, pattern: StrumPattern, lastSlot: number): PatternScore {
+  if (!tally.hits.size) return { percent: null, quietUp: false };
+  const first = Math.min(...tally.hits.keys(), ...tally.extras);
+  let downs = 0, ups = 0, heardDowns = 0, heardUps = 0, ok = 0;
+  for (let i = first; i <= lastSlot; i++) {
+    const stroke = pattern.strokes[i % pattern.strokes.length];
+    if (stroke === 'rest') continue;
+    const ms = tally.hits.get(i);
+    if (stroke === 'down') downs++;
+    else ups++;
+    if (ms === undefined) continue;
+    if (stroke === 'down') heardDowns++;
+    else heardUps++;
+    if (Math.abs(ms) <= IN_TIME_MS) ok++;
+  }
+  const quietUp = ups >= QUIET_UP_SLOTS && heardUps / ups < QUIET_UP_SHARE && downs > 0 && heardDowns / downs >= HEARD_DOWN_SHARE;
+  const strokes = downs + ups + [...tally.extras].filter((i) => i <= lastSlot).length;
+  const percent = tally.hits.size < MIN_STRUMS || !strokes ? null : Math.round((100 * ok) / strokes);
+  return { percent, quietUp };
+}

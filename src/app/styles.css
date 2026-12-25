@@ -1,0 +1,324 @@
+@import 'tailwindcss';
+@import './tokens.css';
+/* A desktop window too short for a drill's fix card to hang below its column: 1366x768 screens give about 650.
+   Desktop widths only (BP.desktop, 1024px): phones have their own short layouts. */
+@custom-variant short-desk (@media (min-width: 64rem) and (max-height: 44rem));
+/* A phone no taller than ~920 (a 390x844 iPhone): the tuner tightens so its setting pills clear the tab bar. */
+@custom-variant short-phone (@media (width < 64rem) and (max-height: 57.5rem));
+/* Shorter still (an SE, a 360x740 Android, a 375x812 mini): the tuner's settings join the mode row and its note
+   sits beside the readout, so the whole guitar fits above the tab bar without a scroll. It sits inside
+   short-phone, so it must stay declared after it: that order is what lets compact-phone: win over short-phone:. */
+@custom-variant compact-phone (@media (width < 64rem) and (max-height: 52rem));
+@custom-variant tiny-phone (@media (width < 64rem) and (max-height: 600px)); /* The shortest (320x568), as useShortPhone: a live drill tightens so its rows don't overlap. */
+@custom-variant sideways (@media (width < 64rem) and (orientation: landscape) and (max-height: 500px)); /* A phone on its side (useSidewaysPhone): a live drill puts its neck or answers beside its count. */
+@custom-variant flat-phone (@media (width < 64rem) and (orientation: landscape) and (max-height: 370px)); /* The lowest of those (useFlatPhone): 568x320, a 360px-high Android, or an iPhone whose browser bar takes the height. */
+@custom-variant slim-phone (@media (width < 375px)); /* seven 44px buttons no longer fit one row */
+
+html, body, #root { height: 100%; margin: 0; }
+/* Pages scroll inside the shell's own scroll areas; the document never rubber-bands the shell. */
+/* Only the y axis: none on x would also stop the edge swipe back. */
+html, body { overscroll-behavior-y: none; }
+/* The document never scrolls. Pane content anchors to its shell's main; clip here is the backstop for anything
+   else, so a stray absolute box can't grow the page and let a wheel slide the app up over a blank strip. clip can't be scrolled by focus. */
+#root { position: relative; overflow: clip; }
+/* A row that lays an invisible native select over itself shows the select's focus on the row instead. */
+.has-select:has(> select:focus-visible) { outline: 2px solid var(--tint); outline-offset: -2px; }
+.has-select > select:focus-visible { outline: none; }
+/* The Reminder clock: a real time field drawn as the big time (no box, no iOS pill, centred big type). */
+.time-field, .time-field::-webkit-date-and-time-value { appearance: none; text-align: center; }
+/* 12-hour AM/PM ignores font-size in Chromium: zoom it to a suffix, and centre the segments in the width measured before. */
+.time-field::-webkit-datetime-edit-ampm-field, .time-field::-webkit-datetime-edit-meridiem-field { zoom: 0.45; } .time-field::-webkit-datetime-edit { display: flex; justify-content: center; } .time-start::-webkit-datetime-edit { justify-content: start; }
+.time-field::-webkit-calendar-picker-indicator { display: none; } .time-field:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+/* Day cells touch each other, so the ring hugs the dot instead of the square cell. */
+.day-cell:focus-visible { outline: none; }
+.day-cell:focus-visible > span { outline: 2px solid var(--tint); outline-offset: 2px; }
+/* A strum pattern's off-beat well: a fainter share of whichever --pat-well its card sets (a class, not a
+   root token, so the mix resolves against the card's own well colour). */
+.pat-well-off { background: color-mix(in oklab, var(--pat-well) 55%, transparent); }
+/* Containers focused by script (dialog, panel, sheet) draw no ring. */
+[data-focus-container]:focus-visible { outline: none; }
+
+/* Phone nav bar: the page scrolls under a light blur that fades out halfway down, and under a canvas gradient.
+   backdrop-filter is written unprefixed only: the CSS build adds -webkit-, and given both it dropped this one. */
+.nav-blur { backdrop-filter: blur(2px); mask-image: linear-gradient(to bottom, #000 50%, transparent); }
+.nav-fade { background-image: linear-gradient(to bottom in oklab, var(--nav-fade), transparent); }
+/* Frosted capsule for the nav bar's buttons, so they stay legible over whatever scrolls under them. */
+.glass { background: var(--glass); box-shadow: var(--glass-edge); backdrop-filter: blur(16px); transform: translateZ(0); }
+/* Phone tab bar: opaque, with a hairline over it rather than a full pixel border. Its own layer
+   (a masked fade layer sits inside it), so labels get the same greyscale antialiasing. */
+.tab-bar { background: var(--cell); box-shadow: 0 -.5px 0 var(--sep); transform: translateZ(0); }
+.thin-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--label) 22%, transparent) transparent; }
+/* A settings row with a tip beside its title (Row's accessory): the button covers the row, and the row presses,
+   fills and rings only for that button, not when the tip is pressed. */
+.row-split { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease; -webkit-tap-highlight-color: transparent; }
+.row-act::after { content: ''; position: absolute; inset: 0; }
+.row-act:focus-visible { outline: none; }
+/* Inset because the group clips its rows; the card's radius keeps an end row's ring corners from being cut off. */
+.row-split:has(> .row-act:focus-visible) { outline: 2px solid var(--tint); outline-offset: -2px; border-radius: inherit; }
+.row-split:has(> .row-act:enabled:active) { transform: scale(0.97); background-color: var(--desk-press); }
+@media (hover: hover) and (pointer: fine) {
+  .row-split:has(> .row-act:enabled:hover) { background-color: var(--desk-hover); }
+}
+.is-selected, .is-selected:hover { background-color: var(--desk-selected); }
+
+/* Content scrolling above the in-flow tab bar fades out over its last 10px instead of being cut. */
+.fade-bottom { mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent); }
+/* A phone setup showing a refusal: rows scrolling down to it fade out in the gap above its text, so red copy never lies over a row. The scroller pads by the slot, so at the scroll end the last row still ends above the fade. */
+.fade-refusal { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--setup-error-h) - var(--spacing) * 4), transparent calc(100% - var(--setup-error-h) - var(--spacing) * 1.5)); }
+/* A row that scrolls sideways (the rotation chain) fades out at an edge with more past it. */
+.fade-right { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.fade-left { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.fade-x { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+/* A list scrolling inside its card fades at the bottom while rows sit below it. The fade is whichever is smaller, 48px or the
+   scroll left, so it lifts 1:1 with the content arriving. Scroll-driven: a list that fits has no timeline and never fades;
+   without support it stays unfaded, as before. */
+@property --fade-more { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes fade-more { from { --fade-more: calc(var(--spacing) * 12); } to { --fade-more: 0px; } }
+.fade-more { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-more)), transparent); }
+@supports (animation-timeline: scroll()) {
+  .fade-more { animation: fade-more linear both; animation-timeline: scroll(self); animation-range: calc(100% - var(--spacing) * 12) 100%; }
+}
+/* The mask would clip a focused scroller's own ring: in a .has-scroller wrapper the ring draws on the wrapper and the
+   fade stays; a bare scroller drops its fade while focused. */
+.fade-more:focus-visible:not(.has-scroller > *) { mask-image: none; }
+.has-scroller:has(> .fade-more:focus-visible) { outline: 2px solid var(--tint); outline-offset: 2px; }
+.has-scroller > .fade-more:focus-visible { outline: none; }
+
+/* ---- Feedback grammar (DESIGN.md §7). Later phases add heard / wrong / unlocked here. ---- */
+@keyframes fx-pop { 0% { transform: scale(.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes fx-meter { 0% { transform: scaleY(var(--lo, .35)); } 100% { transform: scaleY(1); } }
+.fx-pop { animation: fx-pop var(--dur-enter) var(--ease-out) both; }
+/* Unlocked / new best: the padlock or trophy lifts once, after the card has landed. */
+@keyframes fx-lift { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-10deg); } }
+.fx-lift { transform-origin: 70% 80%; animation: fx-lift var(--dur-pulse) var(--ease-out) var(--dur-enter) 1 both; }
+/* A pop that waits for its card to land first (the pattern standing's new stroke). */
+.fx-pop-late { animation: fx-pop var(--dur-enter) var(--ease-out) var(--dur-enter) both; }
+/* The tuner's needle turns itself every frame (src/tuner/Gauge.tsx); on a layer of its own that repaints nothing. */
+.tuner-needle { will-change: transform; }
+/* A voice's save ring (Settings): each file's step glides instead of jumping. */
+.save-arc { transition: stroke-dashoffset var(--dur-base) linear; }
+@media (prefers-reduced-motion: reduce) { .save-arc { transition: none; } }
+/* The headstock's string and post recolour with the peg fill when the string in hand changes. */
+.peg-string { transition: stroke var(--dur-fast) ease, stroke-width var(--dur-fast) ease, opacity var(--dur-fast) ease, fill var(--dur-fast) ease; }
+/* A heard answer lands: a small settle, not a bounce. */
+@keyframes fx-land { from { transform: scale(.96); opacity: 0; } }
+.fx-land { animation: fx-land var(--dur-fast) var(--ease-out) both; }
+.meter-live > span { transform-origin: bottom; animation: fx-meter var(--dur-meter) var(--ease-in-out) infinite alternate; }
+@keyframes fx-rec { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.fx-rec { animation: fx-rec var(--dur-rec) var(--ease-in-out) infinite; }
+
+/* ---- Drill frame: the target lights when heard; a miss shakes the chip, never the target ---- */
+@keyframes fx-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@keyframes fx-pulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.04); } }
+.fx-shake { animation: fx-shake var(--dur-shake) var(--ease-in-out) both; }
+.fx-target { display: inline-block; transition: color var(--dur-base) var(--ease-out), text-shadow var(--dur-base) var(--ease-out); }
+.fx-card { transition: box-shadow var(--dur-base) var(--ease-out); }
+/* Note finder (practice.css): the prompt at song-glyph size, the rung in hand, the shown answer pulsing twice. */
+.glyph-song { font-size: var(--glyph-song); line-height: .86; font-weight: 700; letter-spacing: -0.02em; }
+.df-next { background: color-mix(in oklab, var(--tint) 9%, transparent); box-shadow: inset 3px 0 0 var(--tint); }
+.b1-lit { animation: fx-pulse var(--dur-pulse) var(--ease-out) 2; }
+/* The right answer, while it rings again after a wrong one: one pulse, timed to the replay starting. */
+.fx-replay { animation: fx-pulse var(--dur-pulse) var(--ease-out); }
+/* Timing editor (songs/Editor.tsx): the section to tap next rings outward, so the eye finds it mid-song. */
+@keyframes b3-ring { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--tint) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.b3-cursor { animation: b3-ring calc(var(--dur-pulse) * 3) var(--ease-out) infinite; }
+/* The song editor's docked bar panel, section menu and inline delete confirm rise in from just below. */
+@keyframes b3-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.b3-in { animation: b3-in var(--dur-enter) var(--ease-out) both; }
+/* While a technique view films, the frame wears the recording colour: the edge is the proof it's rolling. */
+.b3-rec-edge { box-shadow: inset 0 0 0 3px var(--rec); }
+/* Interval ear (practice.css): the speaker ring ripples while its note sounds; the second note slides to its height once answered. */
+@keyframes b1-ripple { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.35); opacity: 0; } }
+.b1-ripple { animation: b1-ripple calc(var(--dur-meter) * 1.4) var(--ease-out) infinite; }
+.ear-dot { transition: transform var(--dur-enter) var(--ease-out); }
+.fx-card[data-fx="heard"] { box-shadow: inset 0 0 0 2px var(--ok), 0 0 14px var(--halo-ok); }
+/* Wrong: the card edge is the one place red goes; the target glyph keeps its label colour. */
+.fx-card[data-fx="wrong"] { box-shadow: inset 0 0 0 2px var(--bad), 0 0 14px var(--halo-bad); }
+.fx-target[data-fx="heard"] { color: var(--ok); text-shadow: 0 0 20px var(--halo-ok); animation: fx-pulse var(--dur-pulse) var(--ease-out); }
+/* Chord dots light with their card; a wrong strum's ghost dot pops in where the finger belongs. */
+@keyframes fx-dot { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.chord-ghost { transform-box: fill-box; transform-origin: center; animation: fx-pop var(--dur-enter) var(--ease-out) both; }
+.chord-dot { transform-box: fill-box; transform-origin: center; transition: fill var(--dur-base) var(--ease-out); }
+[data-fx="heard"] .chord-dot { fill: var(--ok); animation: fx-dot var(--dur-pulse) var(--ease-out); }
+/* A close strum's string to fix fades in with its tip; opacity only (reduced motion cuts it to an instant show). */
+.chord-flag { transition: opacity var(--dur-base) var(--ease-out); @starting-style { opacity: 0; } }
+
+/* ---- Drill frame: count-in beats and the mic prompt's halo ---- */
+@keyframes beat-travel { 0%, 100% { background: var(--cell2); transform: scale(1); } 30% { background: var(--tint); transform: scale(1.12); } 60% { background: var(--cell2); transform: scale(1); } }
+@keyframes halo-breathe { 0%, 100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.14); opacity: .2; } }
+.beat.is-travel { animation: beat-travel calc(var(--dur-meter) * 2) var(--ease-in-out) infinite; animation-delay: calc(var(--i) * var(--dur-meter) * 0.66); }
+/* Each count beat pops in. The talk ends with the
+   travelling light on beat 1 at full glow, so popping it from invisible would blink: it settles instead. */
+@keyframes beat-settle { from { transform: scale(1.12); } to { transform: scale(1); } }
+.beat.is-lit { animation: fx-pop var(--dur-enter) var(--ease-out) both; }
+.beat.is-lit:first-child { animation: beat-settle var(--dur-enter) var(--ease-out) both; }
+/* Strum pattern slots light and clear on the click itself, with no fade: a fill that lags its label leaves the
+   count unreadable for half an eighth note. Played slots keep a tint baseline. */
+.is-played { box-shadow: inset 0 -3px 0 var(--tint); }
+.halo-breathe { animation: halo-breathe calc(var(--dur-meter) * 2) var(--ease-in-out) infinite; }
+
+/* Tuning check: the string to play holds a still tint ring; each measured string's needle
+   eases from centre to its cents, so a flat string visibly drops. */
+.b7-ring { outline: 2.5px solid var(--tint); outline-offset: -2.5px; }
+.b7-needle { transform: translateY(var(--c, 0)); transition: transform var(--dur-enter) var(--ease-out); @starting-style { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .b7-needle { transition: none; } }
+
+/* ---- Play it back. The given start note is outlined quietly; the note to play next holds a
+   tint ring whose halo breathes, so "your turn, this one" reads without a word. Outlines, not borders, keep
+   every slot the same size whatever its state. */
+.b7-ring-quiet { outline: 2px solid var(--label3-graphic); outline-offset: -2px; }
+.b7-wait { position: relative; outline: 2.5px solid var(--tint); outline-offset: -2.5px; }
+.b7-wait::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; box-shadow: 0 0 0 2px var(--tint); opacity: 0; pointer-events: none; animation: b7-breathe calc(var(--dur-meter) * 1.6) var(--ease-in-out) infinite; }
+@keyframes b7-breathe { 0%, 100% { opacity: 0; } 50% { opacity: .45; } }
+
+/* ---- Install. The mark assembles once, in ≤ 940 ms: the tile settles,
+   the string draws left to right, the a lands on it at 520 ms and plucks it. Units are the mark's 100 grid. ---- */
+@keyframes mark-string { from { transform: scaleX(0); } }
+@keyframes mark-note { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes mark-pluck { 0%, 100% { transform: translateY(0); } 25% { transform: translateY(-1.9px); } 50% { transform: translateY(1.6px); } 75% { transform: translateY(-.9px); } }
+.mark-tile { transform-box: fill-box; transform-origin: center; animation: fx-land var(--dur-base) var(--ease-out) both; }
+.mark-string { transform-box: fill-box; transform-origin: left; animation: mark-string var(--dur-string) var(--ease-out) var(--dur-string-wait) both; }
+.mark-pluck { animation: mark-pluck var(--dur-pluck) var(--ease-in-out) var(--dur-pluck-wait) 1 both; }
+.mark-note { transform-box: fill-box; transform-origin: center; animation: mark-note var(--dur-enter) var(--ease-out) var(--dur-note-wait) both; }
+.mark-word { animation: fx-fade var(--dur-enter) var(--ease-out) var(--dur-word-wait) both; }
+@keyframes fx-fade { from { opacity: 0; } }
+.fx-fade { animation: fx-fade var(--dur-base) var(--ease-out) both; }
+.fx-hold-in { animation: fx-fade var(--dur-enter) var(--ease-out) var(--dur-hold-wait) both; }
+/* A tapped Retry already answered the tap: the hold comes in at once, so a fast failure doesn't just blink the line. */
+.fx-hold-in.is-now { animation-delay: 0s; }
+/* Saving for offline: a segment sweeps and never fills, since the size isn't known up front (no fake progress). */
+@keyframes fx-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.fx-sweep { animation: fx-sweep var(--dur-sweep) var(--ease-in-out) infinite; }
+
+/* ---- KeyHint tooltip: on hover after a beat, at once on keyboard focus ---- */
+.kh { position: relative; }
+.kh-tip {
+  position: absolute; z-index: 60; pointer-events: none; white-space: nowrap;
+  opacity: 0; transform: var(--kh-from);
+  transition: opacity var(--dur-tip) ease, transform var(--dur-tip) var(--ease-out);
+}
+.kh-top { bottom: calc(100% + 8px); left: 50%; --kh-from: translate(-50%, 3px); --kh-to: translate(-50%, 0); }
+.kh-bottom { top: calc(100% + 8px); left: 50%; --kh-from: translate(-50%, -3px); --kh-to: translate(-50%, 0); }
+.kh-right { left: calc(100% + 10px); top: 50%; --kh-from: translate(-3px, -50%); --kh-to: translate(0, -50%); }
+.kh-left { right: calc(100% + 10px); top: 50%; --kh-from: translate(3px, -50%); --kh-to: translate(0, -50%); }
+/* Above a control at the right edge of the screen (practice's End): pinned to its right edge, never off-screen. */
+.kh-top-end { bottom: calc(100% + 8px); right: 0; --kh-from: translate(0, 3px); --kh-to: translate(0, 0); }
+@media (hover: hover) and (pointer: fine) {
+  .kh:hover > .kh-tip { opacity: 1; transform: var(--kh-to); transition-delay: var(--dur-tip-wait); }
+}
+.kh:has(:focus-visible) > .kh-tip { opacity: 1; transform: var(--kh-to); transition-delay: 0ms; }
+
+/* ---- Popovers and overlays ---- */
+/* Pops are cell2 in dark, and a dark sheet's groups are cell2: inside either, cell2 steps up one level so chips and tonal buttons still show.
+   Desktop dialogs keep plain cell2: their fills sit on panels, not on the dialog. */
+.pop:not(.pop-dialog), .sheet { --cell2: light-dark(#e5e5ea, #3a3a3c); --color-cell2: var(--cell2); }
+/* A sheet's tonal buttons take its group colour, not the stepped cell2 its chips use. */
+.sheet { --tonal-bg: var(--sheet-cell); }
+.pop {
+  background: var(--pop-bg);
+  box-shadow: inset 0 0 0 1px var(--pop-inset), 0 0 0 .5px var(--pop-ring), 0 12px 32px var(--pop-shadow), 0 2px 6px var(--pop-shadow-near);
+}
+/* Shadow listed first so it paints over the ring; the other way round the ring reads too light. */
+/* The desktop menu: the same pop values, with the ring beneath the shadows. */
+/* Desktop dialogs are the same pop material as desktop menus. */
+.pop.pop-menu-desk, .pop.pop-dialog { box-shadow: inset 0 1px 0 var(--menu-hi), 0 12px 32px var(--pop-shadow), 0 2px 6px var(--pop-shadow-near), 0 0 0 .5px var(--pop-ring), inset 0 0 0 1px var(--pop-inset); }
+.pop.pop-menu { box-shadow: 0 10px 36px var(--menu-shadow), 0 0 0 .5px var(--menu-ring), inset 0 0 0 1px var(--menu-inset); }
+.scrim { position: fixed; inset: 0; background: var(--scrim); transition: opacity var(--dur-fast) var(--ease-out); }
+.scrim-blur { backdrop-filter: blur(var(--blur-scrim)); }
+.scrim-desk { background: var(--scrim-desk); transition: opacity var(--dur-base) ease; }
+@starting-style { .scrim { opacity: 0; } }
+/* --exit/--exit-dur: where and how fast each overlay leaves (src/ui/exit.tsx), back along its way in and quicker. */
+.dialog-in { --exit: scale(.97) translateY(6px); --exit-dur: var(--dur-fast); transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-out); }
+@starting-style { .dialog-in { opacity: 0; transform: var(--exit); } }
+.side-in { --exit: translateX(24px); --exit-dur: var(--dur-fast); transition: opacity var(--dur-base) ease, transform var(--dur-side) var(--ease-out); }
+@starting-style { .side-in { opacity: 0; transform: var(--exit); } }
+.sheet {
+  background: var(--sheet-bg);
+  box-shadow: 0 -1px 0 var(--sheet-edge), inset 0 1px 0 var(--sheet-edge-in), 0 -12px 40px var(--sheet-shadow);
+  --exit: translateY(var(--sheet-rise, --spacing(4)));
+  --exit-dur: var(--dur-fast);
+  transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+}
+/* A short rise with a fade, not a slide from below the screen: 16px on Today,
+   14px in setup (set per sheet through --sheet-rise). */
+@starting-style { .sheet { transform: var(--exit); opacity: 0; } }
+.fade-in { transition: opacity var(--dur-fast) var(--ease-out); }
+@starting-style { .fade-in { opacity: 0; } }
+/* An overlay's exit copy (src/ui/exit.tsx): frozen as it was, so only its own WAAPI exit moves it. */
+.ghost, .ghost * { transition: none !important; animation: none !important; pointer-events: none !important; }
+
+/* ---- Lists and forms (Today, routines, onboarding) ---- */
+/* Text fields: 16px so iOS never zooms on focus. */
+.field {
+  font-size: var(--text-callout); background: var(--field); color: var(--label);
+  border-radius: 12px; min-height: 48px; padding: 0 14px; width: 100%; outline: none;
+}
+textarea.field { padding-block: 12px; }
+.field::placeholder { color: var(--label3); }
+.field:focus-visible { box-shadow: inset 0 0 0 2px var(--tint); }
+.field[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--bad); }
+/* The desktop inspector's well: cell white held by a hairline, since it sits on the canvas, not in a sheet. */
+.field-cell { background: var(--cell); box-shadow: inset 0 0 0 1px var(--sep); }
+.field-cell:focus-visible { box-shadow: inset 0 0 0 2px var(--tint); }
+/* Its "e.g." hints keep the dimmer label3 (#6e6e73 in dark); each field has a visible label above it. */
+.field-cell::placeholder { color: var(--label3-graphic); }
+textarea.field-cell { padding-block: 12px; line-height: 1.45; resize: none; }
+/* The jotter's note: the sheet's cell on the phone, the dialog's panel held by a hairline on desktop.
+   Four rows. Without block padding the text sits on the field's top edge. */
+.field.field-note { background: var(--sheet-cell); padding-block: 12px; line-height: 1.375; resize: none; }
+.pop-dialog .field.field-note { background: var(--desk-panel); box-shadow: inset 0 0 0 1px var(--sep); font-size: var(--text-body); line-height: 1.5; padding-block: 10px; min-height: 70px; }
+.pop-dialog .field.field-note:focus-visible { box-shadow: inset 0 0 0 2px var(--tint); }
+/* Selection mark for pickers: a rounded square, never the to-do circle Today rows must not have. */
+.tick {
+  width: 24px; height: 24px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--label3-graphic);
+  display: grid; place-items: center; flex-shrink: 0;
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.tick[data-on="true"] { background: var(--tint); box-shadow: none; color: var(--on-tint); }
+/* Dashed slot for "add" affordances and the rows a save will add. */
+/* The empty routine's first-task button and the ghost rows under it, and setup's empty note slot and marks: a solid hairline ring. */
+.ghost-ring { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--label3-graphic) 70%, transparent); }
+/* On a filled row the dark card edge outranks the ring: ring in light, edge in dark. */
+.ghost-ring.bg-cell { box-shadow: inset 0 0 0 1px var(--cell-edge), inset 0 0 0 1.5px light-dark(color-mix(in oklab, var(--label3-graphic) 70%, transparent), transparent); }
+.dashed { outline: 1.5px dashed color-mix(in oklab, var(--label3) 80%, transparent); outline-offset: -1.5px; }
+/* A song block runs as long as the song, so the plan bar draws it as a striped tail rather than its length. */
+.song-tail { background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--on-lane) 22%, transparent) 7px 9px); }
+.dashed-tint { outline: 1.5px dashed color-mix(in oklab, var(--tint) 80%, transparent); outline-offset: -1.5px; }
+/* Utilities, not plain classes, so variants like [&>*+*]:hair-t compile (scripts/styles.test.ts). */
+@utility hair-t { box-shadow: inset 0 .5px 0 var(--sep); }
+/* A list's hairline from the row's text edge to the card's edge, as in iOS inset lists. */
+@utility hair-t-inset { position: relative; &::before { content: ''; position: absolute; inset: 0 0 auto 1rem; height: 1px; box-shadow: inset 0 .5px 0 var(--sep); pointer-events: none; } }
+/* A sheet's footer: the hairline sits just above it, over the body's last half pixel. */
+@utility hair-above { box-shadow: 0 -.5px 0 var(--sep); }
+/* The next task: a tint wash with a bar on its leading edge. */
+.row-next { background: color-mix(in oklab, var(--tint) 9%, transparent); box-shadow: inset 3px 0 0 var(--tint); }
+/* Unlayered, so it outranks the row's utility press fill and focus ring; carry both here. */
+.row-next:has(> [data-task]:focus-visible) { box-shadow: inset 0 0 0 2px var(--tint); }
+.row-next:has(> button[data-task]:active) { background: color-mix(in oklab, var(--tint) 9%, var(--desk-press)); }
+@keyframes drain { from { transform: scaleX(var(--drain-left, 1)); } to { transform: scaleX(0); } }
+/* Undo window: the bar drains from the share that is left, over the time that is left. With the
+   animation stopped (reduced motion) it shows that share, which UndoRow steps once a second. */
+.drain { transform-origin: left; transform: scaleX(var(--drain-left, 1)); animation: drain var(--drain-ms) linear both; }
+@keyframes skel { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@layer components { /* Layered so a skeleton's rounded-* utility can match its card. */ .skel { background: var(--cell2); border-radius: 8px; animation: skel var(--dur-rec) var(--ease-in-out) infinite; } }
+.menu-in { --exit: scale(.96); --exit-dur: var(--dur-fast); transform-origin: var(--origin, top left); transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@starting-style { .menu-in { opacity: 0; transform: var(--exit); } }
+@media (min-width: 1024px) {
+  .menu-in { --exit: scale(.97); --exit-dur: var(--dur-menu-desk); transition-duration: var(--dur-menu-desk); }
+}
+/* No information rides on motion alone, so reduced motion just stops it. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; }
+  /* The scroll-edge fade only follows the user's own scroll; nothing moves, so it stays. */
+  @supports (animation-timeline: scroll()) {
+    .fade-more { animation: fade-more linear both !important; animation-timeline: scroll(self) !important; animation-range: calc(100% - var(--spacing) * 12) 100% !important; }
+  }
+  /* No travelling light: the beats rest half lit, so "the coach is talking" still reads. */
+  .beat.is-travel { background: color-mix(in oklab, var(--tint) 45%, var(--cell2)); }
+  /* The sounding note keeps a still ring where the ripple was, so which one plays still shows. A line, not
+     the ripple's half-tint fill: that fill sat on the dark card as a muddy brown band. */
+  .b1-ripple { transform: scale(1.3); background: transparent; box-shadow: inset 0 0 0 1.5px var(--tint); }
+  /* No fade, but still the wait: a fast account check mustn't flash its screen for a frame. */
+  .fx-hold-in { animation: fx-fade 1ms linear var(--dur-hold-wait) both !important; }
+  .fx-hold-in.is-now { animation: none !important; }
+}

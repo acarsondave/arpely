@@ -1,0 +1,22 @@
+{
+  "name": "Arpely",
+  "short_name": "Arpely",
+  "description": "Guitar practice that listens: a daily routine, a tuner and drills that hear what you play.",
+  "lang": "en",
+  "id": "/app",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f0f11",
+  "theme_color": "#0f0f11",
+  "categories": ["music", "education", "lifestyle"],
+  "icons": [
+    { "src": "/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/app/screenshots/phone.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Today on a phone: the day's practice routine" },
+    { "src": "/app/screenshots/desk.png", "sizes": "1440x900", "type": "image/png", "form_factor": "wide", "label": "Today on a desktop: the routine next to your progress" }
+  ]
+}

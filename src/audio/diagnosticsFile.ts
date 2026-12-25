@@ -1,0 +1,93 @@
+/**
+ * The diagnostics file for a bug report: the newest stored sessions plus this visit's, the build and
+ * engine that made them, the detector constants and a legend. Settings loads this module only when Account opens.
+ */
+import { DEFAULT_LISTENER, DEFAULT_VERIFY, STRING_MISSING_BELOW, STRING_WEAK_BELOW } from 'ear-engine';
+import { FRAME_CAP, liveSession, SESSION_GAP_MS, STRUM_CAP } from './diagnostics';
+import { LEGEND } from './diagnosticsLegend';
+import { loadSessions, MAX_BYTES, type StoredSession } from './diagnosticsStore';
+
+function pct(sorted: number[], p: number) {
+  return sorted.length ? (sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0) / 10 : null;
+}
+
+/** `w` values per frame; files from before the onset column have 4. */
+function noiseOf(data: number[], w = 4) {
+  const floor: number[] = [];
+  const rms: number[] = [];
+  for (let i = 0; i < data.length; i += w) {
+    rms.push(data[i + 1] ?? 0);
+    floor.push(data[i + 2] ?? 0);
+  }
+  floor.sort((a, b) => a - b);
+  rms.sort((a, b) => a - b);
+  return { floorDb: { min: pct(floor, 0), p50: pct(floor, 0.5), p90: pct(floor, 0.9), max: pct(floor, 1) }, rmsDb: { p10: pct(rms, 0.1), p50: pct(rms, 0.5), p90: pct(rms, 0.9) } };
+}
+
+type FileDrill = { frames: { hopMs: number; w?: number; dropped: number; data: number[] }; strums: unknown[]; strumsDropped: number; noise?: ReturnType<typeof noiseOf> };
+type FileSession = { id: number; start: number; end: number | null; drills: FileDrill[]; truncated?: string[] };
+
+/** Drops the oldest sessions' frames, then their strums, until the file fits `max` bytes. */
+export function fit(file: { sessions: FileSession[] }, max = MAX_BYTES): string {
+  let json = JSON.stringify(file);
+  for (const what of ['frames', 'strums'] as const) {
+    for (const s of file.sessions) {
+      if (json.length <= max) return json;
+      for (const d of s.drills) {
+        if (what === 'frames') d.frames = { ...d.frames, dropped: d.frames.dropped + d.frames.data.length / (d.frames.w ?? 4), data: [] };
+        else {
+          d.strumsDropped += d.strums.length;
+          d.strums = [];
+        }
+      }
+      if (!s.truncated?.includes(what)) (s.truncated ??= []).push(what);
+      json = JSON.stringify(file);
+    }
+  }
+  return json;
+}
+
+/** A stored row this version can read; anything else is skipped so one bad row can't sink the export. */
+function usable(s: StoredSession): boolean {
+  const drills = s.drills;
+  const ok = Array.isArray(drills) && drills.every((d) => Array.isArray((d as { frames?: { data?: unknown } })?.frames?.data) && Array.isArray((d as { strums?: unknown }).strums));
+  if (!ok) console.warn('Diagnostics: skipped an unreadable stored session', s.id);
+  return ok;
+}
+
+/** The newest sessions as a file for a bug report, or null when no drill has been recorded. */
+export async function diagnosticsFile(now: Date): Promise<string | null> {
+  // Written first, so the stored copy is current; the same snapshot goes into the file.
+  const live = await liveSession();
+  let stored: StoredSession[] = [];
+  try {
+    stored = await loadSessions();
+  } catch (err) {
+    // Unreadable storage still leaves this visit's session to export.
+    console.warn('Diagnostics storage unreadable', err);
+  }
+  const byId = new Map(stored.filter(usable).map((s) => [s.id, s]));
+  if (live) byId.set(live.id, live);
+  const sessions = [...byId.values()]
+    .sort((a, b) => a.id - b.id)
+    .map((s) => {
+      const fs = { ...s } as unknown as FileSession & { bytes?: number; last?: number };
+      // A sitting from an earlier visit ended at its last activity.
+      if (fs.end === null && s.id !== live?.id) fs.end = fs.last ?? null;
+      delete fs.bytes;
+      delete fs.last;
+      return { ...fs, drills: fs.drills.map((d) => ({ ...d, noise: noiseOf(d.frames.data, d.frames.w) })) };
+    });
+  if (!sessions.some((s) => s.drills.length)) return null;
+  const file = {
+    kind: 'arpely-diagnostics',
+    version: 1,
+    exportedAt: now.toISOString(),
+    build: __ARPELY_BUILD__,
+    userAgent: navigator.userAgent,
+    constants: { listener: DEFAULT_LISTENER, verify: DEFAULT_VERIFY, stringMissingBelow: STRING_MISSING_BELOW, stringWeakBelow: STRING_WEAK_BELOW, sessionGapMs: SESSION_GAP_MS, frameCap: FRAME_CAP, strumCap: STRUM_CAP, maxBytes: MAX_BYTES },
+    legend: LEGEND,
+    sessions,
+  };
+  return fit(file);
+}

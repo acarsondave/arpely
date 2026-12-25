@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The public site, deployed by the maintainer (docs/SEO.md). Everything but the name and the addresses
+  // matches wrangler.jsonc, the preview's; scripts/launch-config.test.ts checks that.
+  "name": "arpely",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // The Worker moves www to the bare domain.
+  "routes": [
+    { "pattern": "arpely.com", "custom_domain": true },
+    { "pattern": "www.arpely.com", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // Which files skip the Worker, and why, is in wrangler.jsonc.
+    "run_worker_first": ["/*", "!/assets/*", "!/coach/*", "!/app/icons/*"],
+    "html_handling": "none"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "name": "arpely",
+  "private": true,
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "check": "npm run typecheck && npm run docs-lint && npm run ratchet && npm run lint && npm run deadcode && npm run test && npm run build",
+    "deadcode": "knip --no-progress --treat-config-hints-as-errors",
+    "deploy:preview": "npm run check && node --dns-result-order=ipv4first node_modules/wrangler/bin/wrangler.js deploy && node scripts/verify-install.mjs \"$ARPELY_PREVIEW_URL\"",
+    "verify:install": "node scripts/verify-install.mjs",
+    "lint:changed": "node scripts/changed.mjs lint",
+    "test:changed": "node scripts/changed.mjs test",
+    "docs-lint": "node scripts/docs-lint.mjs",
+    "ratchet": "node scripts/ratchet.mjs",
+    "verify:smoke": "node scripts/verify.mjs --smoke",
+    "verify": "node scripts/verify.mjs",
+    "verify:offline": "node scripts/verify-offline.mjs"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.3.1",
+    "@hugeicons/core-free-icons": "4.4.0",
+    "@number-flow/react": "0.6.2",
+    "ear-engine": "file:vendor/ear-engine",
+    "firebase": "^13.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261207.1",
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
+    "globals": "^17.15.0",
+    "happy-dom": "21.0.4",
+    "knip": "^6.53.0",
+    "playwright-core": "^1.63.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  }
+}

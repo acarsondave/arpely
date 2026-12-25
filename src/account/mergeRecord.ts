@@ -1,0 +1,58 @@
+/* How one record held on two sides becomes one: what a file import and account sync both merge by. */
+import type { Prefs, UserRiff } from '../store/db';
+import type { DayLog, Meta } from '../store/model';
+import type { TempoPrefs } from '../store/tempoPrefs';
+import { mergeCursor } from './legacySeen';
+import { mergeDay } from './mergeDay';
+import { mergeRiff } from './mergeRiff';
+import { mergeTempo } from './mergeTempo';
+import type { SyncedStore as Store } from './practiceFile';
+
+const stamp = (v: unknown) => (v && typeof v === 'object' && 'updatedAt' in v && typeof v.updatedAt === 'number' ? v.updatedAt : null);
+
+/** When each side last changed a pref; undefined where a side never timed it. */
+export type EditTimes = { mine?: number; theirs?: number };
+export const timesOf = (key: string, mine: Record<string, unknown>, theirs: Record<string, unknown>): EditTimes => {
+  const at = (side: Record<string, unknown>) => (side.edited as Prefs['edited'] | undefined)?.[key];
+  return { mine: at(mine), theirs: at(theirs) };
+};
+
+/** The later time of each pref, keys sorted so two devices settle on one text. */
+function mergeEdited(mine: Prefs['edited'], theirs: Prefs['edited']): Prefs['edited'] {
+  const merged = Object.fromEntries([...new Set([...Object.keys(mine), ...Object.keys(theirs)])].sort().map((k) => [k, Math.max(mine[k] ?? 0, theirs[k] ?? 0)]));
+  return JSON.stringify(merged) === JSON.stringify(mine) ? mine : merged;
+}
+
+/**
+ * One record held both here and elsewhere, both changed since they last matched. A day merges its marks
+ * (mergeDay), a riff its notes and its practice (mergeRiff), and tempo runs and the Daily Fret cursor join. A record with `updatedAt`, or a pref with its
+ * time in `when`, keeps the newer edit; a side with no time is older than one with. With no time on either (app state, records from
+ * before edits were timed) a file or a first sign-in keeps this device's value, and a `live` change made on
+ * another device wins.
+ * Returns `mine` itself when nothing changes.
+ */
+export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: boolean, key = '', when?: EditTimes): unknown {
+  if (store === 'prefs' && key === 'edited') return mergeEdited(mine as Prefs['edited'], theirs as Prefs['edited']);
+  if (store === 'prefs' && key === 'tempo') return mergeTempo(mine as TempoPrefs['tempo'], theirs as TempoPrefs['tempo']);
+  if (store === 'days') return mergeDay(mine as DayLog, theirs as DayLog);
+  if (store === 'riffs' && mine && theirs) return mergeRiff(mine as UserRiff, theirs as UserRiff);
+  if (store === 'meta' && key === 'legacy') return mergeCursor(mine as Meta['legacy'], theirs as Meta['legacy']);
+  const a = when?.mine ?? stamp(mine);
+  const b = when?.theirs ?? stamp(theirs);
+  if (a !== null || b !== null) return (b ?? 0) > (a ?? 0) ? theirs : mine;
+  return live ? theirs : mine;
+}
+
+/**
+ * What a record becomes when the account's copy (`theirs`) arrives; `was` is the JSON both last matched at,
+ * and undefined is a side without the record. Unchanged on one side since then takes the other side as is,
+ * deleted or not. A day changed on both merges against `was`, so what either cleared stays cleared. Any
+ * other record deleted on one side and changed on the other is kept.
+ */
+export function mergeSince(store: Store, mine: unknown, theirs: unknown, was: string | undefined, live: boolean, key = '', when?: EditTimes): unknown {
+  if (was !== undefined && JSON.stringify(theirs) === was) return mine;
+  if (mine !== undefined && JSON.stringify(mine) === was) return theirs;
+  if (store === 'days') return mergeDay(mine as DayLog | undefined, theirs as DayLog | undefined, was === undefined ? undefined : (JSON.parse(was) as DayLog));
+  if (mine === undefined || theirs === undefined) return mine ?? theirs;
+  return mergeRecord(store, mine, theirs, live, key, when);
+}
