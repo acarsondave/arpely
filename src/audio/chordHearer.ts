@@ -151,6 +151,7 @@ export class ChordHearer {
     const heard: Heard = { at: ev.onsetTime, chord: best?.name ?? null, source: s.sustain ? 'sustain' : 'strike', detail: { ev, verdicts } };
     if (best) Object.assign(heard, accepted(best.name, best.v));
     if (ev.rise !== undefined) heard.rise = ev.rise;
+    if (ev.midRise !== undefined) heard.midRise = ev.midRise;
     if (!best && near) heard.near = this.near(near.i, near.v.suspectStrings ?? []);
     return [heard];
   }

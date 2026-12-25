@@ -19,6 +19,8 @@ export type Heard = {
    * ringing trips the onset detector too, near 1. Missing when nothing came before it to measure against.
    */
   rise?: number;
+  /** The same from 250 Hz up, where a thump on the guitar's body hardly shows. */
+  midRise?: number;
   /** No candidate accepted and one came close, a string out of place ('wrong-string' partial): the most confident. */
   near?: Near;
   /** The accepted chord rang over open strings its shape leaves out (D with the open A, or the low E), lowest first, as the tip names them. */

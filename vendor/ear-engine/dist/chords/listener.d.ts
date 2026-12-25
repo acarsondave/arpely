@@ -36,6 +36,8 @@ export interface StrumEvidence {
     afterStrike?: boolean;
     /** How far the level jumped at the strike (loudest just after over loudest just before): near 1 for a swell in a ringing chord. Absent on `sustain` evidence and with nothing before the strike. */
     rise?: number;
+    /** The same from 250 Hz up only, where a strum jumps and a thump on the guitar's body hardly does. */
+    midRise?: number;
 }
 export interface StrumListenerOptions {
     sampleRate: number;
@@ -95,6 +97,7 @@ export declare class StrumListener {
     private readonly dfc;
     private readonly lowCut;
     private readonly rise;
+    private readonly midRise;
     private readonly opts;
     private readonly fft;
     private readonly re;

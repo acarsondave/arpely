@@ -52,3 +52,14 @@ it('starts each question from what the last ones learned of the same microphone'
   for (const x of strums) expect(question('phone', x)).toEqual(['Em']);
   expect(question('another', boomy(plucked(EM, 1, {}, 1.3, 12)))).toEqual([]);
 });
+
+it('takes no answer from a thump on the guitar while a chord still rings', () => {
+  for (const seed of [11, 12, 13, 14]) {
+    question('thumped', boomy(plucked(EM, 6, {}, 2.6)));
+    const strum = boomy(plucked(EM, 1, {}, 1.8, seed));
+    const loudest = strum.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+    const ringing = strum.slice(Math.round(0.6 * RATE));
+    const thump = (i: number) => (i < 0 ? 0 : loudest * Math.sin((2 * Math.PI * 95 * i) / RATE) * Math.exp(-i / (0.03 * RATE)));
+    expect(question('thumped', ringing.map((v, i) => v + thump(i - 0.4 * RATE)))).toEqual([]);
+  }
+});
