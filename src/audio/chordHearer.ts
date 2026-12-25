@@ -1,4 +1,5 @@
-import { STRING_MODEL, StringVeto, StrumDecider, StrumListener, gradeStrum, targetFromName, type ChordTarget, type DetunedNote, type StrumEvidence, type StrumVerdict, type SuspectString } from 'ear-engine';
+import { STRING_MODEL, StringVeto, StrumDecider, StrumListener, targetFromName, type ChordTarget, type DetunedNote, type StrumEvidence, type StrumVerdict, type SuspectString } from 'ear-engine';
+import { accepted } from './accepted';
 import type { Level } from './diagnostics';
 import { HeldRing } from './heldRing';
 import { tonesOnly, type Near } from './nearStrum';
@@ -31,6 +32,8 @@ export type Heard = {
   near?: Near;
   /** The accepted chord rang over open strings its shape leaves out (D with the open A, or the low E), lowest first, as the tip names them. */
   ringing?: Omit<Near, 'toneOnly'>;
+  /** Partial for those open strings alone: without them the strum is clean. */
+  onlyRinging?: true;
   /** The accepted chord's third strings the engine measured out of tune (it still counts). */
   detuned?: DetunedNote[];
   /** For the diagnostics file: the strum's last evidence and every candidate's verdict, not only the winner's. */
@@ -163,13 +166,8 @@ export class ChordHearer {
       if (v.reason === 'wrong-string' && v.suspectStrings?.length && (!near || v.confidence > near.v.confidence)) near = { i, v };
     }
     const heard: Heard = { at: ev.onsetTime, chord: best?.name ?? null, source: s.sustain ? 'sustain' : 'strike', detail: { ev, verdicts } };
-    if (best) {
-      heard.grade = gradeStrum(best.v) === 'partial' ? 'partial' : 'clean';
-      heard.rang = best.v.strings.filter((x) => x.status === 'ok').length;
-    }
+    if (best) Object.assign(heard, accepted(best.name, best.v));
     if (ev.rise !== undefined) heard.rise = ev.rise;
-    if (best?.v.detuned?.length) heard.detuned = best.v.detuned;
-    if (best?.v.ringing) heard.ringing = { chord: best.name, suspects: [...best.v.ringing].sort((a, b) => a.string - b.string) };
     if (!best && near) heard.near = this.near(near.i, near.v.suspectStrings ?? []);
     return [heard];
   }

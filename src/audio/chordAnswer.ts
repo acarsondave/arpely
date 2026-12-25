@@ -6,8 +6,8 @@ import { Strum } from './strum';
 const MIN_RANG = 3;
 
 /**
- * The chords strummed as answers (the ear quiz), once per strum. A chord already ringing can be the answer to the
- * question before, so without a strong attack it says nothing. A messy strum still answers; one brushed string doesn't.
+ * The chords strummed as answers (the ear quiz), once per strum. A chord already ringing can be the answer to the question before, so
+ * without a strong attack it says nothing. A messy strum answers, or a strong one clean but for ringing open strings; a brushed one doesn't.
  */
 export class StruckChords {
   readonly strum = new Strum();
@@ -17,7 +17,7 @@ export class StruckChords {
   take(h: Heard): string | null {
     if (this.strum.begins(h)) this.answered = false;
     const chord = this.strum.name(h);
-    if (chord === null || this.answered || (h.grade !== 'clean' && this.strum.rang(h) < MIN_RANG)) return null;
+    if (chord === null || this.answered || (h.grade !== 'clean' && !(h.onlyRinging && this.strum.strong) && this.strum.rang(h) < MIN_RANG)) return null;
     this.answered = true;
     return chord;
   }
