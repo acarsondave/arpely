@@ -11,9 +11,12 @@ const ACCOUNT_HOSTS = ['identitytoolkit', 'securetoken', 'firestore'].map((api) 
 /** Songs play their recording through YouTube's IFrame API (src/songs/player.tsx): its loader, the script that loads, and the player's frame. */
 const YOUTUBE_SCRIPTS = 'https://www.youtube.com/iframe_api https://www.youtube.com/s/player/';
 
+/** The import helper, a program on the reader's own computer (src/imports/link.ts): one of three ports, whichever was free. */
+const HELPER = [47631, 47632, 47633].map((port) => `http://127.0.0.1:${port}`).join(' ');
+
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy':
-    `default-src 'self'; script-src 'self' ${YOUTUBE_SCRIPTS}; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${ACCOUNT_HOSTS}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
+    `default-src 'self'; script-src 'self' ${YOUTUBE_SCRIPTS}; frame-src https://www.youtube-nocookie.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${ACCOUNT_HOSTS} ${HELPER}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'microphone=(self), camera=(self), geolocation=()',

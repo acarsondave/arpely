@@ -4,8 +4,8 @@
  * Read once at start: a flag changes which screens exist, not something to flip mid-session.
  */
 
-/** `tabs`: a song's Chords/Tab switch and its tab editor. */
-const FLAGS = ['tabs'] as const;
+/** `tabs`: a song's Chords/Tab switch and its tab editor. `import`: songs from a lesson video, through the helper on the reader's computer. */
+const FLAGS = ['tabs', 'import'] as const;
 export type Flag = (typeof FLAGS)[number];
 
 const KEY = 'arpely.flags';
