@@ -64,6 +64,8 @@ export interface StrumListenerOptions {
      */
     sustainSec?: number;
     activeRatio?: number;
+    /** Where the cut of drowning lows starts, dB: `lowCutDb` of an earlier listener on the same microphone. Default 0, and it follows the playing from there. */
+    lowCutDb?: number;
 }
 export declare const DEFAULT_LISTENER: {
     checkpoints: number[];
@@ -77,6 +79,7 @@ export declare const DEFAULT_LISTENER: {
     minSnrDb: number;
     sustainSec: number;
     activeRatio: number;
+    lowCutDb: number;
 };
 export declare class StrumListener {
     readonly fsInt: number;
@@ -125,6 +128,8 @@ export declare class StrumListener {
     get now(): number;
     /** Running estimate of the noise floor RMS. */
     get noiseFloor(): number;
+    /** How far the lows are turned down now, dB. It takes seconds of playing to learn: hand it to the next listener on the same microphone. */
+    get lowCutDb(): number;
     /**
      * The onset detector on the newest frame: its spectral flux and the threshold a strike there must beat (fluxFloor + fluxK x the
      * median flux of the ~1 s before). For diagnostics traces, where a missed strum shows as flux under its threshold. Worked out on
