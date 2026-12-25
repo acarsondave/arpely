@@ -14,9 +14,9 @@ export class StruckChords {
   private answered = false;
 
   /** The chord this answers with, or null. Give it everything heard, in order. */
-  take(h: Heard): string | null {
+  take(h: Heard, namedBy?: number): string | null {
     if (this.strum.begins(h)) this.answered = false;
-    const chord = this.strum.name(h);
+    const chord = this.strum.name(h, namedBy);
     if (chord === null || this.answered || (h.grade !== 'clean' && !(h.onlyRinging && this.strum.strong) && this.strum.rang(h) < MIN_RANG)) return null;
     this.answered = true;
     return chord;

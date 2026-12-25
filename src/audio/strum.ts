@@ -1,9 +1,7 @@
 /* One strum followed from its attack into its ring, to name its chord where no drill checks it. */
 import { attacked, isStrong } from './attack';
 import type { Heard } from './chordHearer';
-
-/** How long after its attack a strum can still be named: its ring is first checked about 0.2 s in. */
-const NAMED_BY_SEC = 0.45;
+import { NAMED_BY_SEC } from './namedBy';
 
 /** A weaker jump this soon after a strong attack is the same strum still crossing the strings, not a new one. */
 const SAME_STRUM_SEC = 0.2;
@@ -25,15 +23,15 @@ export class Strum {
     return attacked(h) && !(this.strong && soon && h.rise !== undefined && !isStrong(h));
   }
 
-  /** The chord this names for the strum it belongs to, or null. */
-  name(h: Heard): string | null {
+  /** The chord this names for the strum it belongs to, or null. A ring later than `namedBy` names nothing. */
+  name(h: Heard, namedBy = NAMED_BY_SEC): string | null {
     if (this.begins(h)) {
       this.at = h.at;
       this.chord = h.chord;
       this.strong = isStrong(h);
       return h.chord;
     }
-    if (!this.strong || h.at < this.at || h.at - this.at > NAMED_BY_SEC) return null;
+    if (!this.strong || h.at < this.at || h.at - this.at > namedBy) return null;
     this.chord ??= h.chord;
     return h.chord === this.chord ? h.chord : null;
   }
