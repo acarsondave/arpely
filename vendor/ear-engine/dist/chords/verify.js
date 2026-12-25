@@ -22,7 +22,7 @@ import { StringVeto, extraCandidates } from './strings.js';
 import { STRING_MODEL } from './strings-model.js';
 import { VERIFY_MODELS } from './verify-model.js';
 import { lowNote, lowSuspect, ringsOpen } from './open-string.js';
-import { ownNoteSilent } from './rivals.js';
+import { ownNoteSilent, thirdIsOvertone } from './rivals.js';
 import { thirdTieBreak } from './third.js';
 export { thirdTieBreak, parallelStep, DEFAULT_THIRD_TIE_BREAK } from './third.js';
 // ---------------------------------------------------------------- judging
@@ -405,7 +405,7 @@ class VoicingDecider {
             const others = (this.o.pool ?? []).filter((r) => r.name !== this.target.name);
             if (others.length) {
                 for (const r of others)
-                    if (!ownNoteSilent(ev, this.target, r))
+                    if (!ownNoteSilent(ev, this.target, r) && !thirdIsOvertone(ev, this.target, r))
                         rival = Math.max(rival, rivalIdentity(ev, r, this.o.models));
                 const pa = d.poolAcceptAt[Math.min(ev.checkpoint, d.poolAcceptAt.length - 1)];
                 const clear = d.poolClearMin > 0 && ev.checkpoint >= 1 && j.pIdentity >= d.poolClearMin && j.pIdentity >= d.poolClearRatio * rival

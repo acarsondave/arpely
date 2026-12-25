@@ -42,7 +42,8 @@ export interface VerifyOptions {
     /**
      * The other chords this drill can ask for (its pool). With a pool the decision is relative: the target must also
      * out-score every rival, so it can accept on weaker absolute evidence (a rival that fits better vetoes it). A bigger
-     * chord whose added note is silent is no rival (`ownNoteSilent`).
+     * chord whose added note is silent is no rival (`ownNoteSilent`), and neither is one that only a ringing string's overtone
+     * suggests (`thirdIsOvertone`).
      */
     pool?: ChordTarget[];
     /** With a pool: minimum pIdentity to accept at each checkpoint (default 0.3). */
