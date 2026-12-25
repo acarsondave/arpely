@@ -3,8 +3,9 @@ import { audioInput, inputScript } from './browser';
 import { ChordCounter, STALL_SEC, type Call } from './changes';
 import type { Matching } from '../store/prefTypes';
 import type { RepGrade } from '../store/reps';
-import { ChordHearer, type Heard } from './chordHearer';
 import { useDrillRecord } from './drillRecord';
+import type { Heard } from './heard';
+import { micHearer } from './micHearer';
 import { tipFor, type StringTip } from './nearStrum';
 import { scriptedStrum } from './scriptedStrum';
 
@@ -59,7 +60,7 @@ export function useChordDrill(ring: readonly string[], { capo, mode, matching = 
   // A new key is a new run: a fresh counter, and a fresh hearer so a ring from before can't settle into it.
   const run = useMemo(() => {
     void key;
-    return { counter: new ChordCounter(ring, mode, matching), hearer: new ChordHearer([...ring, ...ALSO.filter((c) => !ring.includes(c))], capo), meta: { key, ring, mode, matching, capo, epoch } };
+    return { counter: new ChordCounter(ring, mode, matching), hearer: micHearer([...ring, ...ALSO.filter((c) => !ring.includes(c))], capo), meta: { key, ring, mode, matching, capo, epoch } };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names every input
   }, [key]);
   const record = useDrillRecord(key, epoch, over);
@@ -74,8 +75,7 @@ export function useChordDrill(ring: readonly string[], { capo, mode, matching = 
   }
 
   useEffect(() => {
-    started.current = 0;
-    pausedAt.current = 0;
+    started.current = pausedAt.current = 0;
   }, [run]);
 
   useEffect(() => {

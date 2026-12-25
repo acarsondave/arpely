@@ -36,6 +36,8 @@ export interface StrumEvidence {
     afterStrike?: boolean;
     /** How far the level jumped at the strike (loudest just after over loudest just before): near 1 for a swell in a ringing chord. Absent on `sustain` evidence and with nothing before the strike. */
     rise?: number;
+    /** The same from 250 Hz up only, where a strum jumps and a thump on the guitar's body hardly does. After dead silence it can be absent when `rise` is not. */
+    midRise?: number;
 }
 export interface StrumListenerOptions {
     sampleRate: number;
@@ -64,6 +66,8 @@ export interface StrumListenerOptions {
      */
     sustainSec?: number;
     activeRatio?: number;
+    /** Where the cut of drowning lows starts, dB: `lowCutDb` of an earlier listener on the same microphone. 0 to 24, default 0, and it follows the playing from there. */
+    lowCutDb?: number;
 }
 export declare const DEFAULT_LISTENER: {
     checkpoints: number[];
@@ -77,6 +81,7 @@ export declare const DEFAULT_LISTENER: {
     minSnrDb: number;
     sustainSec: number;
     activeRatio: number;
+    lowCutDb: number;
 };
 export declare class StrumListener {
     readonly fsInt: number;
@@ -92,6 +97,7 @@ export declare class StrumListener {
     private readonly dfc;
     private readonly lowCut;
     private readonly rise;
+    private readonly midRise;
     private readonly opts;
     private readonly fft;
     private readonly re;
@@ -125,6 +131,8 @@ export declare class StrumListener {
     get now(): number;
     /** Running estimate of the noise floor RMS. */
     get noiseFloor(): number;
+    /** How far the lows are turned down now, dB. It takes seconds of playing to learn: hand it to the next listener on the same microphone. */
+    get lowCutDb(): number;
     /**
      * The onset detector on the newest frame: its spectral flux and the threshold a strike there must beat (fluxFloor + fluxK x the
      * median flux of the ~1 s before). For diagnostics traces, where a missed strum shows as flux under its threshold. Worked out on

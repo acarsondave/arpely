@@ -10,7 +10,9 @@ export declare class LowCut {
     private y1;
     private y2;
     private readonly fs;
-    constructor(fs: number);
+    constructor(fs: number, start?: number);
+    /** The cut in use, dB. */
+    get db(): number;
     sample(x: number): number;
     /** Follow one sounding frame, already cut: the levels of its bins, `binHz` apart, from bin `from` up. `sec` is the time since the last frame. */
     follow(mag: ArrayLike<number>, from: number, binHz: number, sec: number): void;

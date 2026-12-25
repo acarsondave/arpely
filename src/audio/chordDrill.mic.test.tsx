@@ -10,10 +10,8 @@ import { RATE } from './strumTone.fixture';
 const mic = vi.hoisted(() => ({ feed: null as ((block: Float32Array, rate: number) => void) | null, rows: [] as string[] }));
 vi.mock('./browser', () => ({
   audioInput: {
-    onBlock: (f: (block: Float32Array, rate: number) => void) => {
-      mic.feed = f;
-      return () => void (mic.feed = null);
-    },
+    micInfo: () => null,
+    onBlock: (f: typeof mic.feed) => ((mic.feed = f), () => void (mic.feed = null)),
   },
   inputScript: null,
 }));

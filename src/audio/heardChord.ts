@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { audioInput, inputScript } from './browser';
 import { StruckChords } from './chordAnswer';
-import { ChordHearer } from './chordHearer';
+import { micHearer } from './micHearer';
 
 /** A fixture's scripted strums arrive this far apart, as the engine would settle them. */
 const SCRIPT_STEP_MS = 120;
@@ -25,7 +25,7 @@ export function useHeardChord(listening: boolean, names: readonly string[], capo
       const ids = script.map((c, i) => setTimeout(() => c && latest.current(c), (i + 1) * every));
       return () => ids.forEach(clearTimeout);
     }
-    const hearer = new ChordHearer(key.split(' '), capo);
+    const hearer = micHearer(key.split(' '), capo);
     const struck = new StruckChords();
     const stop = audioInput.onBlock((block, rate) => {
       for (const chord of hearer.hear(block, rate).flatMap((x) => struck.take(x) ?? [])) latest.current(chord);

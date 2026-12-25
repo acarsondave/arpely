@@ -1,44 +1,21 @@
-import { STRING_MODEL, StringVeto, StrumDecider, StrumListener, targetFromName, type ChordTarget, type DetunedNote, type StrumEvidence, type StrumVerdict, type SuspectString } from 'ear-engine';
+import { STRING_MODEL, StringVeto, StrumDecider, StrumListener, targetFromName, type ChordTarget, type StrumEvidence, type StrumVerdict, type SuspectString } from 'ear-engine';
 import { accepted } from './accepted';
 import type { Level } from './diagnostics';
+import type { Heard } from './heard';
 import { HeldRing } from './heldRing';
 import { tonesOnly, type Near } from './nearStrum';
 import { RIVALS, rival } from './rivals';
+
+export type { Heard } from './heard';
+
+/** How far ear-engine has turned one microphone's lows down, dB. Whoever listens next starts from it, and keeps it up to date. */
+export type Lows = { db: number };
 
 /** How long a settled onset is remembered: longer than any strum's run of windows. */
 const SETTLED_SEC = 10;
 
 /** A strum whose verdicts are still coming in, keyed by its onset. */
 type Open = { deciders: StrumDecider[]; verdicts: (StrumVerdict | null)[]; sustain: boolean; ev: StrumEvidence };
-
-/**
- * One settled strum: when it began (stream seconds), the chord the engine accepted (null: none of the
- * candidates), and whether it was a struck strum or a ringing chord re-checked with no strike seen.
- */
-export type Heard = {
-  at: number;
-  chord: string | null;
-  source: 'strike' | 'sustain';
-  /** How well the accepted chord rang; never set when none was accepted. */
-  grade?: 'clean' | 'partial';
-  /** How many of the accepted chord's strings rang; never set when none was accepted. */
-  rang?: number;
-  /**
-   * How far the level rose at a strike: its attack over the loudest just before it. A swell in a chord still
-   * ringing trips the onset detector too, near 1. Missing when nothing came before it to measure against.
-   */
-  rise?: number;
-  /** No candidate accepted and one came close, a string out of place ('wrong-string' partial): the most confident. */
-  near?: Near;
-  /** The accepted chord rang over open strings its shape leaves out (D with the open A, or the low E), lowest first, as the tip names them. */
-  ringing?: Omit<Near, 'toneOnly'>;
-  /** Partial for those open strings alone: without them the strum is clean. */
-  onlyRinging?: true;
-  /** The accepted chord's third strings the engine measured out of tune (it still counts). */
-  detuned?: DetunedNote[];
-  /** For the diagnostics file: the strum's last evidence and every candidate's verdict, not only the winner's. */
-  detail?: { ev: StrumEvidence; verdicts: (readonly [string, StrumVerdict])[] };
-};
 
 /**
  * Names which of a set of chords was strummed. ear-engine's strum listener finds each strum and its
@@ -55,6 +32,8 @@ export class ChordHearer {
   private veto: StringVeto | null = null;
   private listener: StrumListener | null = null;
   private rate = 0;
+  private readonly lowsOf: () => Lows;
+  private startedFrom: Lows | null = null;
   private readonly open = new Map<number, Open>();
   private readonly held = new HeldRing();
   /** Onsets already reported, kept SETTLED_SEC past the newest. */
@@ -69,8 +48,10 @@ export class ChordHearer {
   /** What the last hear() dropped for the diagnostics file: strums without a verdict for every candidate, and ringing chords misread from a new strum's start. */
   unsettled: Heard[] = [];
 
-  constructor(names: readonly string[], capo = 0) {
+  /** `lowsOf` says what is known of the microphone, asked at every block; left out, this starts from nothing. */
+  constructor(names: readonly string[], capo = 0, lowsOf = (): Lows => ({ db: 0 })) {
     this.names = names;
+    this.lowsOf = lowsOf;
     this.targets = names.map((n) => targetFromName(n, { capo }));
     this.pool = [...new Set([...names, ...RIVALS])].map((n) => rival(n, capo));
   }
@@ -78,12 +59,14 @@ export class ChordHearer {
   /** Feeds one input block; returns every strum that settled with it, heard as a candidate or not. */
   hear(block: ArrayLike<number>, sampleRate: number): Heard[] {
     this.unsettled = [];
+    const lows = this.lowsOf();
     if (!this.listener || this.rate !== sampleRate) {
       // A new mic rate starts a new listener and clock; strums still open on the old one never settle.
       this.unsettled = this.flush();
       if (this.listener) this.clock++;
       this.lastOnset = -Infinity;
-      this.listener = new StrumListener({ sampleRate });
+      this.listener = new StrumListener({ sampleRate, lowCutDb: lows.db });
+      this.startedFrom = lows;
       this.veto = new StringVeto(this.listener.fsInt, STRING_MODEL);
       this.rate = sampleRate;
       this.settled.clear();
@@ -91,6 +74,8 @@ export class ChordHearer {
     }
     this.samples += block.length;
     const settled = this.listener.push(block).flatMap((ev) => this.take(ev));
+    // After a change of microphone this still holds the old one's cut, which belongs to neither.
+    if (lows === this.startedFrom) lows.db = this.listener.lowCutDb;
     const { heard, misread } = this.held.pass(settled, [...this.open].flatMap(([at, o]) => (o.sustain ? [] : [at])), this.time);
     this.unsettled.push(...misread);
     return heard;
@@ -168,6 +153,7 @@ export class ChordHearer {
     const heard: Heard = { at: ev.onsetTime, chord: best?.name ?? null, source: s.sustain ? 'sustain' : 'strike', detail: { ev, verdicts } };
     if (best) Object.assign(heard, accepted(best.name, best.v));
     if (ev.rise !== undefined) heard.rise = ev.rise;
+    if (ev.midRise !== undefined) heard.midRise = ev.midRise;
     if (!best && near) heard.near = this.near(near.i, near.v.suspectStrings ?? []);
     return [heard];
   }
