@@ -71,7 +71,7 @@ self.addEventListener('install', (event) => {
         if (later) continue;
         const old = HASHED.test(url) ? await olderCopy(url) : undefined;
         if (old) await cache.put(url, old);
-        // The shell, theme-boot.js and the manifest keep their names, so the HTTP cache may hold the last deploy's copy.
+        // The shell, launch.js and the manifest keep their names, so the HTTP cache may hold the last deploy's copy.
         else download.push(new Request(url, { cache: HASHED.test(url) ? 'default' : 'no-cache' }));
       }
       await cache.addAll(download);
@@ -192,7 +192,7 @@ self.addEventListener('fetch', (event) => {
     if (!FILE_PATH.test(url.pathname.toLowerCase())) event.respondWith(navigation(request));
     return;
   }
-  // This version's cache first: theme-boot.js, the manifest and the icons keep their names across
+  // This version's cache first: launch.js, the manifest and the icons keep their names across
   // versions, and a plain caches.match returns the oldest cache's copy. Then the others, where a tab
   // still on the previous version finds its own hashed lazy files.
   event.respondWith(

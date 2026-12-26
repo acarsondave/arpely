@@ -8,16 +8,17 @@
     <!-- data-light/data-dark: what each meta shows when the user overrides the OS theme (theme.ts). -->
     <meta name="theme-color" content="#f2f2f7" data-system="#f2f2f7" data-light="#f2f2f7" data-dark="#0f0f11" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f11" data-system="#0f0f11" data-light="#f2f2f7" data-dark="#0f0f11" media="(prefers-color-scheme: dark)" />
-    <script src="/app/theme-boot.js"></script>
+    <script src="/app/launch.js"></script>
     <!-- The launch screen: painted from this file alone, before the bundle and its stylesheet land. Colours copy
          tokens.css (canvas, tint, brand, label3) and motion its --dur-hold-wait, --dur-enter, --dur-base and --ease-out;
          scripts/boot.test.ts keeps them in step. Transform and opacity only, so it runs while the main thread parses. -->
     <style>
       :root { color-scheme: light dark; background: light-dark(#f2f2f7, #0f0f11); }
       :root.light { color-scheme: light; } :root.dark { color-scheme: dark; }
-      .js #intro { display: none; }
-      #boot { display: none; }
-      .js #boot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: light-dark(#f2f2f7, #0f0f11); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+      /* The default, so no script has to run for it. .no-app (launch.js) and the noscript below turn it round. */
+      #intro, .no-app:not([data-app]) #boot { display: none; }
+      .no-app:not([data-app]) #intro { display: block; }
+      #boot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: light-dark(#f2f2f7, #0f0f11); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
       #boot.is-out { opacity: 0; pointer-events: none; }
       /* Stills that land under the cover skip their own fade: they arrive with the cover's. */
       body:has(#boot) [data-art-group] > div > :not(.art-skel), body:has(#boot) [data-art-group] > picture, body:has(#boot) [data-art-group] > ol { transition: none; }
@@ -33,6 +34,7 @@
       @media (prefers-reduced-motion: reduce) { .boot-art { animation-name: boot-fade; } .boot-ring { display: none; } }
       @keyframes boot-fade { from { opacity: 0; } }
     </style>
+    <noscript><style>#boot { display: none; } #intro { display: block; }</style></noscript>
     <link rel="manifest" href="/app/manifest.webmanifest" />
     <link rel="icon" href="/app/icons/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/app/icons/favicon.svg" type="image/svg+xml" />
@@ -56,8 +58,8 @@
       <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Loading Arpely</span>
     </div>
     <!-- What a reader or crawler without the app sees; the app removes it when it starts. A browser that
-         runs scripts never paints it: theme-boot.js marks the page .js before the body arrives. -->
-    <main id="intro" class="mx-auto max-w-prose px-5 py-12 font-sans text-label in-[.js]:hidden">
+         runs scripts paints it only when the app never starts (launch.js). -->
+    <main id="intro" class="mx-auto max-w-prose px-5 py-12 font-sans text-label">
       <!-- seo:intro -->
     </main>
     <div id="root"></div>
