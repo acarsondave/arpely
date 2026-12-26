@@ -1,0 +1,215 @@
+/*
+ * A score as files, for Safari on a Mac (files.ts). A short take starts the sound, and longer ones take over while it
+ * plays, as does a new take after a change of tempo or loop. Each new take runs silently beside the old one, is brought
+ * onto its place, and then the two swap, so the join isn't heard.
+ */
+import type { GuitarKind } from '../store/prefTypes';
+import { openFile, render, sleep, type FileSound } from './files';
+import { loadGuitar, type Want } from './guitar';
+import { createHand, guitarOut, STOP_SEC, TAIL_SEC } from './hand';
+import type { Score, Sounding, Span } from './player';
+import { onMic } from './speaker';
+
+/** The take that starts the sound: short, so it is drawn before the wait is felt. */
+const FIRST_SEC = 5;
+/** The ones after it. A loop's rounds are drawn into it one after another. */
+const LONG_SEC = 60;
+/** A take that joins another begins this long before the join, so what was struck earlier still rings in it. */
+const BEFORE_SEC = 4;
+/** How long the two run side by side before they swap: enough to line them up, short enough for a change of tempo. */
+const BESIDE_SEC = 0.6;
+const BESIDE_QUICK_SEC = 0.15;
+/** The offline render stops this often for the hand to send the next notes (it sends 1.3 s ahead). */
+const STEP_SEC = 1;
+/** How long an element takes from play() to its first sound, until one has been timed. */
+const START_SEC = 0.03;
+const ALIGN_MS = 15;
+/** Closer than this, two takes sound as one. */
+const CLOSE_SEC = 0.004;
+/** Takes swap just before a note, whose attack covers the join, looking back this far for one. */
+const COVER_SEC = 3;
+const SWAP_SEC = 0.024;
+
+/** A drawn take at `speed`: `join` is where in the file it takes over, `end` where its notes run out, unless it holds the score's `last` note. */
+type Take = { sound: FileSound; speed: number; posAt: (t: number) => number; join: number; end: number; last: boolean };
+
+/** Loads the guitar and draws the first take, ready for `start`. */
+export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[], score: Score, from: number, speed: number, loop: Span | null) {
+  const k = await kind;
+  // The first load says whether there is a guitar at all; each take then finds its notes decoded.
+  await loadGuitar(new OfflineAudioContext(1, 1, 48_000), k, wants);
+  let want = { speed, loop };
+  /** Seconds drawn in a second, from the last take. */
+  let pace = FIRST_SEC / 0.2;
+  let startSec = START_SEC;
+
+  async function draw(pos: number, sec: number, joins: boolean): Promise<Take> {
+    const { speed, loop } = want;
+    const looping = !!loop && pos < loop.to;
+    // Nothing rings into a loop from before it.
+    const floor = looping && pos >= loop.from ? loop.from : 0;
+    const join = joins ? Math.min(BEFORE_SEC, (pos - floor) / speed) : 0;
+    const over = join + (score.length - pos) / speed;
+    const last = !looping && over <= join + sec;
+    const end = last ? over : join + sec;
+    const length = last ? over + TAIL_SEC : end;
+    const began = performance.now();
+    let posAt: Take['posAt'] = () => pos;
+    const file = await render(length, async (c) => {
+      const hand = createHand(c, await loadGuitar(c, k, wants), guitarOut(c).out, score, { at: 0, pos: pos - join * speed, speed }, loop);
+      posAt = hand.posAt;
+      const fill = () => {
+        hand.fill();
+        if (last && hand.done()) hand.end(over, TAIL_SEC);
+      };
+      if (!joins) hand.pickUp(pos);
+      fill();
+      for (let t = STEP_SEC; t < length; t += STEP_SEC) void c.suspend(t).then(() => (fill(), c.resume()));
+    });
+    pace = length / Math.max(0.001, (performance.now() - began) / 1000);
+    return { sound: openFile(file), speed, posAt, join, end, last };
+  }
+
+  const first = await draw(from, FIRST_SEC, false);
+  return { drop: () => first.sound.stop(), start: () => play(first) };
+
+  async function play(first: Take): Promise<Sounding> {
+    let on = first;
+    /** Silences what sounds: the mic can turn on while the first take starts. */
+    const unmic = onMic(() => on.sound.stop());
+    await on.sound.start().finally(unmic);
+    /** Bumped by everything that makes a take still being drawn the wrong one. */
+    let turn = 0;
+    /** Where a jump is going, until it sounds. */
+    let going: number | null = null;
+    let failed = false;
+    /** The next take is on its way: this one running out is a wait, not the end. */
+    let coming = 0;
+    let closed = false;
+
+    const now = () => on.sound.now();
+    /** How fast the sounding take runs: bent, its pitch kept, from a change of tempo until the take drawn for it is here. */
+    const rate = () => want.speed / on.speed;
+    const guard = (work: Promise<void>) => {
+      coming++;
+      void work.catch((err: unknown) => {
+        console.warn('The guitar’s next take did not play.', err);
+        failed = true;
+      }).finally(() => coming--);
+    };
+
+    /** Lets `next` take over when the sounding take reaches `at`. False when it was overtaken. */
+    async function handOver(next: Take, at: number, beside: number, mine: number): Promise<boolean> {
+      const { sound, join } = next;
+      const old = on;
+      const lead = Math.min(beside, join);
+      const left = () => (old.sound.over() ? 0 : (at - old.sound.now()) / rate());
+      sound.el.volume = 0;
+      sound.el.currentTime = join - lead;
+      while (mine === turn && left() > lead + startSec) await sleep(Math.max(1, Math.min(ALIGN_MS, (left() - lead - startSec) * 1000)));
+      // Paused by the Mac: nothing may start by itself after that.
+      if (mine !== turn || old.sound.halted()) return sound.stop(), false;
+      // A take that is late starts at its join, or where the old one has got to by now.
+      const from = join - Math.min(lead, left());
+      const asked = performance.now();
+      await sound.start(from);
+      startSec = (performance.now() - asked) / 1000;
+      while (mine === turn && left() > 0) {
+        const behind = join - left() - sound.el.currentTime;
+        sound.el.playbackRate = Math.abs(behind) > CLOSE_SEC ? Math.max(0.75, Math.min(1.35, 1 + behind / 0.12)) : 1;
+        await sleep(Math.max(1, Math.min(ALIGN_MS, left() * 1000)));
+      }
+      if (mine !== turn) return sound.stop(), false;
+      sound.el.playbackRate = 1;
+      sound.el.volume = 1;
+      on = next;
+      old.sound.stop(SWAP_SEC);
+      return true;
+    }
+
+    /** The best moment near the take's end to leave it: just before a note. */
+    function leaveAt(): number {
+      const at = Math.max(now() + 0.5, on.end - BESIDE_SEC);
+      const pos = on.posAt(at);
+      const hit = score.hits.findLast((h) => h.t <= pos);
+      const back = hit ? (pos - hit.t) / want.speed + 0.01 : Infinity;
+      return back < COVER_SEC && at - back > now() + BESIDE_SEC && (!want.loop || (hit?.t ?? 0) > want.loop.from) ? at - back : at;
+    }
+
+    /** Draws what comes after the sounding take, as long a one as is sure to be ready. */
+    async function extend(mine: number) {
+      while (mine === turn && !on.last) {
+        const at = leaveAt();
+        const sec = Math.max(FIRST_SEC, Math.min(LONG_SEC, ((at - now()) / 2) * pace - BEFORE_SEC));
+        if (!(await handOver(await draw(on.posAt(at), sec, true), at, BESIDE_SEC, mine))) return;
+      }
+    }
+
+    /** Takes up a new tempo or loop from a moment ahead. */
+    async function revise() {
+      const mine = ++turn;
+      let wait = BESIDE_QUICK_SEC + startSec + (1.5 * (FIRST_SEC + BEFORE_SEC)) / pace;
+      for (; ; wait *= 2) {
+        const at = now() + wait * rate();
+        // Over before it could change.
+        if (on.last && at >= on.end) return;
+        const next = await draw(on.posAt(Math.min(at, on.end)), FIRST_SEC, true);
+        if (mine !== turn) return next.sound.stop();
+        if (at - now() < startSec * rate() && wait < 1) {
+          next.sound.stop();
+          continue;
+        }
+        if (await handOver(next, Math.min(at, on.end), BESIDE_QUICK_SEC, mine)) await extend(mine);
+        return;
+      }
+    }
+
+    async function jump(to: number) {
+      const mine = ++turn;
+      going = to;
+      on.sound.stop(STOP_SEC);
+      const next = await draw(to, FIRST_SEC, false);
+      if (mine !== turn || closed) return next.sound.stop();
+      on = next;
+      await next.sound.start();
+      if (mine !== turn) return;
+      going = null;
+      await extend(mine);
+    }
+
+    /** A change while a jump is still being drawn starts the jump over with it. */
+    const change = () => guard(going === null ? revise() : jump(going));
+    guard(extend(turn));
+
+    return {
+      clock: () => (failed ? 0 : going === null ? now() : performance.now()),
+      lost: () => going === null && !failed && (on.sound.halted() || (!coming && on.sound.over())),
+      pos: () => going ?? on.posAt(now()),
+      tick: () => undefined,
+      setSpeed(speed) {
+        if (speed === want.speed) return;
+        want = { ...want, speed };
+        on.sound.el.playbackRate = rate();
+        change();
+      },
+      setLoop(loop) {
+        if (loop?.from === want.loop?.from && loop?.to === want.loop?.to) return;
+        want = { ...want, loop };
+        change();
+      },
+      seek: (to) => guard(jump(to)),
+      finish(fade) {
+        turn++;
+        closed = true;
+        // At the score's own end, the fade is drawn in the file.
+        if (!(on.last && fade === TAIL_SEC)) on.sound.stop(fade);
+      },
+      mute: () => on.sound.stop(),
+      close() {
+        turn++;
+        closed = true;
+        on.sound.stop();
+      },
+    };
+  }
+}

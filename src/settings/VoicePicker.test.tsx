@@ -2,7 +2,7 @@
 import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
-import { sleepCoach } from '../audio/coach';
+import { previewVoice, sleepCoach } from '../audio/coach';
 import { VoicePicker } from './VoicePicker';
 
 const { chooseVoice, removeVoice, now } = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ vi.mock('../app/coachVoices', () => ({
   VOICES: [{ id: 'v2', name: 'June', bytes: 1 }, { id: 'v8', name: 'Ivy', bytes: 1 }, { id: 'v10', name: 'Owen', bytes: 1 }, { id: 'v12', name: 'Nora', bytes: 1 }],
   useVoiceInUse: () => now.inUse,
   useVoiceStates: () => now.states,
+  sampleDir: () => '',
   chooseVoice,
   removeVoice,
   mb: String,
@@ -56,6 +57,15 @@ const tap = (target: string | Element | null | undefined, at: number) =>
     Object.defineProperty(e, 'timeStamp', { value: at });
     (typeof target === 'string' ? button(target) : target)?.dispatchEvent(e);
   });
+
+it('says why a sample gave no sound, until the next one', () => {
+  tap('Hear June', 1000);
+  act(() => vi.mocked(previewVoice).mock.lastCall?.[3](new Error('Try another browser.')));
+  expect(view.el.querySelector('[role="alert"]')?.textContent).toBe('Try another browser.');
+  expect(button('Hear June')).not.toBeNull();
+  tap('Hear June', 2000);
+  expect(view.el.querySelector('[role="alert"]')).toBeNull();
+});
 
 describe('removing a voice', () => {
   it('asks once, ignores a double tap, then removes on the second tap', () => {

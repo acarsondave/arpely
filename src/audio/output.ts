@@ -1,5 +1,6 @@
 /*
- * The one speaker everything the app's guitar plays goes through (riffs, songs, ear questions, strum patterns).
+ * The one speaker everything the app's guitar plays goes through (riffs, songs, ear questions, strum patterns), except in
+ * Safari on a Mac, which plays files (files.ts).
  * A context made before the mic was used, or before the computer switched outputs, can stay tied to an output nobody
  * hears any more, so the next press replaces it; one that won't start is replaced once before giving up.
  */
@@ -14,8 +15,7 @@ const era = () => `${micUses()}/${outputChanges}`;
 
 function renew(): AudioContext {
   const old = ctx;
-  // Not 'interactive': Safari then takes 128-frame buffers, and an output that wants bigger ones plays nothing.
-  ctx = new AudioContext({ latencyHint: 'balanced' });
+  ctx = new AudioContext();
   madeIn = era();
   if (old && old.state !== 'closed') old.close().catch(() => undefined);
   return ctx;
