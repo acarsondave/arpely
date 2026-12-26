@@ -16,10 +16,12 @@ import { useDesktop } from '../ui/media';
 import { PaneHeader, ReadingWidth } from '../ui/panes';
 import { askedClaude, setHold, tryAi } from './actions';
 import { AddLessons } from './AddLessons';
-import { browserName, onPhone, OPEN_HELPER } from './device';
+import { browserName, onPhone } from './device';
 import { askNow, connect, isSetUp, useHelper, watch } from './helper';
 import { ImportSettings } from './ImportSettings';
+import { FirstTime } from './Introduction';
 import { connected, HelperSaid, known, NoHelper } from './link';
+import { useOpening } from './opening';
 import { focusRow, followRow, NeedsYou, Plain, Queued, Removed, Running, ToCheck, type Acts } from './Rows';
 import { rowsOf, titleOf, type Place, type Row } from './rows';
 import { ChangeAi, Setup } from './Setup';
@@ -43,24 +45,6 @@ const openDialog = (dialog: ImportsDialog) => navigate(importsPath(dialog), { st
 const switchTo = (dialog: ImportsDialog) => navigate(importsPath(dialog), { replace: true, state: { [OVER_LIST]: cameFrom(OVER_LIST) } });
 const toList = () => backOr(OVER_LIST, importsPath());
 const close = () => (cameFrom(OVER_SONGS) ? backOr(OVER_SONGS) : toList());
-
-const OPENS_MS = 20_000;
-/** The helper is opened by its own address, and a browser never says whether anything came of that. */
-function useOpening() {
-  const { reach } = useHelper();
-  const [state, setState] = useState<'no' | 'opening' | 'missing'>('no');
-  if (reach === 'ready' && state !== 'no') setState('no');
-  useEffect(() => {
-    if (state !== 'opening') return;
-    const t = setTimeout(() => setState('missing'), OPENS_MS);
-    return () => clearTimeout(t);
-  }, [state]);
-  const open = () => {
-    setState('opening');
-    location.href = OPEN_HELPER;
-  };
-  return { state, open };
-}
 
 function Banner({ trouble, onFix }: { trouble: Trouble; onFix: (fix: Fix) => void }) {
   const desk = useDesktop();
@@ -310,12 +294,12 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
       )}
       {groups.map((g) => g.rows && <Group key={g.title} title={g.title} action={g.action}>{g.rows}</Group>)}
       {at('elsewhere').length > 0 && <p className="mb-7 px-1 text-footnote text-label2">Finished songs come here once Arpely has been open on that computer.</p>}
-      {phone && at('saved').length > 0 && <p className="px-1 text-footnote leading-snug text-label2">First time? Open Arpely on your computer, and it will ask you to install a free app.</p>}
+      {phone && at('saved').length > 0 && <FirstTime onHow={() => openDialog('setup')} />}
       {listed && !signedOut && groups.every((g) => !g.rows) && (
         <EmptyState icon={<MusicNotes size={26} weight="bold" aria-hidden />} title="No lessons here">Paste a guitar lesson from YouTube and it becomes a song you can practise.</EmptyState>
       )}
       {busy && !held && <p className="px-1 text-footnote text-label2">You can close Arpely. Importing goes on while this computer is awake.</p>}
-      <AddLessons open={dialog === 'add'} onClose={close} onAdded={() => (phone || isSetUp(helper) ? toList() : switchTo('setup'))} />
+      <AddLessons open={dialog === 'add'} onClose={close} onAdded={() => (phone || isSetUp(helper) ? toList() : switchTo('setup'))} onHow={() => openDialog('setup')} />
       <Setup open={dialog === 'setup'} onClose={toList} />
       <ChangeAi open={dialog === 'ai' && !early} onClose={toList} />
       <ImportSettings open={dialog === 'settings' && !early} onClose={toList} onChangeAi={() => switchTo('ai')} />

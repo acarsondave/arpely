@@ -140,7 +140,7 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
   const allNew = shown.length > 0 && shown.every(isNew);
   return (
     <>
-      <p className="mt-1 mb-3 text-subhead leading-snug text-label2">It gets the lesson’s words and a few small pictures, never the video.{allNew && ' This is new, so it may have rough edges.'}</p>
+      <p className="mt-1 mb-3 text-subhead leading-snug text-label2">It gets the words spoken, the text on screen and small pictures, never the video.{allNew && ' This is new, so it may have rough edges.'}</p>
       <div ref={choices} role="radiogroup" aria-label="Which AI do you have" onKeyDown={radioKeys(1)} className="grid gap-2">
         {shown.map((a, i) => (
           <button

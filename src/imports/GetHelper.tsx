@@ -1,40 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAccount } from '../account/session';
-import { useImports } from '../plan/importList';
 import { Button, buttonClass } from '../ui/Button';
 import { ErrLine } from '../ui/ErrLine';
-import { CircleNotch, Copy, MonitorDown } from '../ui/icons';
+import { CircleNotch, MonitorDown } from '../ui/icons';
 import { browserName, device, downloads, OPENING } from './device';
 import { connect, useHelper } from './helper';
-
-/** Importing can't happen in this browser, but the link pasted here can be used where it does. */
-function Elsewhere({ children }: { children: ReactNode }) {
-  const signedIn = useAccount().status === 'signedin';
-  const [copied, setCopied] = useState<'no' | 'yes' | 'refused'>('no');
-  const links = [...(useImports()?.values() ?? [])].filter((r) => !r.ended).map((r) => r.link);
-  const copy = () => navigator.clipboard.writeText(links.join('\n')).then(() => setCopied('yes'), () => setCopied('refused'));
-  return (
-    <>
-      <ErrLine tone="warn" className="mt-3">{children}</ErrLine>
-      {links.length > 0 && (
-        <>
-          <p className="mt-2.5 text-subhead leading-snug text-label2">{signedIn ? 'You are signed in, so your list will be there.' : `Take your ${links.length === 1 ? 'link' : 'list'} with you, or sign in and it will be there.`}</p>
-          <Button size="desk" kind="tonal" className="mt-3" onClick={() => void copy()}>
-            <Copy size={17} aria-hidden />
-            {copied === 'yes' ? 'Copied' : links.length === 1 ? 'Copy my link' : `Copy my ${links.length} links`}
-          </Button>
-          {copied === 'refused' && <p role="alert" className="mt-2.5 text-footnote break-all">This browser did not allow copying. {links.join(' ')}</p>}
-        </>
-      )}
-    </>
-  );
-}
+import { HowItWorks } from './Introduction';
 
 const LOOK_MS = 2000;
 type Files = Awaited<ReturnType<typeof downloads>>;
 
-/** Download, open, allow. The helper is found by itself once it is open, so there is no "I've installed it" to press. */
-export function GetHelper() {
+/** Download, open, allow. The helper is found by itself once it is open, so there is no "I've installed it" to press. `onHow` for someone who may not know yet what it is. */
+export function GetHelper({ onHow }: { onHow?: () => void }) {
   const { reach, pairing } = useHelper();
   const [files, setFiles] = useState<Files>([]);
   // Nothing on this computer is asked for before a press: the browser puts its own question to the person when it is.
@@ -59,8 +35,6 @@ export function GetHelper() {
   };
   const again = <Button size="desk" kind="plain" className="shrink-0" onClick={() => look('installed')}>Ask again</Button>;
 
-  if (reach === 'unsupported' || browser === 'Safari') return <Elsewhere>Safari does not let Arpely talk to the helper. Open Arpely in Chrome, Edge or Firefox on this computer.</Elsewhere>;
-  if (on === 'other' || on === 'phone') return <Elsewhere>Importing needs a Windows, Mac or Linux computer. Everything else in Arpely works here.</Elsewhere>;
   if (reach === 'blocked') {
     return (
       <>
@@ -96,7 +70,7 @@ export function GetHelper() {
       <>
         {looking === 'downloaded' && (
           <ol className="mt-1.5 list-decimal pl-5 text-subhead leading-relaxed">
-            {OPENING[on].map((step) => <li key={step}>{step}</li>)}
+            {on !== 'phone' && on !== 'other' && OPENING[on].map((step) => <li key={step}>{step}</li>)}
           </ol>
         )}
         <p className="mt-2 text-subhead leading-snug text-label2">If the browser asks to reach apps on this device, allow it: that is how Arpely talks to the helper.</p>
@@ -107,7 +81,8 @@ export function GetHelper() {
   }
   return (
     <>
-      <p className="mt-1 text-subhead leading-snug text-label2">A free app that watches and listens to lessons for you. The video stays on this computer and is deleted once the song is ready.</p>
+      <p className="mt-1 text-subhead leading-snug text-label2">It turns your lessons into songs, here on this computer.</p>
+      {onHow && <HowItWorks onClick={onHow} />}
       <div className="mt-3.5 grid gap-2">{links('primary', (f) => `${files.length > 1 ? f.label : 'Download'} (${f.megabytes} MB)`)}</div>
       {files.length > 1 && <p className="mt-2 text-footnote leading-snug text-label2">Not sure? Open the Apple menu, then About This Mac. The chip is named there.</p>}
       <Button size="desk" kind="line" className="mt-2 w-full" onClick={() => look('installed')}>I have it already</Button>

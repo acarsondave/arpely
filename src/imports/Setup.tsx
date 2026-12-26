@@ -1,24 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { useImports } from '../plan/importList';
-import { Check } from '../ui/icons';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '../ui/Button';
 import { Overlay } from '../ui/parts';
 import { ChooseAi } from './ChooseAi';
-import { browserName, device } from './device';
-import { GetHelper } from './GetHelper';
 import { useHelper } from './helper';
-import { connected } from './link';
+import { CopyLinks, Introduction, useKept } from './Introduction';
+import { connected, known, remember } from './link';
+import { Steps } from './Steps';
+import { whereToImport } from './where';
 
-const Part = ({ n, title, done, head, children }: { n: number; title: string; done: boolean; head?: RefObject<HTMLHeadingElement | null>; children?: ReactNode }) => (
-  <li className="flex gap-3.5">
-    <span className={`num grid size-7 shrink-0 place-items-center rounded-full text-footnote font-semibold ${done ? 'bg-ok-bg text-ok' : 'bg-cell2 text-label'}`}>{done ? <Check size={16} weight="bold" aria-label="Done" /> : n}</span>
-    <div className="min-w-0 flex-1 pt-0.5">
-      <h3 ref={head} tabIndex={-1} className={`text-body font-semibold ${done ? 'text-label2' : ''}`}>{title}</h3>
-      {children}
-    </div>
-  </li>
-);
-
-/** Two things, once. The link that brought the person here is already safe behind this. */
+/** What importing is, then how to set it up. The link that brought the person here is already safe behind this. */
 export function Setup({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { reach, said } = useHelper();
   const [foot, setFoot] = useState<HTMLElement | null>(null);
@@ -26,47 +16,41 @@ export function Setup({ open, onClose }: { open: boolean; onClose: () => void })
   const [met, setMet] = useState(false);
   const now = open && (reach === 'ready' || (met && reach === 'absent')) && !!said;
   if (now !== met) setMet(now);
-  return (
-    <Overlay open={open} onClose={onClose} title="Set up importing" size="sm" footer={now && <div ref={setFoot} className="w-full" />}>
-      {open && <Steps onDone={onClose} foot={foot} has={now} />}
-    </Overlay>
-  );
-}
+  /** What was asked for since this opened. Until then the introduction comes first, once. */
+  const [asked, setAsked] = useState<'introduction' | 'steps' | null>(null);
+  if (!open && asked) setAsked(null);
+  const { introduced, pairing } = known();
+  const { links } = useKept();
+  const here = whereToImport() === 'here';
+  const steps = here && (now || connected() || (asked ? asked === 'steps' : !!(introduced || pairing)));
 
-function Steps({ onDone, foot, has }: { onDone: () => void; foot: HTMLElement | null; has: boolean }) {
-  const { reach, said, pairing } = useHelper();
-  const kept = [...(useImports()?.values() ?? [])].filter((r) => !r.ended);
-  // A step's button leaves with what it did. Whoever pressed it by keyboard goes on at the step that is open now.
-  const step = useRef<HTMLHeadingElement>(null);
-  const opened = useRef(false);
+  // The button that turned the page leaves with it: the new page starts at its top, and the keyboard goes on from there.
+  const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const at = document.activeElement;
-    // Also from the heading of the step that is now done.
-    if (opened.current && (at === document.body || (at?.matches('h3') && at.closest('ol') === step.current?.closest('ol')))) step.current?.focus();
-    opened.current = true;
-  }, [has, reach, pairing]);
-  // What the helper had when it was found: it keeps the AI chosen before, in this browser or another. One whose sign-in was left halfway is still to be chosen.
-  const [had, setHad] = useState<boolean | null>(null);
-  if (has && said && had === null) setHad(!!said.state.ai.choice && said.state.ai.state !== 'signin');
-  const whole = has && had === true;
-  useEffect(() => {
-    if (whole) onDone();
-  }, [whole, onDone]);
-  const [first] = kept;
-  const many = kept.length > 1;
-  const names = many ? `Your ${kept.length} lessons are kept` : first && `${first.video ? `“${first.video.title}”` : 'Your link'} is kept`;
-  const here = !['other', 'phone'].includes(device()) && reach !== 'unsupported' && browserName() !== 'Safari';
-  // Someone who was let in before has done this once already.
-  const [before] = useState(connected);
-  const intro = [here && !before && 'Two things, just this once.', names && (here ? `${names} and ${many ? 'start' : 'starts'} right after.` : `${names}.`)].filter(Boolean).join(' ');
+    if (!asked) return;
+    page.current?.scrollIntoView({ block: 'start' });
+    if (document.activeElement === document.body) page.current?.closest<HTMLElement>('[role=dialog]')?.focus();
+  }, [asked]);
+  const start = () => {
+    remember({ introduced: true });
+    setAsked('steps');
+  };
   return (
-    <div className="px-6 pb-7">
-      {intro && <p className="mb-5 text-subhead leading-snug text-label2">{intro}</p>}
-      <ol className="grid gap-6">
-        <Part n={1} head={has ? undefined : step} title={reach === 'old' ? 'Update the helper' : 'Get the helper'} done={has}>{!has && <GetHelper />}</Part>
-        <Part n={2} head={has ? step : undefined} title="Choose your AI" done={whole}>{has && had === false && <ChooseAi onDone={onDone} foot={foot} />}</Part>
-      </ol>
-    </div>
+    <Overlay
+      open={open}
+      onClose={onClose}
+      title={steps ? 'Set up importing' : 'From lesson to song'}
+      size={steps ? 'sm' : 'md'}
+      footer={
+        steps ? now && <div ref={setFoot} className="w-full" />
+        : here ? <Button className="w-full" onClick={start}>Set it up</Button>
+        : links.length > 0 && <CopyLinks links={links} />
+      }
+    >
+      <div ref={page} className="px-6 pb-7">
+        {open && (steps ? <Steps onDone={onClose} onHow={() => setAsked('introduction')} foot={foot} has={now} told={asked === 'steps'} /> : <Introduction />)}
+      </div>
+    </Overlay>
   );
 }
 
