@@ -211,7 +211,7 @@ export function IntervalEar({ task, coached, config, byEar, nextLabel, session, 
     if (!running || !OPEN.has(status)) return;
     answer(id, id === q.id);
   };
-  const you = useSungNotes(sing && running && status === 'sing', (sung) => {
+  const you = useSungNotes(sing && running && status === 'sing', firstNote(q), (sung) => {
     const first = firstNote(q);
     const semis = q.way === 'down' ? -q.semis : q.semis;
     answer(shortName(q.way === 'down' ? first - sung : sung - first), sungRight(first, semis, sung));
