@@ -22,6 +22,8 @@ describe('zoneFor', () => {
     expect(zoneFor(ZONES.acoustic, { midi: 57, s: 3 }).zone.s).toBe(3);
     expect(zoneFor(ZONES.acoustic, { midi: 57, s: 2 }).zone.s).toBe(2);
     expect(zoneFor(ZONES.acoustic, { midi: 57, s: 2, hard: true }).zone.layer).toBe(1);
+    // An open A on a guitar tuned to A4 = 430 is still the A string.
+    expect(zoneFor(ZONES.acoustic, { midi: 44.6 }).zone.s).toBe(4);
   });
 
   it('takes the note above on a tie, so a gap is filled by bending down', () => {

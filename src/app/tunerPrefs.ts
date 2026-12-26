@@ -55,7 +55,7 @@ const choose = <K extends 'tuning' | 'refHz' | 'units' | 'headstock'>(key: K, va
   void save().then(
     () => {
       if (kept[key] === value) kept = Object.fromEntries(Object.entries(kept).filter(([k]) => k !== key));
-      set({ note: null });
+      if (!Object.keys(kept).length) set({ note: null });
     },
     (err: unknown) => set({ note: storageSentence(err) }),
   );

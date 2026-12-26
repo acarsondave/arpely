@@ -29,8 +29,8 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
   const sideways = useMedia(`(orientation: landscape) and (max-height: ${BP.sideways}px)`); // Short desktop windows too: stacked, it needs more than 500px.
 
   useEffect(() => {
-    // An unreadable last check only means checking again; the settings are the ones the drill will listen with.
-    const last = getPref('tuneCheck').catch((err: unknown) => void setNote(storageSentence(err, 'Your tuner settings')));
+    // An unreadable last check only means checking again.
+    const last = getPref('tuneCheck').catch((err: unknown) => console.error('Could not read the last tuning check', err));
     void Promise.all([last, tunerPrefs(), capoPref.ready()]).then(([last, tuner, capo]) => {
       const { refHz } = tuner;
       const tuning = drillTuning(tuner.tuning);
