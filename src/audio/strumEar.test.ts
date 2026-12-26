@@ -31,7 +31,7 @@ describe('StrumEar', () => {
   it('hears no strum on the click when nobody plays, however loud it is', () => {
     const mic = take({ beats: 40, latency: LATENCY, clickGain: 1.5, noiseGain: 0.0003 });
     const ear = new StrumEar(SR);
-    const tally: TimingTally = { hits: new Map() };
+    const tally: TimingTally = { hits: new Map(), offsets: [] };
     feed(mic, (b, t) => ear.push(b, t).forEach((s) => tallyStrum(tally, s - LATENCY, 0, BEAT)));
     expect([...tally.hits.values()].filter((ms) => Math.abs(ms) <= IN_TIME_MS)).toEqual([]);
   });

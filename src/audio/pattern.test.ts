@@ -11,7 +11,7 @@ function play(bars: number, strum: (slot: number) => number | null) {
     const ms = strum(i);
     if (ms !== null) tallyPatternStrum(tally, FAITHFUL, i * 0.25 + ms / 1000, 0, BEAT);
   }
-  return patternScore(tally, FAITHFUL, bars * 8 - 1);
+  return patternScore(tally, FAITHFUL, bars * 8 - 1, BEAT / 2);
 }
 
 describe('strum patterns', () => {
@@ -32,5 +32,10 @@ describe('strum patterns', () => {
   it('says the ups are too quiet when only the downs come back', () => {
     const score = play(4, (i) => (FAITHFUL.strokes[i % 8] === 'down' ? 0 : null));
     expect(score.quietUp).toBe(true);
+  });
+
+  it('never calls the ups too quiet when strums were heard where they were not asked for', () => {
+    const score = play(4, (i) => (FAITHFUL.strokes[i % 8] === 'up' ? null : 0));
+    expect(score.quietUp).toBe(false);
   });
 });

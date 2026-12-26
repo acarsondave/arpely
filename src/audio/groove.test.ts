@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ClickEar, DEAF_AFTER, inTimePercent, tallyStrum, type TimingTally } from './groove';
+import { ClickEar, DEAF_AFTER, beyondLuck, inTimePercent, tallyStrum, type TimingTally } from './groove';
 import { BEAT, SR, feed, take } from './groove.fixture';
 
 function hear(mic: Float32Array, beats: number) {
@@ -18,6 +18,13 @@ describe('ClickEar', () => {
     expect(Math.abs((ear.latency ?? 0) - 0.137)).toBeLessThan(0.003);
   });
 
+  it('finds the click itself in a quiet room, not a lag beside it where the click still agrees with itself', () => {
+    for (const latency of [0.03, 0.05, 0.137]) {
+      const mic = take({ beats: DEAF_AFTER, latency, clickGain: 0.15, noiseGain: 0.0005, strums: (k) => ((k * 13) % 41) + 15 });
+      expect(Math.abs((hear(mic, DEAF_AFTER).latency ?? 0) - latency)).toBeLessThan(0.001);
+    }
+  });
+
   it('does not mistake strums on the beat for the click when the click never reaches the mic', () => {
     const mic = take({ beats: DEAF_AFTER, latency: 0.08, clickGain: 0, noiseGain: 0.02, strums: (k) => ((k * 13) % 41) - 20 });
     const ear = hear(mic, DEAF_AFTER);
@@ -28,21 +35,34 @@ describe('ClickEar', () => {
 
 describe('inTimePercent', () => {
   const tally = (offsets: (number | null)[]): TimingTally => {
-    const t: TimingTally = { hits: new Map() };
+    const t: TimingTally = { hits: new Map(), offsets: [] };
     offsets.forEach((ms, k) => ms !== null && tallyStrum(t, k * BEAT + ms / 1000, 0, BEAT));
     return t;
   };
 
   it('counts a skipped click against the take', () => {
-    expect(inTimePercent(tally([0, 10, -20, null, 5, 50, 0, 0, 0, 0]), 9)).toBe(80);
+    expect(inTimePercent(tally([0, 10, -20, null, 5, 50, 0, 0, 0, 0]), 9, BEAT)).toBe(80);
   });
 
   it('counts a strum heard before its click is due, never over 100', () => {
-    expect(inTimePercent(tally([0, 0, 0, 0, 0, 0, 0, 0, -20]), 7)).toBe(100);
-    expect(inTimePercent(tally([0, 0, 0, 0, 0, 0, 0, null, -20]), 7)).toBe(89);
+    expect(inTimePercent(tally([0, 0, 0, 0, 0, 0, 0, 0, -20]), 7, BEAT)).toBe(100);
+    expect(inTimePercent(tally([0, 0, 0, 0, 0, 0, 0, null, -20]), 7, BEAT)).toBe(89);
   });
 
   it('withholds a score from too few strums', () => {
-    expect(inTimePercent(tally([0, 0, 0]), 9)).toBeNull();
+    expect(inTimePercent(tally([0, 0, 0]), 9, BEAT)).toBeNull();
+  });
+});
+
+describe('beyondLuck', () => {
+  const STEP = 0.333; // eighths at 90 bpm
+  it('credits nothing to sound spread evenly round the click', () => {
+    expect(beyondLuck(Array.from({ length: 333 }, (_, i) => ((i * 61) % 333) - 166), STEP)).toBeLessThan(0.05);
+  });
+
+  it('credits playing with the click in full, late as it may be, and eighths on a click a beat', () => {
+    const jitter = (i: number) => ((i * 13) % 31) - 15;
+    expect(beyondLuck(Array.from({ length: 60 }, (_, i) => jitter(i) + 45), STEP)).toBe(1);
+    expect(beyondLuck(Array.from({ length: 60 }, (_, i) => jitter(i) + (i % 2 ? 330 : 0)), 0.667)).toBe(1);
   });
 });
