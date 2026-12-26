@@ -245,16 +245,16 @@ describe('coach voice', () => {
     for (let i = 3; i < takes.length; i++) expect(takes.slice(i - 3, i)).not.toContain(takes[i]);
   });
 
-  it('never starts a line stopped while it loaded, and fades one already playing', async () => {
-    const coach = await ready();
+  it('never starts a line stopped while it loaded, and fades one already playing with the mic deaf to it', async () => {
+    const [coach, { inTail }] = [await ready(), await import('./tail')];
     coach.say(['rest']);
     coach.stopCoach();
     await flush();
-    expect(FakeContext.last.started).toHaveLength(0);
+    expect([FakeContext.last.started.length, inTail(0, 0)]).toEqual([0, false]);
     coach.say(['rest']);
     await flush();
     coach.stopCoach();
-    expect(FakeContext.last.started[0]?.stoppedAt).toBeGreaterThan(0);
+    expect([(FakeContext.last.started[0]?.stoppedAt ?? 0) > 0, inTail(0, 0)]).toEqual([true, true]);
   });
 
   it('stays quiet on a manifest without lines, and asks again later', async () => {

@@ -21,8 +21,8 @@ const pitches = new Set<PitchListener>();
 let view: ReturnType<typeof mount>;
 let heard: Heard[];
 
-function Drill({ on = true, to = heard, held }: { on?: boolean; to?: Heard[]; held?: boolean }) {
-  useHeardNotes(on, (midi, cents, at) => void to.push({ midi, cents, at }), { held });
+function Drill({ on = true, to = heard, after }: { on?: boolean; to?: Heard[]; after?: number }) {
+  useHeardNotes(on, (midi, cents, at) => void to.push({ midi, cents, at }), { after });
   return null;
 }
 const ready = () => act(async () => void (await pref.gate));
@@ -116,24 +116,24 @@ describe('useHeardNotes, with the real listener', () => {
     expect([heard.length, later.length]).toEqual([0, 1]);
   });
 
-  it('counts a note that already rang when it started only for a drill that asks for held notes', async () => {
+  it('counts a note that already rang only for a drill that asks for held notes, and never the one the app just played', async () => {
     await open();
     const input = new InputAnalysis(SR, pitches, mic);
     const early = picked([57], 1).subarray(0.5 * SR); // Picked 0.2 s before anyone listened.
-    const ring = () => { for (let i = 0; i < early.length; i += 512) input.push(early.subarray(i, i + 512), 100 + i / SR); };
+    const ring = (sec = 1) => { for (let i = 0; i < Math.min(early.length, sec * SR); i += 512) input.push(early.subarray(i, i + 512), 100 + i / SR); };
     ring();
     expect(heard).toEqual([]);
-    view.render(<Drill held />);
-    await ready();
-    ring();
-    expect(heard.map((n) => n.midi)).toEqual([57]);
+    const turn = async (after: number, sec?: number) => {
+      for (const on of [false, true]) view.render(<Drill after={after} on={on} />);
+      await ready();
+      ring(sec);
+    };
+    await turn(40);
     pref.capo = 2;
-    view.render(<Drill held on={false} />);
-    view.render(<Drill held />);
-    await ready();
-    ring();
+    await turn(40);
+    await turn(55, 0.3); // The app's own, two frets up with the capo.
     expect(heard.map((n) => n.midi)).toEqual([57, 55]);
-    view.render(<Drill held on={false} />);
+    view.render(<Drill on={false} />);
     expect([mic.size, pitches.size]).toEqual([0, 0]);
   });
 

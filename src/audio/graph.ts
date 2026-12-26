@@ -2,6 +2,7 @@
 import workletUrl from './capture.worklet.ts?worker&url';
 import { clickWave } from './click';
 import type { AudioGraph } from './input';
+import { inTail } from './tail';
 
 /** Events a browser counts as the user acting, so audio may start. */
 const GESTURES = ['pointerup', 'click', 'keydown'] as const;
@@ -27,8 +28,7 @@ export function createGraph(): AudioGraph {
     get held() {
       return (ctx.state as string) === 'interrupted';
     },
-    // With no gesture and no mic yet (Safari before 16.4, opened by a link or home-screen shortcut), the first resume
-    // stays pending for good. The next tap or key asks again, and that settles the first one too.
+    // Safari before 16.4, opened by a link with no mic yet, leaves the first resume pending until a tap or key asks again.
     resume: () => {
       if (ctx.state !== 'running') GESTURES.forEach((type) => addEventListener(type, again, true));
       return ctx.resume();
@@ -54,7 +54,7 @@ export function createGraph(): AudioGraph {
         channelCount: 1,
         channelCountMode: 'explicit',
       });
-      node.port.onmessage = (e: MessageEvent<{ block: Float32Array; at: number }>) => onBlock(e.data.block, e.data.at);
+      node.port.onmessage = (e: MessageEvent<{ block: Float32Array; at: number }>) => inTail(e.data.at, ctx.currentTime) || onBlock(e.data.block, e.data.at);
       // Older WebKit only runs nodes the destination pulls on, so the node feeds a muted gain into it.
       sink = new GainNode(ctx, { gain: 0 });
       source.connect(node).connect(sink).connect(ctx.destination);

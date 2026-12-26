@@ -1,8 +1,7 @@
 /*
- * The coach's voice: pre-recorded takes of the line library in scripts/coach/lines.json, played between
- * takes only. Clips are fetched (the service worker keeps them, so they play offline) and decoded into this
- * module's own context, which a touch unlocks for Safari. It never opens the mic and never plays during a drill:
- * callers speak on the intro, rest and summary, and stopCoach() when a drill starts.
+ * The coach's voice: recorded takes of scripts/coach/lines.json. Clips are fetched (the service worker keeps them for
+ * offline) and decoded into this module's own context, which a touch unlocks for Safari. It never opens the mic nor
+ * plays during a drill: callers speak on the intro, rest and summary, and call stopCoach() when a drill starts.
  */
 
 import { coachVoice } from '../app/coachVoice';
@@ -10,6 +9,7 @@ import { activeVoice, isChecked, onVoiceChange } from '../app/coachVoices';
 import { readClip, readManifest, type Manifest, type Take } from './coachFiles';
 import { BETWEEN_MS, FADE_SEC, GRACE_MS, KEEP, LATE_MS, LEAD_MS, RECENT, WAIT_MS } from './coachTiming';
 import { claimSpeaker, freeSpeaker } from './speaker';
+import { cutShort } from './tail';
 
 /** The folder of the voice in use (src/app/coachVoices.ts): the chosen one once saved, else the app's. */
 let voice = '';
@@ -34,9 +34,8 @@ let asked: (() => string[]) | null = null;
 const decoded = new Map<string, Promise<AudioBuffer>>();
 
 /**
- * Safari starts an AudioContext only inside a user activation, and WebKit has honoured some touch events and not
- * others, so every kind of tap tries. The listeners stay until the context runs, and come back when iOS suspends
- * or interrupts it (a call, another app's audio).
+ * Safari starts an AudioContext only inside a user activation, and WebKit has honoured some touch events and not others,
+ * so every kind of tap tries. The listeners stay until the context runs, and come back when iOS suspends or interrupts it.
  */
 const UNLOCK = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 /** A tap only starts audio when the coach can speak, so someone with the voice off never runs it for the coach. */
@@ -240,6 +239,7 @@ export function sleepCoach() {
 /** Stops anything the coach is saying, with a short fade. */
 export function stopCoach() {
   if (!playing || !ctx) return;
+  if (speaking()) cutShort(ctx.outputLatency);
   const { gain, sources } = playing;
   playing = null;
   gain.gain.setTargetAtTime(0, ctx.currentTime, FADE_SEC / 3);

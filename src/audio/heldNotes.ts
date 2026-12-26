@@ -5,11 +5,11 @@ const { windowSec, maxSpreadCents, minVoicedFraction, minConfidence, toleranceCe
 /**
  * Turns ear-engine pitch frames into "a note is held": each steady, in-tune note, reported once while it
  * rings, also when it rang before the first frame. Steadiness and the in-tune check are ear-engine's
- * (guitar profile); a note between semitones names nothing.
+ * (guitar profile); a note between semitones names nothing. `ringing` is the last one reported, until it stops.
  */
 export class HeldNoteListener {
   private readonly steady = new StableNoteDetector({ windowSec, maxSpreadCents, minVoicedFraction, minConfidence });
-  private ringing: number | null = null;
+  ringing: number | null = null;
   /** How far the last reported note sat from its semitone, in cents (minus is flat). */
   cents = 0;
 

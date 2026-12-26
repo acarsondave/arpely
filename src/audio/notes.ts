@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHECK_PROFILES, checkSungInterval, NoteListener, StableNoteDetector } from 'ear-engine';
+import { checkSungInterval, NoteListener } from 'ear-engine';
 import { getPref } from '../store/prefs';
 import { audioInput, inputScript } from './browser';
 import { CLICKS } from './click';
 import { HeldNoteListener } from './heldNotes';
+import { OwnNote } from './ownNote';
 import { SampleClock } from './sampleClock';
+import { SungNoteListener, VOICE } from './sungNotes';
 import { capoOf, refCentsOf, REF_DEFAULT } from './tunings';
 
 declare global {
@@ -19,8 +21,6 @@ export const showFixturePhrase = (phrase: readonly number[]) => {
   if (inputScript) globalThis.__arpelyPhrase = phrase;
 };
 
-const VOICE = CHECK_PROFILES.voice;
-
 /**
  * Is `sung` the note `semitones` from `root`? Judged by ear-engine with the voice profile, in any
  * octave: a voice an octave under the guitar still sings the right interval.
@@ -30,9 +30,9 @@ export const sungRight = (root: number, semitones: number, sung: number) =>
 
 /**
  * Calls `onSung` with each steady sung note (fractional MIDI) while `listening`, once per note, and
- * returns the voice's pitch right now (null in silence) for the screen to draw.
+ * returns the voice's pitch right now (null in silence) for the screen to draw. `after` is the note the app played just before.
  */
-export function useSungNotes(listening: boolean, onSung: (midi: number) => void): number | null {
+export function useSungNotes(listening: boolean, after: number, onSung: (midi: number) => void): number | null {
   const latest = useRef(onSung);
   useEffect(() => {
     latest.current = onSung;
@@ -49,23 +49,17 @@ export function useSungNotes(listening: boolean, onSung: (midi: number) => void)
         globalThis.__arpelyPlay = undefined;
       };
     }
-    const steady = new StableNoteDetector({ windowSec: VOICE.windowSec, maxSpreadCents: VOICE.maxSpreadCents, minVoicedFraction: VOICE.minVoicedFraction, minConfidence: VOICE.minConfidence });
-    let held = false;
+    const listener = new SungNoteListener();
+    const own = new OwnNote(after);
     const stop = audioInput.onPitch((frame) => {
       // Quarter-tone steps: the bar moves when the voice does, not on every frame's wobble.
       const shown = frame.midiFloat !== null && frame.confidence >= VOICE.minConfidence ? Math.round(frame.midiFloat * 4) / 4 : null;
       setNow((n) => (n === shown ? n : shown));
-      const status = steady.push({ ...frame });
-      if (!status.stable || status.medianMidiFloat === null) {
-        if (status.reason !== 'unsteady') held = false;
-        return;
-      }
-      if (held) return;
-      held = true;
-      latest.current(status.medianMidiFloat);
+      const sung = own.pass(frame, listener.push(frame), listener.ringing);
+      if (sung !== null) latest.current(sung);
     });
     return stop;
-  }, [listening]);
+  }, [listening, after]);
   // A stale reading from the last time it listened never shows: off means silent.
   return listening ? now : null;
 }
@@ -76,15 +70,15 @@ export function useSungNotes(listening: boolean, onSung: (midi: number) => void)
  * off its semitone it rang and when it was played, about 0.1 s before the call (seconds on the context clock: time it
  * against the click or other notes, never against the wall clock). The latest callback is always the one called.
  *
- * `held` hears held pitches instead of plucks, so a note that already rang counts too. Only Play it back needs that:
- * a first note played just before the turn counts there (docs/DECISIONS.md).
+ * `after` hears held pitches instead of plucks, so a note that already rang counts too, but not the app's own: it is the
+ * note the app played last. Only Play it back needs that: a first note played just before the turn counts there (docs/DECISIONS.md).
  *
  * Returns how far the plucks have been listened to, in seconds on the context clock: a busy page gets the sound late, and
  * a note after that point may still be coming. Infinity until there is sound to go by.
  *
  * With a capo on, a note is the one its fret makes counted from the capo, as in a tab: the drills ask in frets.
  */
-export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { held = false } = {}): () => number {
+export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after }: { after?: number } = {}): () => number {
   const latest = useRef(onNote);
   const heardTo = useRef(Infinity);
   const [readHeardTo] = useState(() => () => heardTo.current);
@@ -104,10 +98,11 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
     // The guitar is tuned to the tuner's reference, so notes are named against it too. Unreadable, it is 440, as in the tuner.
     void Promise.all([getPref('refHz').then(refCentsOf, () => 0), getPref('capo').then(capoOf, () => 0)]).then(([cents, capo]) => {
       if (left) return;
-      if (held) {
+      if (after !== undefined) {
         const listener = new HeldNoteListener();
+        const own = new OwnNote(after + capo);
         stop = audioInput.onPitch((frame) => {
-          const midi = listener.push(frame);
+          const midi = own.pass(frame, listener.push(frame), listener.ringing);
           if (midi !== null) latest.current(midi - capo, listener.cents, frame.time);
         });
         return;
@@ -127,6 +122,6 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       stop?.();
       heardTo.current = Infinity;
     };
-  }, [listening, held]);
+  }, [listening, after]);
   return readHeardTo;
 }
