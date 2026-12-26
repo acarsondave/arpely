@@ -13,6 +13,8 @@ vi.mock('../app/shortcuts', () => ({ useShortcuts: () => undefined }));
 vi.mock('../ui/InfoTip', () => ({ InfoTip: () => null }));
 vi.mock('../app/matching', () => ({ matching: { use: () => 'standard' } }));
 vi.mock('../app/utilities', () => ({ useCapo: () => 0 }));
+vi.mock('../app/guitarPitch', async (orig) => ({ ...(await orig<typeof import('../app/guitarPitch')>()), useGuitarPitch: () => ({ up: 0, refHz: 440 }) }));
+vi.mock('../app/GuitarTag', () => ({ GuitarTag: () => null }));
 
 const noop = () => undefined;
 const TRAINER: Task = { id: 't', title: 'G Chord Perfect', drill: 'trainer', seconds: 120, note: '', chords: ['G', 'D'] };

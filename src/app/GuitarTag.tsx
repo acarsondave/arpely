@@ -13,8 +13,10 @@ export function GuitarTag({ line, capoOnly, className = '' }: { /** A small line
   if (!tuned && capo === 0) return null;
   const said = [tuned, capo > 0 && `${tuned ? 'capo' : 'Capo'} on fret ${capo}`].filter(Boolean).join(', ');
   return (
-    <span className={`text-footnote text-label2 ${line ? 'block' : 'flex h-8 shrink-0 items-center rounded-full bg-cell2 px-2.5 font-semibold'} ${className}`} role="img" aria-label={said}>
-      {[tuned, capo > 0 && `Capo ${capo}`].filter(Boolean).join(' · ')}
+    <span className={`text-footnote text-label2 ${line ? 'flex flex-wrap gap-x-2' : 'flex h-8 shrink-0 items-center rounded-full bg-cell2 px-2.5 font-semibold'} ${className}`} role="img" aria-label={said}>
+      {tuned && <span className="whitespace-nowrap">{tuned}</span>}
+      {tuned && capo > 0 && !line && <span className="whitespace-pre"> · </span>}
+      {capo > 0 && <span className="whitespace-nowrap">Capo {capo}</span>}
     </span>
   );
 }
