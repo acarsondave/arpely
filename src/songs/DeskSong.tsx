@@ -12,7 +12,6 @@ import { Scrub, useSongKeys, type SongState } from './songState';
 import { CELL_MAX, ChartGrid, LABEL_W } from './ChartGrid';
 import { editPath } from './search';
 import { fmt, sectionSpan } from './timeline';
-import { flagOn } from '../app/flags';
 import { TabChart, ViewSwitch } from '../riffs/Chart';
 import { GuitarButton, GuitarProblem, PlayGlyph, playLabel } from './SongSound';
 import { LessonNote } from './check/ToCheck';
@@ -148,7 +147,7 @@ export function DeskSong({ song, s }: { song: Song; s: SongState }) {
                 <PencilSimple size={22} aria-hidden />
               </Link>
             </KeyHint>
-            {flagOn('tabs') && <ViewSwitch s={s} desk />}
+            {s.hasTab && <ViewSwitch s={s} desk />}
             <Seg className="w-[clamp(--spacing(75),24vw,--spacing(95))]" label="Mode" tone="neutral" options={MODES} value={s.mode} onChange={s.setMode} />
           </>
         }

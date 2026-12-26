@@ -9,13 +9,13 @@ const memory = () => {
 describe('readFlags', () => {
   it('turns a flag on from the address and keeps it, and off again with a minus', () => {
     const store = memory();
-    expect(readFlags('?flags=tabs', store).has('tabs')).toBe(true);
-    expect(readFlags('', store).has('tabs')).toBe(true);
-    expect(readFlags('?flags=-tabs', store).has('tabs')).toBe(false);
-    expect(readFlags('', store).has('tabs')).toBe(false);
+    expect(readFlags('?flags=import', store).has('import')).toBe(true);
+    expect(readFlags('', store).has('import')).toBe(true);
+    expect(readFlags('?flags=-import', store).has('import')).toBe(false);
+    expect(readFlags('', store).has('import')).toBe(false);
   });
 
   it('ignores names it does not know', () => {
-    expect([...readFlags('?flags=nope,tabs', memory())]).toEqual(['tabs']);
+    expect([...readFlags('?flags=nope,import', memory())]).toEqual(['import']);
   });
 });
