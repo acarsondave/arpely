@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { FolderSimple, Mouse } from '../ui/aiIcons';
+import { type ReactNode, useEffect, useState } from 'react';
+import { FolderSimple, Mouse, Zip } from '../ui/aiIcons';
 import { ArrowRight } from '../ui/icons';
 import { Logo } from '../ui/Logo';
-import type { Device } from './device';
+import { type Device, opensByControlClick } from './device';
 import { Desk } from './Laptop';
 
 /* What the computer shows the first time it opens an app without a paid certificate, drawn. It must never pass for the real thing,
@@ -21,6 +21,7 @@ const Key = ({ press = false, children }: { press?: boolean; children: ReactNode
   const key = <span className={`block rounded-lg border px-2 py-0.5 text-caption font-semibold whitespace-nowrap ${press ? 'border-label text-label' : 'border-sep text-label2'}`}>{children}</span>;
   return press ? <Press word>{key}</Press> : key;
 };
+const To = () => <ArrowRight size={14} weight="bold" className="shrink-0 text-tint" />;
 const Lines = () => <span className="grid w-full gap-1.5">{['w-full', 'w-3/5'].map((w) => <span key={w} className={`h-1.5 rounded-full bg-cell2 ${w}`} />)}</span>;
 const Window = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <span className={`flex size-full -rotate-3 flex-col justify-between rounded-xl p-3 text-caption leading-tight font-semibold ${className || 'bg-cell'}`}>{children}</span>
@@ -38,7 +39,7 @@ const App = ({ name }: { name: string }) => (
 
 /** `hear`: what only the drawing says, for someone who can't see it. */
 type Step = { say: string; hear?: string; draw: ReactNode };
-const STEPS: Record<'windows' | 'mac' | 'linux', readonly Step[]> = {
+const STEPS: Record<'windows' | 'mac' | 'macTo14' | 'linux', readonly Step[]> = {
   windows: [
     { say: 'Open the download', draw: <App name="Arpely-Helper.exe" /> },
     { say: 'Press More info', draw: <Blue><Press word><span className="underline underline-offset-2">More info</span></Press></Blue> },
@@ -46,9 +47,15 @@ const STEPS: Record<'windows' | 'mac' | 'linux', readonly Step[]> = {
     { say: 'Press Finish', draw: <Asked><Key press>Finish</Key></Asked> },
   ],
   mac: [
-    { say: 'Drag it to Applications', draw: <span className="flex items-center gap-2.5"><Logo size={48} /><ArrowRight size={20} weight="bold" className="text-tint" /><FolderSimple size={48} className="text-label2" /></span> },
+    { say: 'Open the zip, drag to Applications', draw: <span className="flex w-full max-w-44 items-center justify-between"><Zip size={36} className="text-label2" /><To /><Logo size={36} /><To /><FolderSimple size={36} className="text-label2" /></span> },
     { say: 'Open it, press Done', hear: 'Not Move to Trash.', draw: <Asked><Key press>Done</Key></Asked> },
-    { say: 'In System Settings, press Open Anyway', hear: 'It is under Privacy & Security, beside “Arpely Helper was blocked”.', draw: <Window><span className="flex items-center gap-2"><Logo size={28} />Privacy & Security</span><span className="self-end"><Key press>Open Anyway</Key></span></Window> },
+    { say: 'In System Settings, Open Anyway', hear: 'It is under Privacy & Security, beside “Arpely Helper was blocked”.', draw: <Window><span className="flex items-center gap-2"><Logo size={28} />Privacy & Security</span><span className="self-end"><Key press>Open Anyway</Key></span></Window> },
+    { say: 'Open Anyway again', hear: 'Your Mac may also ask for its password.', draw: <Asked><Key press>Open Anyway</Key></Asked> },
+  ],
+  macTo14: [
+    { say: 'Open the zip', draw: <Press word><Zip size={56} className="text-label2" /></Press> },
+    { say: 'Drag to Applications', draw: <span className="flex items-center gap-2.5"><Logo size={48} /><ArrowRight size={20} weight="bold" className="text-tint" /><FolderSimple size={48} className="text-label2" /></span> },
+    { say: 'Control-click it, press Open', draw: <span className="flex items-start gap-1.5"><Logo size={48} /><span className="mt-5 grid w-20 gap-2 rounded-lg bg-cell p-2 text-caption font-semibold"><Press word>Open</Press><Lines /></span></span> },
     { say: 'Press Open', draw: <Asked><Key press>Open</Key></Asked> },
   ],
   linux: [
@@ -60,12 +67,18 @@ const STEPS: Record<'windows' | 'mac' | 'linux', readonly Step[]> = {
 /** Whose warning it is. Linux has none. */
 const WARNS = { windows: 'Windows', mac: 'macOS', linux: null } as const;
 export function Opening({ on }: { on: Device }) {
+  const [to14, setTo14] = useState(false);
+  useEffect(() => {
+    let here = true;
+    if (on === 'mac') void opensByControlClick().then((is) => here && setTo14(is));
+    return () => void (here = false);
+  }, [on]);
   if (on === 'phone' || on === 'other') return null;
   return (
     <>
-      {WARNS[on] && <p className="mb-3 text-center text-subhead text-balance text-label2">{WARNS[on]} warns about makers it doesn’t know</p>}
+      {WARNS[on] && <p className="mb-3 text-center text-subhead text-balance text-label2">{WARNS[on]} warns about unknown makers</p>}
       <ol className="grid gap-x-3 gap-y-5 narrow:grid-cols-2">
-        {STEPS[on].map(({ say, hear, draw }, i) => (
+        {STEPS[on === 'mac' && to14 ? 'macTo14' : on].map(({ say, hear, draw }, i) => (
           <li key={say} className="min-w-0">
             <span aria-hidden className="grid h-32 cursor-default place-items-center rounded-card bg-cell2 p-3.5 select-none">{draw}</span>
             <span className="mt-2 flex gap-2 px-1 text-subhead leading-snug font-semibold"><span className="num text-tint-text" aria-hidden>{i + 1}</span>{say}{hear && <span className="sr-only">{`. ${hear}`}</span>}</span>
