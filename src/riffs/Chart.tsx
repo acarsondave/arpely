@@ -35,7 +35,7 @@ export function ViewSwitch({ s, desk }: { s: Pick<SongState, 'view' | 'setView'>
 /** Where the tab came from, so chords written as tab never pass for a transcription, and the way to add or fix one. */
 function Source({ song, saved, bars, hint }: { song: Song; saved: UserRiff | undefined; bars: number; hint?: ReactNode }) {
   const own = saved ? Math.ceil(saved.slots / saved.bar) : 0;
-  const from = !saved ? 'Written from the chords' : own < bars ? `Tab to bar ${own}, then chords` : 'Your tab';
+  const from = !saved ? 'From the chords' : own < bars ? `Tab to bar ${own}, then chords` : 'Your tab';
   return (
     <div className="flex h-11 min-w-0 items-center gap-2 pl-3 text-footnote font-semibold">
       <span className="min-w-0 flex-1 truncate text-label2">{hint || from}</span>

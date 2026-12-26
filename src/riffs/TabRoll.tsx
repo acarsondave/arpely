@@ -150,7 +150,7 @@ export function TabRoll({ song, tab, s, center, foot }: { song: Song; tab: SongT
   if (was.bar !== pinned) setWas({ bar: pinned, near: Math.abs(pinned - was.bar) === 1 });
   const settle = !clock.playing && drag === null && !reduced && w > 0 && was.near ? 'rl-settle' : '';
   return (
-    <div ref={root} className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip select-none ${center ? 'justify-center-safe' : ''}`}>
+    <div ref={root} className={`relative flex min-h-0 min-w-0 flex-1 flex-col select-none ${center ? 'justify-center-safe overflow-clip' : 'overflow-x-hidden overflow-y-auto'}`}>
       <div role="status" className="sr-only">
         {said}
       </div>
