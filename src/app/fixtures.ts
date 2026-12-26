@@ -250,8 +250,8 @@ const CASES: Record<string, (now: Date, state: string) => Fixture> = {
   // r-library: Songs with six riffs above the songs, or none.
   'r-library': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}`, riffs: s === 'empty' ? [] : SHELF(now.getTime()) }),
   // r-toggle: Stand By Me with its tab saved, in Chords or Tab view; r-empty notab: Tab view, no tab yet.
-  'r-toggle': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me${s === 'tab' ? '&tab' : ''}&flags=tabs`, riffs: [SONG_TAB] }),
-  'r-empty': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me&tab&flags=tabs`, riffs: [] }),
+  'r-toggle': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me${s === 'tab' ? '&tab' : ''}`, riffs: [SONG_TAB] }),
+  'r-empty': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me&tab`, riffs: [] }),
   'r-editor': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?riff=${RIFF.id}&edit`, riffs: [RIFF] }),
   // Camera.tsx B3Film/B3Rec: a filming day opens the session with "Film today?"; error has the camera
   // refused. Rolling is the same session after Film is tapped, the pill in the header.
