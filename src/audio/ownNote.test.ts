@@ -21,8 +21,8 @@ function frames(sounds: readonly Sound[]): PitchFrame[] {
 }
 
 /** The notes taken for the player's, after the app played `own`. */
-function mine(own: number, sounds: readonly Sound[], listener: HeldNoteListener | SungNoteListener = new HeldNoteListener(), starts = false): number[] {
-  const rule = new OwnNote(own, starts);
+function mine(own: number, sounds: readonly Sound[], listener: HeldNoteListener | SungNoteListener = new HeldNoteListener(), next?: number): number[] {
+  const rule = new OwnNote(own, next);
   return frames(sounds).flatMap((f) => rule.pass(f, listener.push(f), listener.ringing));
 }
 
@@ -48,10 +48,11 @@ describe("the app's last note on a slow speaker", () => {
     expect(mine(57, [{ midi: 57, sec: 0.42, fade: 35 }, { midi: null, sec: 1 }])).toEqual([57]);
   });
 
-  it('is given to the player by the note after it, in a phrase that starts on it', () => {
+  it('is given to the player by the note due after it, in a phrase that starts on it, and by no other', () => {
     const early = [{ midi: 57, sec: 0.2 }, { midi: 60, sec: 0.5 }, { midi: 57, sec: 0.5 }];
-    expect(mine(57, early, new HeldNoteListener(), true)).toEqual([57, 60, 57]);
-    expect(mine(57, early.slice(0, 1), new HeldNoteListener(), true)).toEqual([]);
+    expect(mine(57, early, new HeldNoteListener(), 60)).toEqual([57, 60, 57]);
+    expect(mine(57, early, new HeldNoteListener(), 62)).toEqual([60, 57]);
+    expect(mine(57, early.slice(0, 1), new HeldNoteListener(), 60)).toEqual([]);
   });
 
   it('lets in a player far quieter than the speaker', () => {
@@ -66,5 +67,13 @@ describe("the app's last note on a slow speaker", () => {
   it('is kept out of a sung answer too, which may start before it stops', () => {
     expect(mine(57, [{ midi: 57, sec: 0.3 }, { midi: null, sec: 1 }], new SungNoteListener())).toEqual([]);
     expect(mine(57, [{ midi: 57, sec: 0.3 }, { midi: 61, sec: 1 }], new SungNoteListener())).toEqual([61]);
+  });
+
+  it('waits afresh when another mic brings another clock', () => {
+    const rule = new OwnNote(57);
+    const listener = new HeldNoteListener();
+    const later = frames([{ midi: null, sec: 0.5 }]).map((f) => ({ ...f, time: f.time + 300 }));
+    const heard = [...later, ...frames([{ midi: 57, sec: 0.8 }])].flatMap((f) => rule.pass(f, listener.push(f), listener.ringing));
+    expect(heard).toEqual([57]);
   });
 });
