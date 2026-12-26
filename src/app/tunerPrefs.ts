@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { storageSentence } from '../store/db';
+import { rereads, storageSentence } from '../store/db';
 import { getPref, setPref } from '../store/prefs';
-import { REF_DEFAULT, REF_MAX, REF_MIN, type Headstock, type Units } from './tuning';
-import { STANDARD, tuningNamed, type Tuning } from '../audio/tunings';
+import { REF_DEFAULT, REF_MAX, REF_MIN, STANDARD, tuningNamed, type Tuning } from '../audio/tunings';
+import type { Headstock, Units } from '../tuner/tuning';
 
 /* The tuner's settings are read by the page subtitle, the tuner body and onboarding, so they live in one small store. */
 type Snapshot = { tuning: Tuning; refHz: number; units: Units; headstock: Headstock; note: string | null };
@@ -23,8 +23,25 @@ export const readTunerPrefs = () =>
     headstock: head === 'inline' ? ('inline' as const) : ('3+3' as const),
   }));
 
+const load = () => (read ??= readTunerPrefs().then(set, (err: unknown) => set({ note: storageSentence(err) })));
+
+/** The settings outside React, once read: the ones on screen, so a drill hears the tuning it names. */
+export const tunerPrefs = (): Promise<Snapshot> => load().then(() => snap);
+
+/** Counts the choices made here: one made while a re-read is on its way is newer than what it finds. */
+let choices = 0;
+// Sync or an import changed records. A choice storage refused stays for this visit.
+rereads.add(() => {
+  if (!read) return;
+  const before = choices;
+  readTunerPrefs().then(
+    (next) => before === choices && !snap.note && set(next),
+    (err: unknown) => console.error('Could not re-read the tuner settings', err),
+  );
+});
+
 export function useTunerPrefs(): Snapshot {
-  read ??= readTunerPrefs().then(set, (err: unknown) => set({ note: storageSentence(err) }));
+  void load();
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -35,11 +52,13 @@ export function useTunerPrefs(): Snapshot {
 }
 
 /** The choice applies at once; a refused save keeps it for this visit and says why. */
-const save = (p: Promise<void>) =>
-  p.then(
+const save = (p: Promise<void>) => {
+  choices++;
+  return p.then(
     () => set({ note: null }),
     (err: unknown) => set({ note: storageSentence(err) }),
   );
+};
 
 export function chooseTuning(t: Tuning) {
   set({ tuning: t });

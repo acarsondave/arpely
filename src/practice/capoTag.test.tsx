@@ -4,6 +4,8 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
 import { setCapo } from '../app/utilities';
+import { tuningNamed } from '../audio/tunings';
+import { chooseTuning } from '../app/tunerPrefs';
 import { SCALE_START } from '../drills/scales';
 import { START } from '../drills/chordQuiz';
 import type { Task } from '../store/model';
@@ -38,6 +40,7 @@ const capos = () => [...view.el.querySelectorAll('[aria-label="Capo on fret 2"]'
 beforeEach(async () => {
   vi.stubGlobal('indexedDB', new IDBFactory());
   await setCapo(0);
+  chooseTuning(tuningNamed('Standard'));
 });
 afterEach(() => {
   view.unmount();
@@ -50,6 +53,18 @@ it.each(['desktop', 'upright', 'sideways'] as const)('names the capo once on a %
   expect(view.el.textContent).not.toContain('Capo');
   await act(() => setCapo(2));
   expect(capos()).toEqual(['Capo 2']);
+});
+
+it.each([
+  ['Half step down', 0, 'Half step down', 'Half step down'],
+  ['Half step down', 2, 'Half step down · Capo 2', 'Half step down, capo on fret 2'],
+  ['Drop D', 0, 'Standard tuning', 'Standard tuning'],
+])('with the tuner on %s and the capo on %i, says %s', async (tuning, capo, shown, said) => {
+  windowed('upright');
+  await setCapo(capo);
+  chooseTuning(tuningNamed(tuning));
+  view = mount(<Top title="Scales" capo />);
+  expect(view.el.querySelector(`[aria-label="${said}"]`)?.textContent).toBe(shown);
 });
 
 it('names it in a drill that judges notes', async () => {
@@ -65,6 +80,6 @@ it.each([
 ] as const)('next-chord quiz answered %s', async (_how, byEar, times) => {
   windowed('upright');
   await setCapo(2);
-  view = mount(<EarQuiz task={task} kind="nextchord" coached={false} standing={START} onStanding={noop} known={null} byEar={byEar} capo={2} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+  view = mount(<EarQuiz task={task} kind="nextchord" coached={false} standing={START} onStanding={noop} known={null} byEar={byEar} pitch={{ up: 2, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
   expect(capos()).toHaveLength(times);
 });

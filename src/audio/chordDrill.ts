@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { GuitarPitch } from '../app/guitarPitch';
 import { audioInput, inputScript } from './browser';
 import { ChordCounter, STALL_SEC, type Call } from './changes';
 import type { Matching } from '../store/prefTypes';
@@ -55,12 +56,12 @@ const fresh = (c: ChordCounter): ChordDrillView => ({ count: 0, grades: [], show
  * A chord drill listening on the app's mic while `running`: counts with ChordCounter and says what
  * the screen shows. `epoch` starts a new run (Again); `step` is the shape asked for in a clean drill.
  */
-export function useChordDrill(ring: readonly string[], { capo, mode, matching = 'standard', running, epoch, step = 0, over = false }: { capo: number; mode: 'changes' | 'clean'; matching?: Matching; running: boolean; epoch: number; step?: number; over?: boolean }): ChordDrillView {
-  const key = `${ring.join(' ')}|${capo}|${mode}|${matching}|${epoch}`;
+export function useChordDrill(ring: readonly string[], { pitch, mode, matching = 'standard', running, epoch, step = 0, over = false }: { pitch: GuitarPitch; mode: 'changes' | 'clean'; matching?: Matching; running: boolean; epoch: number; step?: number; over?: boolean }): ChordDrillView {
+  const key = `${ring.join(' ')}|${pitch.up}|${pitch.refHz}|${mode}|${matching}|${epoch}`;
   // A new key is a new run: a fresh counter, and a fresh hearer so a ring from before can't settle into it.
   const run = useMemo(() => {
     void key;
-    return { counter: new ChordCounter(ring, mode, matching), hearer: micHearer([...ring, ...ALSO.filter((c) => !ring.includes(c))], capo), meta: { key, ring, mode, matching, capo, epoch } };
+    return { counter: new ChordCounter(ring, mode, matching), hearer: micHearer([...ring, ...ALSO.filter((c) => !ring.includes(c))], pitch), meta: { key, ring, mode, matching, pitch, epoch } };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names every input
   }, [key]);
   const record = useDrillRecord(key, epoch, over);
@@ -88,7 +89,7 @@ export function useChordDrill(ring: readonly string[], { capo, mode, matching = 
     if (!running) return;
     const { counter, hearer, meta } = run;
     const before = record.log;
-    const log = record.start(() => ({ kind: 'chords', mode: meta.mode, targets: meta.ring, pool: hearer.names, capo: meta.capo, settings: { matching: meta.matching, holdMs: HOLD_MS, quietMs: QUIET_MS, stallSec: STALL_SEC } }), meta);
+    const log = record.start(() => ({ kind: 'chords', mode: meta.mode, targets: meta.ring, pool: hearer.names, capo: meta.pitch.up, settings: { a4: meta.pitch.refHz, matching: meta.matching, holdMs: HOLD_MS, quietMs: QUIET_MS, stallSec: STALL_SEC } }), meta);
     // The step effect ran before the recorder existed.
     if (log !== before) log.mark('step', stepNow.current);
     const now = () => performance.now();

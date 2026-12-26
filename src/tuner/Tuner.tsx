@@ -36,7 +36,7 @@ import { Gauge } from './Gauge';
 import { NO_MIC } from './noMic';
 import { PegBoard, type Peg } from './PegBoard';
 import { SettingPills, TuningPill } from './SettingPills';
-import { chooseHeadstock, chooseRef, chooseTuning, chooseUnits, useTunerPrefs } from './prefs';
+import { chooseHeadstock, chooseRef, chooseTuning, chooseUnits, useTunerPrefs } from '../app/tunerPrefs';
 import { allTuned, pin as pinString, refCentsOf, REF_MAX, REF_MIN, shownOff, startTuner, step, tuningLetters, type Headstock as HeadstockLayout, type Reading, type TunerState, type Units } from './tuning';
 import { TUNINGS, type Tuning } from '../audio/tunings';
 

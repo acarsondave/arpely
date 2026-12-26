@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Capo, CapoOff, CaretRight, GearSix, SlidersHorizontal } from '../ui/icons';
 import { useInputLevel, useInputState, useMicLease } from '../audio/browser';
-import { capoOf } from '../audio/tunings';
 import { storageSentence } from '../store/db';
 import { getPref } from '../store/prefs';
 import { LiveMeter } from '../ui/feedback';
@@ -10,8 +9,8 @@ import { Stepper } from '../ui/parts';
 import { Popover } from '../ui/Popover';
 import { Seg } from '../ui/Seg';
 import { GUITARS, guitarKind } from './guitar';
+import { capoPref } from './capoPref';
 import { MicIcon, micShort } from './mic';
-import { prefStore } from './prefStore';
 import { Link, navigate, ROUTES } from './router';
 import { pill, SyncPill, UpdatePill } from './HeaderPills';
 
@@ -21,7 +20,6 @@ export { UpdatePill };
 /** Frets a capo can sit on for chord shapes; past the 12th the shapes repeat an octave up. */
 const CAPO_MAX = 12;
 
-const capoPref = prefStore('capo', 0, capoOf);
 export const useCapo = (): number => capoPref.use();
 export const setCapo = (fret: number): Promise<void> => capoPref.set(fret);
 

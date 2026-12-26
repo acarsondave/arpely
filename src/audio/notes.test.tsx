@@ -5,11 +5,12 @@ import { mount } from '../app/testDom';
 import { InputAnalysis, type PitchListener } from './analysis';
 import { audioInput } from './browser';
 import { useHeardNotes } from './notes';
+import { rereads } from '../store/db';
 import { picked, withClicks } from './pluck.fixture';
 
 // The tuner's reference and the capo as the device keeps them. `gate` holds the read back, as slow storage would.
-const pref = vi.hoisted(() => ({ refHz: undefined as unknown, capo: undefined as unknown, gate: Promise.resolve() }));
-vi.mock('../store/prefs', async (orig) => ({ ...(await orig<object>()), getPref: (k: 'refHz' | 'capo') => pref.gate.then(() => pref[k]) }));
+const pref = vi.hoisted(() => ({ refHz: undefined as unknown, capo: undefined as unknown, tuning: undefined as unknown, gate: Promise.resolve() }));
+vi.mock('../store/prefs', async (orig) => ({ ...(await orig<object>()), getPref: (k: 'refHz' | 'capo' | 'tuning') => pref.gate.then(() => pref[k]) }));
 
 type Block = Parameters<typeof audioInput.onBlock>[0];
 type Heard = { midi: number; cents: number; at: number };
@@ -25,8 +26,14 @@ function Drill({ on = true, to = heard, after }: { on?: boolean; to?: Heard[]; a
   useHeardNotes(on, (midi, cents, at) => void to.push({ midi, cents, at }), { after });
   return null;
 }
-const ready = () => act(async () => void (await pref.gate));
+const ready = () => act(() => new Promise<void>((done) => setTimeout(done)));
+/** The settings stay in memory between tests, so they are read again as after a sync. */
+const reread = () => {
+  rereads.forEach((r) => r());
+  return ready();
+};
 const open = async () => {
+  await reread();
   view = mount(<Drill />);
   await ready();
 };
@@ -41,6 +48,7 @@ beforeEach(() => {
   heard = [];
   pref.refHz = undefined;
   pref.capo = undefined;
+  pref.tuning = undefined;
   pref.gate = Promise.resolve();
   vi.spyOn(audioInput, 'onBlock').mockImplementation((listen) => {
     mic.add(listen);
@@ -99,6 +107,18 @@ describe('useHeardNotes, with the real listener', () => {
     expect(heard.at(-1)?.midi).toBe(57);
   });
 
+  it('counts frets on a guitar tuned down as a whole, and stays in standard for a tuning whose strings moved apart', async () => {
+    pref.tuning = 'Half step down';
+    await open();
+    play(picked([54, 56], 0.6), 100);
+    expect(heard.map((n) => n.midi)).toEqual([55, 57]);
+    view.unmount();
+    pref.tuning = 'Drop D';
+    await open();
+    play(picked([55], 0.6), 200);
+    expect(heard.at(-1)?.midi).toBe(55);
+  });
+
   it("never takes the drill's own click for a note, or for the ringing string picked again", async () => {
     await open();
     play(withClicks(new Float32Array(3 * SR), [0.3, 0.9, 1.5, 2.1]), 100);
@@ -124,6 +144,7 @@ describe('useHeardNotes, with the real listener', () => {
     ring();
     expect(heard).toEqual([]);
     const turn = async (after: number, sec?: number) => {
+      await reread();
       for (const on of [false, true]) view.render(<Drill after={after} on={on} />);
       await ready();
       ring(sec);

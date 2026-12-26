@@ -3,7 +3,8 @@ import type { Run } from '../plan/run';
 import type { SessionPlan } from '../plan/session';
 import { useDesktop } from '../ui/media';
 import { RecPill, useRec } from './film';
-import { CapoTag, CloseButton, VoiceButton } from './frame';
+import { CloseButton, VoiceButton } from './frame';
+import { GuitarTag } from './GuitarTag';
 import { isQuick, QuickTag, Rail } from './sessionFrame';
 
 /** The coach's voice choice, held by the session so every screen shows the same one. */
@@ -20,7 +21,7 @@ export type SessionBar = {
 
 /**
  * The header between a coached session's drills and over their results: where you are (the rail; on desktop the
- * routine's name, unless `result` names the drill just played), the capo, the voice, the way out.
+ * routine's name, unless `result` names the drill just played), the capo and tuning, the voice, the way out.
  */
 export function CoachBar({ plan, run, voice, result, onExit }: { plan: SessionPlan; run: Run; voice: Voice; /** The finished drill's title. */ result?: string; onExit: () => void }) {
   const desk = useDesktop();
@@ -37,7 +38,7 @@ export function CoachBar({ plan, run, voice, result, onExit }: { plan: SessionPl
       {named && isQuick(plan) && <QuickTag />}
       {rec && <RecPill rec={rec} />}
       {under && <span className="flex-1 sideways:hidden" />}
-      <CapoTag className={under ? 'slim-phone:hidden' : ''} />
+      <GuitarTag capoOnly={!desk} className={under ? 'slim-phone:hidden' : ''} />
       <VoiceButton on={voice.on} onToggle={voice.toggle} />
       <CloseButton label={ends ? 'Finish' : 'Exit. Your place is saved.'} onClick={onExit} />
     </header>

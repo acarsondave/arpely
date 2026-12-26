@@ -1,5 +1,4 @@
 import { type ReactNode } from 'react';
-import { useCapo } from '../app/utilities';
 import { ArrowRight, Check, SpeakerHigh, SpeakerSlash, Stop, X } from '../ui/icons';
 import { SrLive } from '../ui/feedback';
 import { KeyHint } from '../ui/Kbd';
@@ -8,6 +7,7 @@ import { useSidewaysPhone } from '../ui/orientation';
 import { SAFE_X } from '../ui/safeArea';
 import { ChordCue } from './ChordCue';
 import { RecPill, useRec } from './film';
+import { GuitarTag } from './GuitarTag';
 import { Chord } from '../ui/Chord';
 import { isSpiderWalk, SpiderCue } from '../ui/SpiderCue';
 import type { Task } from '../store/model';
@@ -124,17 +124,6 @@ export function CloseButton({ label = 'Close', onClick }: { label?: string; onCl
   );
 }
 
-/** The capo the drill listens with. One set and since taken off the neck makes every right note wrong, so it is named wherever notes are judged. */
-export function CapoTag({ line, className = '' }: { /** A small line under the title, where a pill would squeeze it. */ line?: boolean; className?: string }) {
-  const capo = useCapo();
-  if (capo === 0) return null;
-  return (
-    <span className={`text-footnote text-label2 ${line ? 'block' : 'flex h-8 shrink-0 items-center rounded-full bg-cell2 px-2.5 font-semibold'} ${className}`} role="img" aria-label={`Capo on fret ${capo}`}>
-      Capo {capo}
-    </span>
-  );
-}
-
 /**
  * The top of every practice screen. Phone: close or End on the left, the title centred or leading.
  * Desktop: the title leads, the clock and extras sit right and End moves to the action row (Esc).
@@ -156,7 +145,7 @@ type TopBar = {
   clock?: string;
   clockLabel?: string;
   extra?: ReactNode;
-  /** The drill judges notes or chords, so a capo that's set is named. */
+  /** The drill judges notes or chords, so a capo or tuning that's set is named. */
   capo?: boolean;
   /** Phone only; a live drill ends from here, a screen with no session just closes. */
   end?: { label: string; onClick: () => void };
@@ -171,7 +160,7 @@ function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { u
       <header className="flex h-19 shrink-0 items-center gap-6 pt-2">
         <h1 className="min-w-0 flex-1 truncate text-title2 font-bold tracking-tight">{title}</h1>
         {rec && <RecPill rec={rec} />}
-        {capo && <CapoTag />}
+        {capo && <GuitarTag />}
         {extra}
         {clock && (
           <span className="num text-display-m leading-none font-bold tracking-tight" role="timer" aria-label={clockLabel}>
@@ -204,10 +193,10 @@ function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { u
           <h1 className="line-clamp-2 text-body leading-tight font-bold break-words">{title}</h1>
         )}
         {/* Beside the clock a pill would break a one-word title in two, so upright it's a line of the title. */}
-        {capo && !rec && !sideways && <CapoTag line className="-mt-1" />}
+        {capo && !rec && !sideways && <GuitarTag line className="-mt-1" />}
         {under}
       </div>
-      {capo && sideways && <CapoTag />}
+      {capo && sideways && <GuitarTag />}
       {extra}
       {clock && (
         <span className="num text-display-s leading-none font-bold tracking-tight" role="timer" aria-label={clockLabel}>

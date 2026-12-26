@@ -39,7 +39,7 @@ afterEach(() => {
 
 function drill() {
   let running = true;
-  const hook = mountHook(() => useChordDrill(['G', 'D'], { capo: 0, mode: 'changes', running, epoch: 0 }));
+  const hook = mountHook(() => useChordDrill(['G', 'D'], { pitch: { up: 0, refHz: 440 }, mode: 'changes', running, epoch: 0 }));
   mounted = hook;
   return {
     ...hook,

@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
+import { rereads } from '../store/db';
+import { tunerPrefs } from '../app/tunerPrefs';
 import type { HeardPitch } from '../audio/pitch';
 import { TuneCheck } from './TuneCheck';
 
@@ -16,13 +18,14 @@ const noop = () => undefined;
 let view: ReturnType<typeof mount>;
 const sr = () => view.el.querySelector('[role="status"]')?.textContent ?? '';
 
-const open = async (capo?: number) => {
-  io.prefs = { capo };
+const settled = () => act(() => new Promise<void>((done) => setTimeout(done)));
+const open = async (capo?: number, tuning?: string) => {
+  io.prefs = { capo, tuning };
+  // The settings stay in memory between tests, so they are read again as after a sync.
+  rereads.forEach((reread) => reread());
+  await settled();
   view = mount(<TuneCheck onStart={noop} onTune={noop} onClose={noop} />);
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
+  await settled();
 };
 /** One pluck per string, as the microphone hears it. */
 const pluckAll = (cents: number[], up: number) =>
@@ -52,4 +55,19 @@ it('says nothing about a capo when there is none', async () => {
   expect(sr()).not.toContain('apo');
   pluckAll([0, 0, -30, 0, 0, 0], 0);
   expect(sr()).not.toContain('apo');
+});
+
+it('checks a guitar tuned down as a whole in its own tuning', async () => {
+  await open(undefined, 'Half step down');
+  expect(sr()).toBe('Play the low E♭ string. Half step down.');
+  pluckAll([0, 0, 0, 0, 0, 0], -1);
+  expect(sr()).toBe('All six in tune.');
+});
+
+it('asks for standard when the tuner is on a tuning drills cannot follow, and opens the tuner on it', async () => {
+  await open(undefined, 'Drop D');
+  expect(sr()).toContain('Standard tuning.');
+  pluckAll([-30, 0, 0, 0, 0, 0], 0);
+  act(() => [...view.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Tune now'))?.click());
+  expect((await tunerPrefs()).tuning.name).toBe('Standard');
 });

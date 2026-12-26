@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playScore, type Playing } from '../audio/player';
 import { soundProblem } from '../audio/speaker';
-import { useCapo } from '../app/utilities';
+import { useGuitarPitch } from '../app/guitarPitch';
 import { perform } from './perform';
 
 /**
@@ -12,7 +12,7 @@ export function usePlayback() {
   const [at, setAt] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const capo = useCapo();
+  const { up } = useGuitarPitch();
   const run = useRef<Playing | null>(null);
   const frame = useRef(0);
   // Bumped by every start and stop: a start whose sound arrives after a newer press is dropped, so a quick
@@ -36,7 +36,7 @@ export function usePlayback() {
     setStarting(true);
     try {
       const score = perform(tab);
-      const p = await playScore({ ...score, hits: score.hits.map((h) => ({ ...h, midi: h.midi + capo })) }, { speed: 1 / slotSec, from: bar?.[0], loop: bar && { from: bar[0], to: bar[1] }, onEnd: (why) => mine === gen.current && rest(why) });
+      const p = await playScore({ ...score, hits: score.hits.map((h) => ({ ...h, midi: h.midi + up })) }, { speed: 1 / slotSec, from: bar?.[0], loop: bar && { from: bar[0], to: bar[1] }, onEnd: (why) => mine === gen.current && rest(why) });
       if (mine !== gen.current) return p?.stop();
       if (!p) return rest();
       run.current = p;

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CaretRight, SpeakerHigh } from '../ui/icons';
 import { useDrillRecord } from '../audio/drillRecord';
+import type { GuitarPitch } from '../app/guitarPitch';
 import { useHeardChord } from '../audio/heardChord';
 import { soundProblem } from '../audio/speaker';
 import { CHORD_GAP_SEC, CHORD_SEC, playChords, warmNotes } from '../audio/tones';
@@ -47,7 +48,7 @@ type QuizProps = {
   known: readonly string[] | null;
   /** A live mic: a next-chord answer can then be played as well as tapped. */
   byEar: boolean;
-  capo: number;
+  pitch: GuitarPitch;
   nextLabel?: string | null;
   session?: SessionBar;
   last?: number;
@@ -62,7 +63,7 @@ type QuizProps = {
 type Phase = 'running' | 'paused';
 
 /** Ear quiz: a chord or a short progression plays on the guitar sound, and the player names it. */
-export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known, byEar, capo, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note }: QuizProps) {
+export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known, byEar, pitch, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note }: QuizProps) {
   const desk = useDesktop();
   const total = task.seconds;
   const [held, setPhase] = useState<Phase>('running');
@@ -113,7 +114,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
     let timer: ReturnType<typeof setTimeout> | undefined;
     // A chord with no shape throws in voicing; inside the promise it lands in the error path, not a crash.
     Promise.resolve()
-      .then(() => playChords(q.play.map(voicing), capo))
+      .then(() => playChords(q.play.map(voicing), pitch.up))
       .then(
         (h) => {
           if (gone) return h.stop();
@@ -133,7 +134,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
       stop?.();
       clearTimeout(timer);
     };
-  }, [beat, running, status, q, record, capo]);
+  }, [beat, running, status, q, record, pitch.up]);
   const sounding = running && status === 'ask' && quietBeat !== beat;
   const soundNote = soundError && soundError.beat === beat ? soundError.text : null;
 
@@ -161,7 +162,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
     setState((s) => ({ ...s, status: ok ? 'right' : 'wrong', picked: a, by: how, beat: ok ? s.beat : s.beat + 1 }));
   };
   // Played answers: only a chord can be played, so only next chord listens, and only once the speaker is quiet.
-  useHeardChord(byEar && kind === 'nextchord' && running && status === 'ask' && !sounding, q.answers, capo, (c) => answer(c, 'play'));
+  useHeardChord(byEar && kind === 'nextchord' && running && status === 'ask' && !sounding, q.answers, pitch, (c) => answer(c, 'play'));
 
   const result = right === 0 ? 'zero' : best === undefined ? 'first' : right > best ? 'best' : 'normal';
   useOnEnd(over, () => {

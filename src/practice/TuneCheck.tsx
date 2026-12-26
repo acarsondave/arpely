@@ -1,12 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { usePitchFrames } from '../audio/pitch';
-import { capoOf, refCentsOf, REF_DEFAULT, STANDARD, tuningNamed, type Tuning } from '../audio/tunings';
+import { refCentsOf, REF_DEFAULT, STANDARD, type Tuning } from '../audio/tunings';
+import { capoPref } from '../app/capoPref';
+import { drillTuning, tuningSign } from '../app/guitarPitch';
 import { useShortcuts } from '../app/shortcuts';
 import { storageSentence } from '../store/db';
 import { getPref, setPref } from '../store/prefs';
 import { SrLive } from '../ui/feedback';
 import { Check, Play, Wrench } from '../ui/icons';
 import { BP, useMedia } from '../ui/media';
+import { chooseTuning, tunerPrefs } from '../app/tunerPrefs';
 import { DrillMeter } from './drill';
 import { Act, Actions, Page, ResultTop } from './frame';
 import { noteName } from '../drills/finderQuiz';
@@ -19,26 +22,25 @@ import { checkedLately, heardFar, offWords, startCheck, stepCheck, stringNames, 
  * the drill: Skip is there from the first string. What it measured is kept for the detection to allow for.
  */
 export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; onTune: () => void; onClose: () => void }) {
-  const [setup, setSetup] = useState<{ tuning: Tuning; refHz: number; capo: number } | null>(null);
+  const [setup, setSetup] = useState<{ tuning: Tuning; refHz: number; capo: number; /** The tuner's own, which drills may not be able to follow. */ set: Tuning } | null>(null);
   const [check, setCheck] = useState(startCheck);
   const [note, setNote] = useState<string | null>(null);
   const goOn = useEffectEvent(onStart);
   const sideways = useMedia(`(orientation: landscape) and (max-height: ${BP.sideways}px)`); // Short desktop windows too: stacked, it needs more than 500px.
 
   useEffect(() => {
-    Promise.all([getPref('tuning'), getPref('refHz'), getPref('tuneCheck'), getPref('capo')]).then(
-      ([t, hz, last, capo]) => {
-        const tuning = tuningNamed(t);
-        // refCentsOf treats an out-of-range stored value as 440; the kept A4 follows it.
-        const refHz = refCentsOf(hz) === 0 ? REF_DEFAULT : (hz as number);
+    Promise.all([getPref('tuneCheck'), tunerPrefs(), capoPref.ready()]).then(
+      ([last, tuner, capo]) => {
+        const { refHz } = tuner;
+        const tuning = drillTuning(tuner.tuning);
         // Checked in tune a moment ago (a second drill, a return from the tuner that fixed it): straight on.
         if (checkedLately(last, tuning.name, refHz, Date.now())) goOn();
-        else setSetup({ tuning, refHz, capo: capoOf(capo) });
+        else setSetup({ tuning, refHz, capo, set: tuner.tuning });
       },
       (err: unknown) => {
         // Unreadable settings measure against Standard at 440, and say so.
         setNote(storageSentence(err, 'Your tuner settings'));
-        setSetup({ tuning: STANDARD, refHz: REF_DEFAULT, capo: 0 });
+        setSetup({ tuning: STANDARD, refHz: REF_DEFAULT, capo: 0, set: STANDARD });
       },
     );
   }, []);
@@ -75,11 +77,17 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
   const said = names[lead]?.said ?? '';
   const far = state === 'listen' ? heardFar(check) : null;
   // The tuner reads open strings as they sound, so the capo comes off before a string is turned.
-  const capoHint = !setup?.capo || state === 'ok' ? '' : state === 'off' ? 'Take the capo off to tune' : `Capo on fret ${setup.capo}`;
-  const sr = `${state === 'listen' ? `Play the ${said} string.${far === null ? '' : ` Hearing ${noteName(far)}.`}` : state === 'off' ? `${said} string ${offWords(leadCents)}.` : 'All six in tune.'}${capoHint && ` ${capoHint}.`}`;
+  const capo = setup?.capo ? (state === 'off' ? 'Take the capo off to tune' : `Capo on fret ${setup.capo}`) : null;
+  const hint = !setup || state === 'ok' ? '' : [state === 'listen' && tuningSign(setup.set), capo].filter(Boolean).join('. ');
+  // The tuner would send the player back in the tuning that failed here.
+  const tune = () => {
+    if (setup && setup.set !== tuning) chooseTuning(tuning);
+    onTune();
+  };
+  const sr = `${state === 'listen' ? `Play the ${said} string.${far === null ? '' : ` Hearing ${noteName(far)}.`}` : state === 'off' ? `${said} string ${offWords(leadCents)}.` : 'All six in tune.'}${hint && ` ${hint}.`}`;
 
   // Enter opens the tuner only for a measured string; a far note is a hint, and a stray key mustn't leave the check on it.
-  useShortcuts({ Enter: state === 'off' ? onTune : state === 'ok' ? onStart : undefined, s: setup && state !== 'ok' ? skip : undefined, Escape: onClose });
+  useShortcuts({ Enter: state === 'off' ? tune : state === 'ok' ? onStart : undefined, s: setup && state !== 'ok' ? skip : undefined, Escape: onClose });
   // Until the settings are read (and the check may not be needed at all), only the frame shows: no blank
   // screen, and close still works, but no string is asked for that may never be measured.
   // The note's live region is here already, so a note that arrives with the settings is announced.
@@ -96,7 +104,7 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
           <span className="text-title3 font-semibold text-label2">{state === 'listen' ? `Play the ${said} string` : state === 'off' ? offWords(leadCents) : 'In tune'}</span>
           {/* Held while empty, as the meter below is, so listening, off and in tune line up. A failed save hangs in the same gap, clear of the strings and buttons. */}
           <span className="relative h-lh w-full text-footnote">
-            {(far !== null || (capoHint && !note)) && <span className={far !== null ? 'fx-pop inline-block font-semibold text-tint-text' : 'text-label2'} aria-hidden>{[far !== null && `Hearing ${noteName(far)}`, capoHint].filter(Boolean).join('. ')}</span>}
+            {(far !== null || (hint && !note)) && <span className={far !== null ? 'fx-pop inline-block font-semibold text-tint-text' : 'text-label2'} aria-hidden>{[far !== null && `Hearing ${noteName(far)}`, hint].filter(Boolean).join('. ')}</span>}
             {note && far === null && <span className="absolute inset-x-0 top-0 line-clamp-2 text-label2" aria-hidden>{note}</span>}
           </span>
         </div>
@@ -109,7 +117,7 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
         {state === 'off' || far !== null ? (
           <>
             <Act label="Skip" keys="S" onClick={skip} />
-            <Act kind="primary" icon={<Wrench size={20} weight="bold" aria-hidden />} label="Tune now" keys={state === 'off' ? 'Enter' : undefined} onClick={onTune} />
+            <Act kind="primary" icon={<Wrench size={20} weight="bold" aria-hidden />} label="Tune now" keys={state === 'off' ? 'Enter' : undefined} onClick={tune} />
           </>
         ) : state === 'ok' ? (
           <Act kind="primary" icon={<Play size={22} weight="fill" aria-hidden />} label="Start" keys="Enter" onClick={onStart} />
