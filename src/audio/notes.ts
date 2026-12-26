@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { checkSungInterval, NoteListener } from 'ear-engine';
-import { guitarPitch } from '../app/guitarPitch';
+import { guitarPitch, useGuitarPitch } from '../app/guitarPitch';
 import { audioInput, inputScript } from './browser';
 import { CLICKS } from './click';
 import { HeldNoteListener } from './heldNotes';
 import { SampleClock } from './sampleClock';
 import { SungNoteListener, VOICE } from './sungNotes';
+import { refCentsOf } from './tunings';
 import { TurnNotes } from './turnNotes';
 
 declare global {
@@ -80,6 +81,8 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
   const latest = useRef(onNote);
   const heardTo = useRef(Infinity);
   const [readHeardTo] = useState(() => () => heardTo.current);
+  // A sync can change these mid-drill: it then listens afresh in what the screen now names.
+  const now = useGuitarPitch();
   useEffect(() => {
     latest.current = onNote;
   });
@@ -98,8 +101,9 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       if (left) return;
       if (after !== undefined) {
         const turn = new TurnNotes(() => new HeldNoteListener(), after + up, next + up);
+        const off = refCentsOf(a4Hz) / 100; // The shared tracker names pitches against 440.
         stop = audioInput.onPitch((frame) => {
-          const heard = turn.pass(frame);
+          const heard = turn.pass({ ...frame, midiFloat: frame.midiFloat === null ? null : frame.midiFloat - off });
           // Two can come at once, and the drill has to have taken the first to judge the second.
           for (const midi of heard) flushSync(() => latest.current(midi - up, midi === heard.at(-1) ? turn.listener.cents : 0, frame.time));
         });
@@ -119,6 +123,6 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       stop?.();
       heardTo.current = Infinity;
     };
-  }, [listening, after, next]);
+  }, [listening, after, next, now.up, now.refHz]);
   return readHeardTo;
 }

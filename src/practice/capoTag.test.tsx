@@ -19,6 +19,9 @@ vi.mock('../audio/notes', () => ({ useHeardNotes: () => undefined }));
 vi.mock('../audio/heardChord', () => ({ useHeardChord: () => undefined }));
 vi.mock('../audio/tones', () => ({ CHORD_SEC: 1, CHORD_GAP_SEC: 0.5, warmNotes: () => undefined, playChords: () => Promise.resolve({ stop: () => undefined }) }));
 
+const film = vi.hoisted(() => ({ rec: null as { seconds: number; saving: boolean; stop: () => Promise<void> } | null }));
+vi.mock('./film', async (orig) => ({ ...(await orig<typeof import('./film')>()), useRec: () => film.rec }));
+
 const WINDOWS = { desktop: [1280, 800], upright: [390, 844], sideways: [844, 390] } as const;
 /** Answers the app's media queries as a window of this size would. */
 const windowed = (name: keyof typeof WINDOWS) => {
@@ -44,6 +47,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   view.unmount();
+  film.rec = null;
   vi.unstubAllGlobals();
 });
 
@@ -65,6 +69,17 @@ it.each([
   chooseTuning(tuningNamed(tuning));
   view = mount(<Top title="Scales" capo />);
   expect(view.el.querySelector(`[aria-label="${said}"]`)?.textContent).toBe(shown);
+});
+
+it.each(['desktop', 'upright', 'sideways'] as const)('names the tuning once on a %s window, filming or not', (name) => {
+  windowed(name);
+  chooseTuning(tuningNamed('Half step down'));
+  for (const rec of [null, { seconds: 3, saving: false, stop: () => Promise.resolve() }]) {
+    film.rec = rec;
+    view?.unmount();
+    view = mount(<Top title="Scales" capo end={{ label: 'End', onClick: noop }} />);
+    expect(view.el.querySelectorAll('[aria-label="Half step down"]')).toHaveLength(1);
+  }
 });
 
 it('names it in a drill that judges notes', async () => {

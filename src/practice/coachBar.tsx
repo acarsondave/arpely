@@ -4,7 +4,7 @@ import type { SessionPlan } from '../plan/session';
 import { useDesktop } from '../ui/media';
 import { RecPill, useRec } from './film';
 import { CloseButton, VoiceButton } from './frame';
-import { GuitarTag } from './GuitarTag';
+import { GuitarTag } from '../app/GuitarTag';
 import { isQuick, QuickTag, Rail } from './sessionFrame';
 
 /** The coach's voice choice, held by the session so every screen shows the same one. */

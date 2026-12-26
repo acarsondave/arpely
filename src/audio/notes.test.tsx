@@ -158,6 +158,26 @@ describe('useHeardNotes, with the real listener', () => {
     expect([mic.size, pitches.size]).toEqual([0, 0]);
   });
 
+  it("hears held notes against the tuner's reference too, where 440 would refuse them", async () => {
+    pref.refHz = 430;
+    await reread();
+    view = mount(<Drill after={40} />);
+    await ready();
+    const input = new InputAnalysis(SR, pitches, mic);
+    const flat = picked([57 + 12 * Math.log2(430 / 440) - 0.05], 1);
+    for (let i = 0; i < flat.length; i += 512) input.push(flat.subarray(i, i + 512), 100 + i / SR);
+    expect(heard.map((n) => n.midi)).toEqual([57]);
+    expect(Math.abs(heard[0]?.cents ?? NaN)).toBeLessThan(12);
+  });
+
+  it('listens afresh when a sync changes the tuning mid-drill', async () => {
+    await open();
+    pref.tuning = 'Half step down';
+    await reread();
+    play(picked([54], 0.6), 100);
+    expect(heard.map((n) => n.midi)).toEqual([55]);
+  });
+
   it('stops when the drill stops listening', async () => {
     await open();
     expect(mic.size).toBe(1);

@@ -1,16 +1,19 @@
-import { expect, it } from 'vitest';
-import { ChordHearer } from './chordHearer';
+import { expect, it, vi } from 'vitest';
+import { micHearer } from './micHearer';
 import { plucked } from './pluckTone.fixture';
 import { RATE } from './strumTone.fixture';
+
+// A microphone never heard before, so each strum starts from nothing.
+vi.mock('./browser', () => ({ audioInput: { micInfo: () => null } }));
 
 const NAMES = ['E', 'A', 'D', 'G', 'C', 'Em', 'Am', 'Dm'];
 const GRIPS = { G: [3, 2, 0, 0, 0, 3], C: [-1, 3, 2, 0, 1, 0], D: [-1, -1, 0, 2, 3, 2], Em: [0, 2, 2, 0, 0, 0] };
 /** Each grip on a guitar whose strings all sound `cents` off 440, rendered once. */
 const strums = (cents: number) => Object.values(GRIPS).map((grip) => plucked(grip, 1, Object.fromEntries(grip.map((_, s) => [s, cents])), 1.6));
 /** The first chord named in each strum. */
-const named = (audio: Float32Array[], capo: number, refHz: number) =>
+const named = (audio: Float32Array[], up: number, refHz: number) =>
   audio.map((x) => {
-    const h = new ChordHearer(NAMES, capo, undefined, refHz);
+    const h = micHearer(NAMES, { up, refHz });
     for (let i = 0; i < x.length; i += 1024) for (const heard of h.hear(x.subarray(i, i + 1024), RATE)) if (heard.chord) return heard.chord;
     return null;
   });

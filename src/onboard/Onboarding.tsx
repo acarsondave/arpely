@@ -31,6 +31,7 @@ import { ProvenChords } from '../audio/struck';
 import { useHeardNotes } from '../audio/notes';
 import { OPEN_STRINGS } from '../audio/openStrings';
 import { Headstock, type HeadstockLayout } from '../ui/Headstock';
+import { GuitarTag } from '../app/GuitarTag';
 import { ChordGrid } from './ChordGrid';
 import { ModulePicker } from './ModulePicker';
 import { SignInOffer } from './SignInOffer';
@@ -372,6 +373,7 @@ function NoteStep({ progress, save, onClose }: { progress: Progress; save: Save;
         )
       }
     >
+      <GuitarTag line className={desk ? '' : 'text-center'} />
       {view === 'blocked' && (
         <ErrLine tip="Allow the microphone in your browser’s site settings, then try again. Carry on sets up without it: drills run on a timer.">
           {state.status === 'denied' ? 'Microphone blocked' : micSentence(state)}
@@ -509,6 +511,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
         </div>
       }
     >
+      <GuitarTag line className={desk ? '' : 'text-center'} />
       {desk && <StartAt at={at} onChange={() => setPicking(true)} desk />}
       {micDown && (
         <ErrLine tone="warn" tip={micSentence(state)}>

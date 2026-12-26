@@ -23,21 +23,17 @@ export const readTunerPrefs = () =>
     headstock: head === 'inline' ? ('inline' as const) : ('3+3' as const),
   }));
 
-const load = () => (read ??= readTunerPrefs().then(set, (err: unknown) => set({ note: storageSentence(err) })));
+/** Choices not in storage yet, or refused by it: they stay on screen for this visit, over anything a read finds. */
+let kept: Partial<Snapshot> = {};
+const reread = () => readTunerPrefs().then((found) => set({ ...found, ...kept, ...(Object.keys(kept).length ? {} : { note: null }) }));
+const load = () => (read ??= reread().catch((err: unknown) => set({ note: storageSentence(err) })));
 
 /** The settings outside React, once read: the ones on screen, so a drill hears the tuning it names. */
 export const tunerPrefs = (): Promise<Snapshot> => load().then(() => snap);
 
-/** Counts the choices made here: one made while a re-read is on its way is newer than what it finds. */
-let choices = 0;
-// Sync or an import changed records. A choice storage refused stays for this visit.
+// Sync or an import changed records.
 rereads.add(() => {
-  if (!read) return;
-  const before = choices;
-  readTunerPrefs().then(
-    (next) => before === choices && !snap.note && set(next),
-    (err: unknown) => console.error('Could not re-read the tuner settings', err),
-  );
+  if (read) reread().catch((err: unknown) => console.error('Could not re-read the tuner settings', err));
 });
 
 export function useTunerPrefs(): Snapshot {
@@ -52,30 +48,20 @@ export function useTunerPrefs(): Snapshot {
 }
 
 /** The choice applies at once; a refused save keeps it for this visit and says why. */
-const save = (p: Promise<void>) => {
-  choices++;
-  return p.then(
-    () => set({ note: null }),
+const choose = <K extends 'tuning' | 'refHz' | 'units' | 'headstock'>(key: K, value: Snapshot[K], save: () => Promise<void>) => {
+  const mine = { [key]: value } as Pick<Snapshot, K>;
+  kept = { ...kept, ...mine };
+  set(mine);
+  void save().then(
+    () => {
+      if (kept[key] === value) kept = Object.fromEntries(Object.entries(kept).filter(([k]) => k !== key));
+      set({ note: null });
+    },
     (err: unknown) => set({ note: storageSentence(err) }),
   );
 };
 
-export function chooseTuning(t: Tuning) {
-  set({ tuning: t });
-  void save(setPref('tuning', t.name));
-}
-
-export function chooseRef(hz: number) {
-  set({ refHz: hz });
-  void save(setPref('refHz', hz));
-}
-
-export function chooseUnits(units: Units) {
-  set({ units });
-  void save(setPref('tunerPrecise', units === 'cents'));
-}
-
-export function chooseHeadstock(headstock: Headstock) {
-  set({ headstock });
-  void save(setPref('tunerHeadstock', headstock));
-}
+export const chooseTuning = (t: Tuning) => choose('tuning', t, () => setPref('tuning', t.name));
+export const chooseRef = (hz: number) => choose('refHz', hz, () => setPref('refHz', hz));
+export const chooseUnits = (units: Units) => choose('units', units, () => setPref('tunerPrecise', units === 'cents'));
+export const chooseHeadstock = (headstock: Headstock) => choose('headstock', headstock, () => setPref('tunerHeadstock', headstock));

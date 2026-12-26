@@ -6,7 +6,7 @@ import { soundProblem } from '../audio/speaker';
 import { speakerLagMs } from '../audio/output';
 import { playNotes, TONE_SEC, warmNotes } from '../audio/tones';
 import { useShortcuts } from '../app/shortcuts';
-import { useGuitarPitch } from '../app/guitarPitch';
+import { playedUp, useGuitarPitch } from '../app/guitarPitch';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { SrLive } from '../ui/feedback';
@@ -95,7 +95,7 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
 
   // The phrase plays when it's asked, on Replay (a new beat), and again on a resume. Leaving takes its notes with it.
   const { phrase, status, at, heard, beat } = state;
-  const { up } = useGuitarPitch();
+  const up = playedUp(useGuitarPitch());
   const listening = status === 'listen';
   const levelAt = state.lv;
   useEffect(() => {

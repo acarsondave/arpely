@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { playScore, type Playing } from '../audio/player';
 import { soundProblem } from '../audio/speaker';
-import { useGuitarPitch } from '../app/guitarPitch';
+import { playedUp, useGuitarPitch } from '../app/guitarPitch';
 import { perform } from './perform';
 
 /**
@@ -12,7 +12,7 @@ export function usePlayback() {
   const [at, setAt] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const { up } = useGuitarPitch();
+  const up = playedUp(useGuitarPitch());
   const run = useRef<Playing | null>(null);
   const frame = useRef(0);
   // Bumped by every start and stop: a start whose sound arrives after a newer press is dropped, so a quick

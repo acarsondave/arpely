@@ -1,5 +1,5 @@
 /* What the guitar in hand sounds like: its capo and the tuner's settings, as every drill hears and plays it. */
-import { midiOf, STANDARD, type Tuning } from '../audio/tunings';
+import { midiOf, refCentsOf, STANDARD, type Tuning } from '../audio/tunings';
 import { tunerPrefs, useTunerPrefs } from './tunerPrefs';
 import { capoPref } from './capoPref';
 
@@ -22,6 +22,9 @@ export const drillTuning = (t: Tuning): Tuning => (moved(t) === null ? STANDARD 
 export const tuningSign = (t: Tuning): string | null => (t === STANDARD ? null : drillTuning(t) === STANDARD ? 'Standard tuning' : t.name);
 
 export const pitchOf = (capo: number, tuning: Tuning, refHz: number): GuitarPitch => ({ up: capo + (moved(tuning) ?? 0), refHz });
+
+/** Semitones to raise what the app's own guitar plays, so it sounds in tune with the one in hand. Not whole when A4 isn't 440. */
+export const playedUp = ({ up, refHz }: GuitarPitch) => up + refCentsOf(refHz) / 100;
 
 export function useGuitarPitch(): GuitarPitch {
   const { tuning, refHz } = useTunerPrefs();

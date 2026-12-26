@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CaretRight, SpeakerHigh } from '../ui/icons';
 import { useDrillRecord } from '../audio/drillRecord';
-import type { GuitarPitch } from '../app/guitarPitch';
+import { playedUp, type GuitarPitch } from '../app/guitarPitch';
 import { useHeardChord } from '../audio/heardChord';
 import { soundProblem } from '../audio/speaker';
 import { CHORD_GAP_SEC, CHORD_SEC, playChords, warmNotes } from '../audio/tones';
@@ -64,6 +64,7 @@ type Phase = 'running' | 'paused';
 
 /** Ear quiz: a chord or a short progression plays on the guitar sound, and the player names it. */
 export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known, byEar, pitch, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note }: QuizProps) {
+  const up = playedUp(pitch);
   const desk = useDesktop();
   const total = task.seconds;
   const [held, setPhase] = useState<Phase>('running');
@@ -114,7 +115,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
     let timer: ReturnType<typeof setTimeout> | undefined;
     // A chord with no shape throws in voicing; inside the promise it lands in the error path, not a crash.
     Promise.resolve()
-      .then(() => playChords(q.play.map(voicing), pitch.up))
+      .then(() => playChords(q.play.map(voicing), up))
       .then(
         (h) => {
           if (gone) return h.stop();
@@ -134,7 +135,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
       stop?.();
       clearTimeout(timer);
     };
-  }, [beat, running, status, q, record, pitch.up]);
+  }, [beat, running, status, q, record, up]);
   const sounding = running && status === 'ask' && quietBeat !== beat;
   const soundNote = soundError && soundError.beat === beat ? soundError.text : null;
 
