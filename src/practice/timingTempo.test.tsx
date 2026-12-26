@@ -7,11 +7,11 @@ import type { TempoRun } from '../store/tempoPrefs';
 import { StrumTiming } from './Timing';
 
 /** What the drill asked the timing ear for on each render, and the prefs it reads its tempo from. */
-const io = vi.hoisted(() => ({ asked: [] as { bpm: number; running: boolean }[], tempo: undefined as Record<string, TempoRun[]> | undefined, broken: false, at: -1, played: 0 }));
+const io = vi.hoisted(() => ({ asked: [] as { bpm: number; running: boolean; picks?: boolean }[], tempo: undefined as Record<string, TempoRun[]> | undefined, broken: false, at: -1, played: 0 }));
 vi.mock('../audio/strumTiming', async (orig) => ({
   ...(await orig<typeof import('../audio/strumTiming')>()),
-  useStrumTiming: (bpm: number, { running }: { running: boolean }) => {
-    io.asked.push({ bpm, running });
+  useStrumTiming: (bpm: number, { running, picks }: { running: boolean; picks?: boolean }) => {
+    io.asked.push({ bpm, running, ...(picks && { picks }) });
     return { percent: io.at < 0 ? null : 90, hits: [], clicks: [], fx: 'listening', beat: 0, at: io.at, click: 'heard', quietMs: 0 };
   },
 }));
@@ -84,5 +84,20 @@ it('keeps the take at its tempo under the result, when the run moves the next on
   await act(async () => undefined);
   expect(io.asked.at(-1)?.bpm).toBe(80);
   expect(m.el.textContent).toContain('90');
+  m.unmount();
+});
+
+it('times alternate picking as single picks at the tempo its timer kept, and says when to turn the pick', async () => {
+  io.tempo = { 'timed:picking:Warm-up': [{ bpm: 72, outcome: 'clean', manual: true, at: Date.now() }] };
+  const warmUp: Task = { id: 'w', title: 'Warm-up', drill: 'picking', seconds: 60, note: '' };
+  const drill = () => <StrumTiming task={warmUp} coached={false} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />;
+  const m = mount(drill());
+  await act(async () => undefined);
+  expect(io.asked.at(-1)).toEqual({ bpm: 72, running: true, picks: true });
+  const now = () => m.el.querySelector('[aria-current="step"]')?.textContent;
+  expect(now()).toBe('Flat pick');
+  io.at = 36;
+  m.render(drill());
+  expect(now()).toBe('Angled pick');
   m.unmount();
 });

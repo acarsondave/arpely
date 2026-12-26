@@ -12,7 +12,7 @@ export function Tilt({ half, size }: { half: Half; size: number }) {
 
 /**
  * How to hold the pick through the take: each half over a bar that fills as it's played, so it reads as what comes when
- * and not as a switch. `now` null is a preview, with nothing played. `done` is how much of each half is behind, 0 to 1.
+ * and not as a switch; only the half being played has colour. `now` null is a preview, with nothing played. `done` is how much of each half is behind, 0 to 1.
  */
 export function PickTilt({ now, done, big = false }: { now: Half | null; done?: Record<Half, number>; big?: boolean }) {
   return (
@@ -26,7 +26,7 @@ export function PickTilt({ now, done, big = false }: { now: Half | null; done?: 
             {half} pick
           </span>
           <span className="h-1.5 overflow-hidden rounded-full bg-cell2" aria-hidden>
-            <span className="block h-full origin-left rounded-full bg-tint" style={{ transform: `scaleX(${done?.[half] ?? 0})` }} />
+            <span className={`block h-full origin-left rounded-full ${half === now ? 'bg-tint' : 'bg-label3-graphic'}`} style={{ transform: `scaleX(${done?.[half] ?? 0})` }} />
           </span>
         </li>
       ))}
