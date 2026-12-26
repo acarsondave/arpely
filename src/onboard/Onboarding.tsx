@@ -373,7 +373,7 @@ function NoteStep({ progress, save, onClose }: { progress: Progress; save: Save;
         )
       }
     >
-      <GuitarTag line className={desk ? '' : 'text-center'} />
+      <GuitarTag line className={desk ? '' : 'justify-center'} />
       {view === 'blocked' && (
         <ErrLine tip="Allow the microphone in your browser’s site settings, then try again. Carry on sets up without it: drills run on a timer.">
           {state.status === 'denied' ? 'Microphone blocked' : micSentence(state)}
@@ -511,7 +511,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
         </div>
       }
     >
-      <GuitarTag line className={desk ? '' : 'text-center'} />
+      <GuitarTag line className={desk ? '' : 'justify-center'} />
       {desk && <StartAt at={at} onChange={() => setPicking(true)} desk />}
       {micDown && (
         <ErrLine tone="warn" tip={micSentence(state)}>

@@ -193,7 +193,7 @@ function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { u
           <h1 className="line-clamp-2 text-body leading-tight font-bold break-words">{title}</h1>
         )}
         {/* Beside the clock a pill would break a one-word title in two, so upright it's a line of the title. */}
-        {capo && !sideways && <GuitarTag line className={rec ? 'pointer-events-none -mt-3 text-center' : '-mt-1'} />}
+        {capo && !sideways && <GuitarTag line className={rec ? 'pointer-events-none -mt-3 justify-center' : '-mt-1'} />}
         {under}
       </div>
       {capo && sideways && <GuitarTag />}

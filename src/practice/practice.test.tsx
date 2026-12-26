@@ -20,6 +20,8 @@ vi.mock('../app/shortcuts', () => ({
 }));
 vi.mock('../ui/InfoTip', () => ({ InfoTip: () => null }));
 vi.mock('../app/utilities', () => ({ useCapo: () => 0 }));
+vi.mock('../app/guitarPitch', async (orig) => ({ ...(await orig<typeof import('../app/guitarPitch')>()), useGuitarPitch: () => ({ up: 0, refHz: 440 }) }));
+vi.mock('../app/GuitarTag', () => ({ GuitarTag: () => null }));
 
 const noop = () => undefined;
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);

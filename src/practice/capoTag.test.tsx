@@ -61,7 +61,7 @@ it.each(['desktop', 'upright', 'sideways'] as const)('names the capo once on a %
 
 it.each([
   ['Half step down', 0, 'Half step down', 'Half step down'],
-  ['Half step down', 2, 'Half step down · Capo 2', 'Half step down, capo on fret 2'],
+  ['Half step down', 2, 'Half step downCapo 2', 'Half step down, capo on fret 2'],
   ['Drop D', 0, 'Standard tuning', 'Standard tuning'],
 ])('with the tuner on %s and the capo on %i, says %s', async (tuning, capo, shown, said) => {
   windowed('upright');

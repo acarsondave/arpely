@@ -23,6 +23,8 @@ vi.mock('../audio/browser', () => ({
 }));
 vi.mock('../audio/notes', () => ({ useHeardNotes: () => () => 0 }));
 vi.mock('../app/utilities', () => ({ useCapo: () => 0 }));
+vi.mock('../app/guitarPitch', async (orig) => ({ ...(await orig<typeof import('../app/guitarPitch')>()), useGuitarPitch: () => ({ up: 0, refHz: 440 }) }));
+vi.mock('../app/GuitarTag', () => ({ GuitarTag: () => null }));
 vi.mock('../store/prefs', async (real) => ({ ...(await real<object>()), getPref: () => ({ then: (go: (id?: string) => void) => go() }) }));
 
 const riff: UserRiff = { id: 'r', name: 'Two bars', bpm: 120, slots: 16, bar: 8, beat: 2, notes: [{ s: 0, f: 0, t: 0 }, { s: 0, f: 1, t: 8 }], speed: 60, updatedAt: 0 };
