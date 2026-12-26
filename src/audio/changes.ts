@@ -1,6 +1,7 @@
 import type { Heard } from './chordHearer';
 import type { Near } from './nearStrum';
 import { CloseRun } from './closeRun';
+import { isPlayed } from './played';
 import { MIN_PLACEMENT_SEC, MIN_RISE } from './placement';
 import type { RepGrade } from '../store/reps';
 import type { Matching } from '../store/prefTypes';
@@ -14,27 +15,24 @@ export const STALL_SEC = 3;
 /**
  * Counts a chord drill from the engine's verdicts, one settled strum at a time.
  *
- * changes: the ring is the pair (One Minute Changes) or the rotation in order. Every chord of it is
- * listened for from the first strum, so the opening can be any of them; after that a change counts when
- * a struck accept of the next chord follows. Strumming the chord just credited again counts nothing, and
- * any other chord, or a ring chord out of turn, is wrong. clean: every struck accept of the target
- * counts once while it rings (MIN_RISE, MIN_PLACEMENT_SEC).
+ * changes: the ring is the pair (One Minute Changes) or the rotation in order. All of it is listened for from the first strum, so
+ * the opening can be any of them; after that a change counts when a struck accept of the next chord follows. The chord just credited
+ * again counts nothing, and any other, or one out of turn, is wrong. clean: every struck accept of the target counts once while it
+ * rings (MIN_RISE, MIN_PLACEMENT_SEC). In both, a chord that can't have been played (played.ts) does nothing.
  *
- * The opening is always a struck strum: a chord left ringing from before the start or an Again is
- * re-checked as a sustain verdict and must not count. After that a sustain accept may credit a change,
- * since it is how a strum the onset detector missed gets heard (most of the 7 Dec G/D changes), but
- * never one that follows a struck strum the drill turned down: that sustain is the decayed ring of the
- * rejected strike (a Dm strum's ring passes as D once its F fades: the 7 Dec double credits). A sustain
- * never counts as wrong, and a clean drill counts struck strums only, so a held shape counts once.
+ * The opening is always a struck strum: a chord left ringing from before the start or an Again is re-checked as a sustain verdict and
+ * must not count. After that a sustain accept may credit a change, since it is how a strum the onset detector missed gets heard (most of
+ * the 7 Dec G/D changes), but never one that follows a struck strum the drill turned down: that is the decayed ring of the rejected
+ * strike (a Dm strum's ring passes as D once its F fades). A sustain never counts as wrong, and a clean drill counts struck strums only.
  *
  * A strike of the chord asked for with a string out of place counts nothing ('almost'), with one exception: an extra open string
  * that only adds a chord tone (Dm with the open A) is a muting habit, not a wrong chord, so the FORGIVE_ON-th such strike in a row
  * with the same string counts. Never the first: the engine accepts that one itself when it measures the string as open, and
  * otherwise a fretted wrong note there (Fmaj7 for Am) looks the same.
  *
- * Matching says which grades of the right chord count. standard: clean and partial. strict: clean only, a partial one is 'almost'
- * and a run of close strikes never counts. There is nothing looser: the strums standard misses have mostly lost the note that
- * tells the chord from its neighbour (E without its G#), so a looser rule only lets wrong chords in.
+ * Matching says which grades of the right chord count. standard: clean and partial. strict: clean only, a partial one is 'almost' and a
+ * run of close strikes never counts. Nothing is looser: the strums standard misses have mostly lost the note that tells the chord from
+ * its neighbour (E without its G#), so a looser rule only lets wrong chords in.
  */
 export class ChordCounter {
   readonly ring: readonly string[];
@@ -100,10 +98,7 @@ export class ChordCounter {
     return this.ring[this.at] === chord ? 'repeat' : 'out';
   }
 
-  /**
-   * The mic's stream clock restarted at 0 (a new rate). Times kept on the old clock would hold off the
-   * stall wait and the close-strike run until the new clock passed them, so they go.
-   */
+  /** The mic's stream clock restarted at 0 (a new rate): times kept on the old one would hold off the stall wait and the close run. */
   newClock() {
     this.answered = this.placed = -Infinity;
     this.unansweredSince = null;
@@ -114,6 +109,11 @@ export class ChordCounter {
     this.answered = Math.max(this.answered, h.at);
     this.unansweredSince = null;
     this.forgave = false;
+    if (h.chord !== null && !isPlayed(h)) {
+      // A strum of another chord can land here too, and its ring still must not pass for the next one.
+      if (h.source === 'strike' && this.mode === 'changes') this.rejected = !['next', 'repeat'].includes(this.place(h.chord));
+      return 'ignored';
+    }
     if (h.source === 'sustain') return this.sustain(h.chord, h.grade ?? 'clean');
     // Before the chord is looked at: a swell names whatever the ring sounds like by then, so it is neither right nor wrong.
     // On strict the ring of a partial strum it turned down can swell and grade clean, so there it holds for changes too.
