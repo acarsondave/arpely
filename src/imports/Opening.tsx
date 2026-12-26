@@ -12,7 +12,7 @@ import { Desk } from './Laptop';
 const Press = ({ children }: { children: ReactNode }) => (
   <span className="relative w-fit">
     {children}
-    <Mouse size={30} weight="fill" className="journey-mouse absolute top-3/5 left-3/4 text-label" />
+    <Mouse size={30} weight="fill" className="journey-mouse absolute top-3/4 left-4/5 text-label" />
   </span>
 );
 /** A button in a drawn window. `press`: the one to look for. */
@@ -84,7 +84,7 @@ export const Allow = ({ browser }: { browser: string }) => (
         <span className="flex gap-1">{[1, 2, 3].map((dot) => <span key={dot} className="size-1.5 rounded-full bg-label3-graphic" />)}</span>
         <Lines />
       </span>
-      <span className="absolute right-[10%] bottom-[14%] grid w-56 -rotate-2 gap-2.5 rounded-xl bg-cell p-3">
+      <span className="absolute right-[10%] bottom-[14%] grid w-56 max-w-4/5 -rotate-2 gap-2.5 rounded-xl bg-cell p-3">
         <span className="flex items-center gap-2.5 text-caption leading-snug font-semibold"><Logo size={32} />Let Arpely in {browser} use this helper?</span>
         <span className="flex justify-end gap-2"><Key>Don’t allow</Key><Key press>Allow</Key></span>
       </span>

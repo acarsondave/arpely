@@ -55,7 +55,8 @@ export function Setup({ open, onClose }: { open: boolean; onClose: () => void })
   }[stage]();
   return (
     <Overlay open={open} onClose={onClose} title={TITLE[stage]} size={stage === 'ai' || stage === 'allow' || stage === 'stuck' ? 'sm' : 'md'} footer={footer[stage] && <div key={stage} className="w-full">{footer[stage]}</div>}>
-      <div ref={page} key={stage} className="px-2 pt-1 pb-6 lg:px-6">
+      {/* relative: text for screen readers alone would otherwise stretch the sheet itself, and its title could scroll away. */}
+      <div ref={page} key={stage} className="relative px-2 pt-1 pb-6 lg:px-6">
         <SrLive>{stage === 'introduction' ? '' : TITLE[stage]}</SrLive>
         {shown}
       </div>
