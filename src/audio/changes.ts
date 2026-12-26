@@ -109,7 +109,7 @@ export class ChordCounter {
     this.unansweredSince = null;
     this.forgave = false;
     if (h.chord !== null && !isPlayed(h)) {
-      // Its ring may still name the next chord, unless a strum heard as another chord, or too rough for strict, came first.
+      // Its ring may still name the next chord, unless this strum or an earlier one was heard as another chord, or was too rough for strict.
       const where = this.place(h.chord);
       if (h.source === 'strike') this.rejected ||= where === 'next' ? this.tooRough(h.grade ?? 'clean') : where !== 'repeat';
       return 'ignored';
