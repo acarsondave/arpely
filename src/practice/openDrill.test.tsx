@@ -14,25 +14,26 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-async function press(screen: ReactElement, label: string) {
+async function open(screen: ReactElement) {
   history.replaceState(null, '', '/app/drills');
   const m = mount(screen);
   await act(async () => undefined);
-  const rows = [...m.el.querySelectorAll<HTMLButtonElement>('li button')].filter((b) => b.textContent?.trim() === label);
-  await act(async () => rows[0]?.click());
-  m.unmount();
-  return rows.length;
+  return { ...m, rows: [...m.el.querySelectorAll<HTMLButtonElement>('li button')] };
 }
 
 const LISTS = [['Any drill', <AnyDrill key="any" />], ['the Practice room', <Room key="room" />]] as const;
 
 it.each(LISTS)('lists every drill once in %s', async (_name, screen) => {
-  for (const d of DRILLS) if (d.kind !== 'none' && d.kind !== 'song') expect([d.label, await press(screen, d.label)]).toEqual([d.label, 1]);
+  const { rows, unmount } = await open(screen);
+  expect(rows.map((b) => b.textContent?.trim()).sort()).toEqual(DRILLS.flatMap((d) => (d.kind === 'none' || d.kind === 'song' ? [] : [d.label])).sort());
+  unmount();
 });
 
 it.each(LISTS)('starts a drill with nothing to set up straight from %s, outside the routine', async (_name, screen) => {
   for (const [label, drill] of [['Play it back', 'playback'], ['Chord type by ear', 'chordtype'], ['Next chord by ear', 'nextchord']] as const) {
-    await press(screen, label);
+    const { rows, unmount } = await open(screen);
+    await act(async () => rows.find((b) => b.textContent?.trim() === label)?.click());
+    unmount();
     expect(location.pathname).toMatch(/practice$/);
     expect(getSessionPlan()).toMatchObject({ mode: 'task', free: true, tasks: [{ drill, title: label, seconds: 60 }] });
   }
