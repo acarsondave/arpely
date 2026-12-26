@@ -33,7 +33,7 @@ const idOf = (z: Zone) => `${z.s}-${z.key}-${z.layer}`;
  * bending down keeps a guitar's body where bending up thins it.
  */
 export function zoneFor(zones: readonly Zone[], { midi, s, hard = false }: Want): { zone: Zone; rate: number } {
-  const string = s ?? OPEN.findIndex((o) => o <= midi);
+  const string = s ?? OPEN.findIndex((o) => o <= Math.round(midi));
   const cost = (z: Zone) => Math.abs(z.key - midi) + 1.2 * Math.abs(z.s - string) + (z.key < midi ? 0.1 : 0) + (z.layer === Number(hard) ? 0 : 0.01);
   const zone = zones.reduce((best, z) => (cost(z) < cost(best) ? z : best));
   return { zone, rate: 2 ** ((midi - zone.key - zone.cents / 100) / 12) };

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
 import type { Task } from '../store/model';
@@ -8,7 +8,7 @@ import { START, typeOf } from '../drills/chordQuiz';
 
 // The screen's keys, as the shortcut layer would run them, and how often the question was played.
 // `asked` is the chords the last play rang, by name: voicing passes the name straight through.
-const io = vi.hoisted(() => ({ keys: {} as Record<string, (() => void) | undefined>, plays: 0, asked: [] as unknown[], capo: 0 }));
+const io = vi.hoisted(() => ({ keys: {} as Record<string, (() => void) | undefined>, plays: 0, asked: [] as unknown[], capo: 0, listening: false, retune: (_: number): void => undefined }));
 vi.mock('../app/shortcuts', () => ({ useShortcuts: (map: Record<string, () => void>) => void (io.keys = map) }));
 vi.mock('../audio/tones', () => ({
   CHORD_SEC: 1,
@@ -22,7 +22,7 @@ vi.mock('../audio/tones', () => ({
   },
 }));
 vi.mock('../drills/chordQuiz', async (orig) => ({ ...(await orig<typeof import('../drills/chordQuiz')>()), voicing: (chord: string) => chord }));
-vi.mock('../audio/heardChord', () => ({ useHeardChord: () => undefined }));
+vi.mock('../audio/heardChord', () => ({ useHeardChord: (on: boolean) => void (io.listening = on) }));
 vi.mock('../audio/drillRecord', () => {
   const record = { start: () => undefined, log: undefined };
   return { useDrillRecord: () => record };
@@ -67,6 +67,25 @@ describe('ear quiz screen', () => {
     view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 2, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     expect(io.capo).toBe(2);
+  });
+
+  it('closes the mic while a new tuning plays the question again', async () => {
+    seeded();
+    const Retuned = () => {
+      const [up, setUp] = useState(0);
+      io.retune = setUp;
+      return <EarQuiz task={{ ...task, drill: 'nextchord' } as Task} kind="nextchord" coached={false} standing={START} onStanding={noop} known={null} byEar pitch={{ up, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />;
+    };
+    view = mount(<Retuned />);
+    await settle();
+    await act(async () => void vi.advanceTimersByTime(5000));
+    expect(io.listening).toBe(true);
+    act(() => io.retune(-1));
+    await settle();
+    expect(io.capo).toBe(-1);
+    expect(io.listening).toBe(false);
+    await act(async () => void vi.advanceTimersByTime(5000));
+    expect(io.listening).toBe(true);
   });
 
   it('ticks the count with the verdict and ignores 1-4 and R through a verdict and a pause', async () => {

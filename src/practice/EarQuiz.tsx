@@ -134,6 +134,7 @@ export function EarQuiz({ task, kind, coached, standing: kept, onStanding, known
       gone = true;
       stop?.();
       clearTimeout(timer);
+      setQuietBeat(-1); // A new capo or tuning plays this beat again, so the mic closes for it.
     };
   }, [beat, running, status, q, record, up]);
   const sounding = running && status === 'ask' && quietBeat !== beat;
