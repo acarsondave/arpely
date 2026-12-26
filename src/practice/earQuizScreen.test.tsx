@@ -8,7 +8,7 @@ import { START, typeOf } from '../drills/chordQuiz';
 
 // The screen's keys, as the shortcut layer would run them, and how often the question was played.
 // `asked` is the chords the last play rang, by name: voicing passes the name straight through.
-const io = vi.hoisted(() => ({ keys: {} as Record<string, (() => void) | undefined>, plays: 0, asked: [] as unknown[], capo: 0, listening: false, retune: (_: number): void => undefined }));
+const io = vi.hoisted(() => ({ keys: {} as Record<string, (() => void) | undefined>, plays: 0, asked: [] as unknown[], capo: 0, listening: false, retune: undefined as unknown as (up: number) => void }));
 vi.mock('../app/shortcuts', () => ({ useShortcuts: (map: Record<string, () => void>) => void (io.keys = map) }));
 vi.mock('../audio/tones', () => ({
   CHORD_SEC: 1,
