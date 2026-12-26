@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FilmStrip, Trash, VideoCamera, WarningCircle } from "../ui/icons";
 import { Button } from "../ui/Button";
 import { InfoTip } from "../ui/InfoTip";
+import { SrLive } from "../ui/feedback";
 import { KeyHint } from "../ui/Kbd";
 import { DeskDialog } from "../ui/overlays";
 import { useDesktop } from "../ui/media";
@@ -17,7 +18,8 @@ import {
   sittingDate,
 } from "./footage";
 import { DeskHead, PhoneHead, Poster, Shelf } from "./footageParts";
-import { Stage, type Speed } from "./footageStage";
+import { SaveButton, Stage, type Speed } from "./footageStage";
+import { saveClip } from "./saveClip";
 
 /* D23 Footage: every kept clip on a month spine, one on the stage, held against an earlier take of the same view. */
 
@@ -36,6 +38,7 @@ export function FootageScreen() {
   const [vsId, setVsId] = useState<string | null>(null);
   const [speed, setSpeed] = useState<Speed>("0.5");
   const [confirm, setConfirm] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
   const main = useRef<HTMLVideoElement | null>(null);
@@ -138,6 +141,17 @@ export function FootageScreen() {
   const pin = () => {
     if (sel) act(library.pinClip(sel.id, !sel.kept));
   };
+  const save = () => {
+    if (!sel) return;
+    setTrouble(null);
+    setSavedId(null);
+    saveClip(sel).then(
+      (how) => setSavedId(how === "downloaded" ? sel.id : null),
+      (e: unknown) => setTrouble(e instanceof Error ? e.message : String(e)),
+    );
+  };
+  const savable = !!sel && !comparing && !missing.has(sel.id);
+  const saved = !!sel && savedId === sel.id;
   const remove = (clip: Clip) => {
     setConfirm(false);
     if (clip.id === sel?.id) navigate(ROUTES.footage.path, { replace: true });
@@ -150,6 +164,7 @@ export function FootageScreen() {
       Space: onStage ? toggle : undefined,
       c: onStage && earlier.length ? () => setCompare(!comparing) : undefined,
       k: onStage && !comparing ? pin : undefined,
+      s: onStage && savable ? save : undefined,
       Backspace: onStage && !comparing ? () => setConfirm(true) : undefined,
       ArrowLeft: onStage ? () => seek(Math.max(0, pos - 1)) : undefined,
       ArrowRight: onStage ? () => seek(Math.min(total, pos + 1)) : undefined,
@@ -241,6 +256,8 @@ export function FootageScreen() {
       onSeek={seek}
       onCompare={() => setCompare(true)}
       onPin={pin}
+      onSave={save}
+      saved={saved}
       onDelete={() => setConfirm(true)}
       confirming={confirm}
       onConfirm={() => remove(sel)}
@@ -255,6 +272,7 @@ export function FootageScreen() {
     />
   );
 
+  const said = <SrLive>{saved ? "Saved to your downloads" : ""}</SrLive>;
   const alert = trouble && (
     <p
       role="alert"
@@ -269,6 +287,7 @@ export function FootageScreen() {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <DeskHead onBack={leave} actions={<InfoTip text={TIP} />} />
+        {said}
         {alert}
         <div
           className="grid min-h-0 flex-1"
@@ -321,8 +340,15 @@ export function FootageScreen() {
         title={sel ? ANGLE[sel.view] : "Footage"}
         sub={sub}
         onLeave={leave}
-        right={sel ? undefined : <InfoTip text={TIP} />}
+        right={
+          !sel ? (
+            <InfoTip text={TIP} />
+          ) : (
+            savable && <SaveButton desk={false} saved={saved} onSave={save} />
+          )
+        }
       />
+      {said}
       {alert}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {sel ? stage : shelf}
