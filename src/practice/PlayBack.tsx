@@ -148,17 +148,17 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
     return r.standing;
   };
 
+  const missed = status === 'near' || status === 'miss';
   // One verdict per heard note; a note heard after the phrase ended is dropped.
   // After a miss, playing again is a fresh try at the same phrase from its start: it can still miss, but
   // getting it on a retry moves on without counting as clean, and a phrase's misses count once toward easing off.
   const answer = (midi: number, cents: number) => {
     if (!running) return;
-    const missedNow = status === 'near' || status === 'miss';
-    if (status !== 'play' && !missedNow) return;
-    const from = missedNow ? firstToPlay(level) : at;
-    const retry = state.retry || missedNow;
+    if (status !== 'play' && !missed) return;
+    const from = missed ? firstToPlay(level) : at;
+    const retry = state.retry || missed;
     const h = judge(phrase, level, from, midi);
-    if (h.kind === 'ignored') return missedNow ? setState((s) => ({ ...s, status: 'play', at: from, heard: undefined, retry, off: undefined })) : undefined;
+    if (h.kind === 'ignored') return missed ? setState((s) => ({ ...s, status: 'play', at: from, heard: undefined, retry, off: undefined })) : undefined;
     record.log?.mark('heard', `${noteName(midi)} ${h.kind}${retry ? ' retry' : ''}${cents ? ` ${cents}c` : ''}`);
     if (h.kind === 'ok') {
       const off = worseOff(state.off, phrase, h.at - 1, midi, cents);
@@ -177,8 +177,8 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
     if (!retry) settlePhrase(false);
     setState((s) => ({ ...s, status: h.kind, at: h.at, heard: h.heard, retry: true, off: undefined }));
   };
-  const missed = status === 'near' || status === 'miss';
-  useHeardNotes(running && (status === 'play' || missed), answer, { after: phrase.at(-1), next: phrase[firstToPlay(level)] === phrase.at(-1) ? phrase[firstToPlay(level) + 1] : undefined });
+  const [start, first, due] = level.startGiven ? phrase : [undefined, ...phrase];
+  useHeardNotes(running && (status === 'play' || missed), answer, { after: phrase.at(-1), next: first === phrase.at(-1) && due !== start ? due : undefined });
 
   const result = clean === 0 ? 'zero' : best === undefined ? 'first' : clean > best ? 'best' : 'normal';
   useOnEnd(over, () => {

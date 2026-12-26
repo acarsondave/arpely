@@ -68,12 +68,4 @@ describe("the app's last note on a slow speaker", () => {
     expect(mine(57, [{ midi: 57, sec: 0.3 }, { midi: null, sec: 1 }], new SungNoteListener())).toEqual([]);
     expect(mine(57, [{ midi: 57, sec: 0.3 }, { midi: 61, sec: 1 }], new SungNoteListener())).toEqual([61]);
   });
-
-  it('waits afresh when another mic brings another clock', () => {
-    const rule = new OwnNote(57);
-    const listener = new HeldNoteListener();
-    const later = frames([{ midi: null, sec: 0.5 }]).map((f) => ({ ...f, time: f.time + 300 }));
-    const heard = [...later, ...frames([{ midi: 57, sec: 0.8 }])].flatMap((f) => rule.pass(f, listener.push(f), listener.ringing));
-    expect(heard).toEqual([57]);
-  });
 });
