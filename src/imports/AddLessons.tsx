@@ -12,6 +12,7 @@ import { useDesktop } from '../ui/media';
 import { Field, Overlay } from '../ui/parts';
 import { onPhone } from './device';
 import { askNow } from './helper';
+import { FirstTime } from './Introduction';
 import { connected } from './link';
 import { isPlaylist, linksIn, nameOf, videoIn } from './links';
 import { haveOf } from './rows';
@@ -39,7 +40,7 @@ const wrongIn = (text: string, links: readonly string[]) => {
 };
 
 /** One box for one link or many: pasting is the whole job, so there is nothing to choose first. */
-export function AddLessons({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: () => void }) {
+export function AddLessons({ open, onClose, onAdded, onHow }: { open: boolean; onClose: () => void; onAdded: () => void; onHow: () => void }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
@@ -145,11 +146,7 @@ export function AddLessons({ open, onClose, onAdded }: { open: boolean; onClose:
         <p className="mt-3 px-1 text-subhead leading-snug text-label2">
           {phone ? `Your computer does the importing, and you can check the song here after.${signedIn ? '' : ' Sign in so your computer gets the link.'}` : 'Works best with lessons that show the chords on screen. It takes minutes, and you can leave while it works.'}
         </p>
-        {!connected() && (
-          <p className="mt-2 px-1 text-subhead leading-snug text-label2">
-            {phone ? 'First time? Open Arpely on your computer too. It will ask you to install a free app.' : 'The first time, you also install a free app and connect an AI. There is a free one.'}
-          </p>
-        )}
+        {!connected() && <FirstTime onHow={onHow} />}
       </div>
     </Overlay>
   );

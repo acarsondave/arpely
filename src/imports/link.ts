@@ -30,7 +30,7 @@ export class NoHelper extends Error {}
  * `computer` gave the secret, `before` are the ids it had when the helper was installed earlier, and `pairing` is a question
  * still open in its window. `stranger`: the helper found at `port` is another one, so the secret is not for it.
  */
-type Known = { port?: number; stranger?: boolean; secret?: string; computer?: string; before?: string[]; pairing?: string };
+type Known = { /** What importing takes was read here. */ introduced?: boolean; port?: number; stranger?: boolean; secret?: string; computer?: string; before?: string[]; pairing?: string };
 /** Kept here too, so a tab with storage turned off still works until it closes. */
 let held: Known = {};
 export function known(): Known {
