@@ -360,6 +360,7 @@ function NoteStep({ progress, save, onClose }: { progress: Progress; save: Save;
           </div>
         ) : (
           <>
+            <GuitarTag line className="-mt-4 mb-3 justify-center" />
             {/* Keep the letters out of the note box's corner: the 3+3 gives up its column, the electric starts below. */}
             <div className={`relative ${headstock === '3+3' ? 'pr-18' : 'pt-9'}`}>
               <Headstock names={OPEN_NAMES} layout={headstock} lit={lit} dim={dim} desk={false} className={headstock === '3+3' ? 'w-52.5 max-narrow:ml-3 max-narrow:w-44' : 'w-full max-w-88'} />
@@ -373,7 +374,7 @@ function NoteStep({ progress, save, onClose }: { progress: Progress; save: Save;
         )
       }
     >
-      <GuitarTag line className={desk ? '' : 'justify-center'} />
+      {desk && <GuitarTag line />}
       {view === 'blocked' && (
         <ErrLine tip="Allow the microphone in your browser’s site settings, then try again. Carry on sets up without it: drills run on a timer.">
           {state.status === 'denied' ? 'Microphone blocked' : micSentence(state)}
@@ -489,6 +490,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
       }
       stage={
         <div className={desk ? 'p-(--pad-setup-stage)' : ''}>
+          {!desk && <GuitarTag line className="-mt-4 mb-3 justify-center" />}
           <ChordGrid on={chosen} heard={heard} toggle={toggle} desk={desk} />
           <div className={`flex items-center gap-4 text-footnote text-label2 ${desk ? 'mt-5 justify-between border-t border-sep/70 pt-4' : 'mt-3 justify-center'}`} aria-hidden>
             <span className={`flex items-center ${desk ? 'gap-5' : 'gap-4'}`}>
@@ -511,7 +513,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
         </div>
       }
     >
-      <GuitarTag line className={desk ? '' : 'justify-center'} />
+      {desk && <GuitarTag line />}
       {desk && <StartAt at={at} onChange={() => setPicking(true)} desk />}
       {micDown && (
         <ErrLine tone="warn" tip={micSentence(state)}>

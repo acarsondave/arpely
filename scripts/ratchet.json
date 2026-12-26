@@ -352,7 +352,7 @@
     "src/imports/words.ts": 104,
     "src/onboard/ChordGrid.tsx": 31,
     "src/onboard/ModulePicker.tsx": 47,
-    "src/onboard/Onboarding.tsx": 687,
+    "src/onboard/Onboarding.tsx": 689,
     "src/onboard/SignInOffer.test.tsx": 38,
     "src/onboard/SignInOffer.tsx": 98,
     "src/onboard/handover.test.tsx": 51,
