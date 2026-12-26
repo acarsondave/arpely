@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, buttonClass } from '../ui/Button';
 import { ErrLine } from '../ui/ErrLine';
-import { Captions } from '../ui/aiIcons';
-import { ArrowRight, ArrowSquareOut, CircleNotch, Lock, Sparkle } from '../ui/icons';
+import { AnyAi, Captions } from '../ui/aiIcons';
+import { ArrowRight, ArrowSquareOut, CircleNotch, Lock } from '../ui/icons';
 import { Field } from '../ui/parts';
 import { radioKeys } from '../ui/radioKeys';
 import { aiChoices, chooseAi } from './actions';
@@ -131,7 +131,7 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
   const isNew = (a: (typeof AI)[number]) => !offered?.some((o) => o.tested && a.needs.includes(o.choice));
   const allNew = shown.length > 0 && shown.every(isNew);
   const chosen = AI.find((a) => a.id === pick);
-  const To = chosen?.icon ?? Sparkle;
+  const To = chosen?.icon ?? AnyAi;
   return (
     <>
       <div className="mb-4">
@@ -140,7 +140,7 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
           <Still />
           <Captions size={26} />
           <ArrowRight size={18} weight="bold" className="text-tint" />
-          <span className="grid size-11 place-items-center rounded-icon bg-cell2 text-label"><To size={26} /></span>
+          <span className={`grid size-11 place-items-center rounded-icon ${chosen ? 'bg-cell2 text-label' : 'border-2 border-dashed border-label3-graphic'}`}><To size={26} /></span>
         </span>
           {allNew && <span className={BETA}>AI reading is in beta</span>}
         </div>

@@ -24,3 +24,5 @@
 @keyframes journey-take { 0%, 68% { transform: none; } 82% { transform: scale(1.1); } 100% { transform: none; } }
 @keyframes journey-land { from { opacity: 0; transform: translateY(-40%) scale(.92); } }
 @keyframes journey-time { from { transform: scaleX(0); } }
+/* The mouse in a drawing keeps an edge on whatever it lies over. */
+.journey-mouse { filter: drop-shadow(0 0 1px var(--cell)) drop-shadow(0 0 1px var(--cell)); }

@@ -21,9 +21,9 @@ export const Laptop = ({ children, className = '' }: { children?: ReactNode; cla
     </span>
   </div>
 );
-/** A laptop with one small window open on it: something to look for on the real one. */
+/** A laptop with windows open on it: something to look for on the real one. */
 export const Desk = ({ children }: { children: ReactNode }) => (
-  <div aria-hidden>
-    <Screen><div className="grid size-full place-items-center bg-cell2 p-3">{children}</div></Screen>
+  <div aria-hidden className="cursor-default select-none">
+    <Screen><div className="relative size-full bg-cell2">{children}</div></Screen>
   </div>
 );

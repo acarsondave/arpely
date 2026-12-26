@@ -24,7 +24,7 @@ export function browserName({ userAgent: ua }: Pick<Navigator, 'userAgent'> = na
   return /safari\//i.test(ua) ? 'Safari' : 'this browser';
 }
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const FROM = `https://github.com/acarsondave/arpely-helper/releases/download/v${VERSION}/Arpely-Helper-${VERSION}`;
 type Download = { href: string; label: string; megabytes: number };
 const FILES = {
