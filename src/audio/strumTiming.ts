@@ -101,7 +101,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
     if (!graph) return;
     const log = record.start(() => ({ kind: 'strum-timing', targets: [], pool: [], capo: null, bpm: Math.round(60 / beat), settings: { inTimeMs: IN_TIME_MS } }), { key, epoch });
     let hold: ReturnType<typeof setTimeout> | undefined;
-    const stop = runGrid(graph, audioInput.onBlock, grid, { beat, bar: BAR, perClick: 1 }, {
+    const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1 }, {
       tick: (now, latency, click, quiet) => {
         // The last click whose strum, late but in time, would have been reported by now.
         const percent = inTimePercent(tally, Math.floor((now - latency - grid.start - IN_TIME_MS / 1000 - REPORT_SEC) / beat), beat);
@@ -198,7 +198,7 @@ export function useStrumPattern(pattern: StrumPattern, bpm: number, { running, c
     const graph = liveClock();
     if (!graph) return;
     const log = record.start(() => ({ kind: 'strum-pattern', targets: [], pool: [], capo: null, bpm, settings: { pattern: pattern.name, strokes: pattern.strokes.join(''), perClick: pattern.perClick } }), { key, epoch });
-    const stop = runGrid(graph, audioInput.onBlock, grid, { beat, bar, perClick: pattern.perClick }, {
+    const stop = runGrid(graph, audioInput, grid, { beat, bar, perClick: pattern.perClick }, {
       tick: (now, latency, click, quiet) => {
         // The cursor follows the click as it's heard from the speaker; scoring waits for that slot's strum to come back.
         const heardAt = now - (graph.latency() ?? 0) - grid.start;

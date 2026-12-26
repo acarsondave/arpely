@@ -21,10 +21,12 @@ afterEach(() => vi.useRealTimers());
 
 /** Runs a stretch of the grid with `perClick` slots to a click; `heard` collects each strum's slot. */
 function play(grid: Grid, heard: number[], perClick = 2) {
-  let block: (b: Float32Array, rate: number, at: number) => void = () => {};
+  type Listener = (b: Float32Array, rate: number, at: number) => void;
+  // Keeps its listener on itself, as the app's mic does.
+  const mic = { block: (() => {}) as Listener, onBlock(cb: Listener) { this.block = cb; return () => {}; } };
   const graph = { sampleRate: 48000, now: () => now, click: () => () => {}, latency: () => null } as unknown as Graph;
   const slot = (t: number) => Math.round(((t - grid.start) / BEAT) * perClick) + 0; // + 0: no -0
-  const stop = runGrid(graph, (cb) => { block = cb; return () => {}; }, grid, { beat: BEAT, bar: 4, perClick }, {
+  const stop = runGrid(graph, mic, grid, { beat: BEAT, bar: 4, perClick }, {
     strum: (t) => heard.push(slot(t)),
     replace: (all) => heard.splice(0, heard.length, ...all.map(slot)),
     tick: () => {},
@@ -35,7 +37,7 @@ function play(grid: Grid, heard: number[], perClick = 2) {
     const played = grid.start + (at * BEAT) / perClick + off + 0.05;
     to(played + 0.04);
     ear.strums = [played];
-    block(new Float32Array(512), 48000, now);
+    mic.block(new Float32Array(512), 48000, now);
   };
   return { to, strum, stop };
 }

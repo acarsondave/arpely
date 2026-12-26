@@ -48,7 +48,7 @@ function standing({ t, stretch }: Raw, latency: number, { beat, perClick }: Metr
  */
 export function runGrid(
   graph: Graph,
-  onBlock: typeof audioInput.onBlock,
+  mic: Pick<typeof audioInput, 'onBlock'>,
   grid: Grid,
   metre: Metre,
   on: { strum: (heard: number) => void; replace: (heard: number[]) => void; tick: (now: number, latency: number, click: ClickState, quietMs: number) => void },
@@ -96,7 +96,7 @@ export function runGrid(
   const scheduler = setInterval(book, TICK_MS);
   book();
 
-  const stop = onBlock((block, _rate, at) => {
+  const stop = mic.onBlock((block, _rate, at) => {
     ears.click.push(block, at);
     const now = latency();
     // outputLatency can drift by fractions of a ms; only a real change places the take again.
