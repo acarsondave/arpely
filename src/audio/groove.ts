@@ -44,8 +44,8 @@ export class ClickEar {
   private readonly window: number;
   private readonly kernel: Complex;
   private pending: { sample: number; samples: Float32Array }[] = [];
-  /** Unit phasors of each heard click's match, per lag. */
-  private heard: Complex[] = [];
+  /** Each heard click's match, per lag: its phase alone, and its size against the same click's other lags. */
+  private heard: { phase: Complex; size: Float32Array }[] = [];
   /** The lag that cleared HEARD_Z last time and how many evaluations in a row it has held. */
   private streak: { lag: number; n: number } | null = null;
 
@@ -89,7 +89,7 @@ export class ClickEar {
       if (sample + this.window <= end) done++;
     }
     if (!done) return;
-    for (const { samples } of this.pending.slice(0, done)) this.heard.push(phases(match(baseband(samples, this.sampleRate), this.kernel)));
+    for (const { samples } of this.pending.slice(0, done)) this.heard.push(split(match(baseband(samples, this.sampleRate), this.kernel)));
     this.pending = this.pending.slice(done);
     this.heard = this.heard.slice(-KEEP);
     this.clicks += done;
@@ -98,29 +98,39 @@ export class ClickEar {
     if (this.streak && this.streak.n >= CONFIRM) this.latency = (this.streak.lag * DECIMATE) / this.sampleRate;
   }
 
-  /** The lag bin the heard clicks agree on, or null while none clears HEARD_Z. */
+  /**
+   * The lag bin the heard clicks agree on, or null while none clears HEARD_Z. A click matches itself with a
+   * steady phase wherever it overlaps its own shape, tens of ms either side, so agreement alone can't say
+   * where in there the click is: of the lags that clear, the one where the matches add up strongest is it.
+   */
   private find(): number | null {
-    const lags = this.heard[0]?.re.length ?? 0;
+    const lags = this.heard[0]?.phase.re.length ?? 0;
     let best = 0;
-    let at = 0;
+    let at: number | null = null;
     for (let l = 0; l < lags; l++) {
       let re = 0;
       let im = 0;
       let power = 0;
-      for (const h of this.heard) {
-        const r = h.re[l] ?? 0;
-        const i = h.im[l] ?? 0;
+      let sumRe = 0;
+      let sumIm = 0;
+      for (const { phase, size } of this.heard) {
+        const r = phase.re[l] ?? 0;
+        const i = phase.im[l] ?? 0;
+        const s = size[l] ?? 0;
         re += r;
         im += i;
         power += r * r + i * i;
+        sumRe += r * s;
+        sumIm += i * s;
       }
-      const z = power ? (re * re + im * im) / power : 0;
-      if (z > best) {
-        best = z;
+      if (!power || (re * re + im * im) / power < HEARD_Z) continue;
+      const strength = sumRe * sumRe + sumIm * sumIm;
+      if (strength > best) {
+        best = strength;
         at = l;
       }
     }
-    return best >= HEARD_Z ? at : null;
+    return at;
   }
 }
 
@@ -161,14 +171,20 @@ function match(x: Complex, k: Complex): Complex {
   return { re, im };
 }
 
-/** Each value scaled to length 1: only its phase is kept, so a loud strum counts no more than room noise. */
-function phases(x: Complex): Complex {
-  for (let l = 0; l < x.re.length; l++) {
-    const m = Math.hypot(x.re[l] ?? 0, x.im[l] ?? 0) || 1;
+/**
+ * The match as phase and size. Phases are scaled to length 1, and sizes to the click's own mean, so a loud strum
+ * counts no more than room noise.
+ */
+function split(x: Complex): { phase: Complex; size: Float32Array } {
+  const size = x.re.map((re, l) => Math.hypot(re, x.im[l] ?? 0));
+  const mean = size.reduce((a, b) => a + b, 0) / size.length || 1;
+  for (let l = 0; l < size.length; l++) {
+    const m = size[l] || 1;
     x.re[l] = (x.re[l] ?? 0) / m;
     x.im[l] = (x.im[l] ?? 0) / m;
+    size[l] = m / mean;
   }
-  return x;
+  return { phase: x, size };
 }
 
 /**
@@ -204,12 +220,32 @@ export function place(t: number, start: number, step: number) {
 export type TimingTally = {
   /** Offset of the strum nearest each click, in ms, by click: negative is ahead. */
   hits: Map<number, number>;
+  /** Every strum's offset from its click, in ms. */
+  offsets: number[];
 };
+
+/**
+ * How much of the in-time strums to credit, 0 to 1. Sound that ignores the click, like someone talking, spreads
+ * evenly round it, so some always lands in time: 60 ms of every step is luck. Such a take earns nothing. One
+ * with clearly more in time than luck gives keeps it all, and so does one that gathers anywhere against the
+ * click, however late: that is playing along. `step` is in seconds.
+ */
+export function beyondLuck(offsets: readonly number[], step: number): number {
+  const n = offsets.length;
+  if (!n) return 1;
+  const luck = (2 * IN_TIME_MS) / (step * 1000);
+  const inTime = offsets.filter((ms) => Math.abs(ms) <= IN_TIME_MS).length / n;
+  // The offsets as directions round one step: their mean is long when they agree and near 0 when they spread evenly.
+  const turn = (2 * Math.PI) / (step * 1000);
+  const gathered = Math.hypot(offsets.reduce((a, ms) => a + Math.cos(turn * ms), 0), offsets.reduce((a, ms) => a + Math.sin(turn * ms), 0)) / n;
+  return Math.min(1, Math.max(0, (inTime / luck - 1) * 2, (gathered - 0.2) * 5));
+}
 
 /** Adds a strum (context time, latency taken off) to the take; the one nearest its click wins. */
 export function tallyStrum(tally: TimingTally, t: number, start: number, beat: number) {
   const { index, ms } = place(t, start, beat);
   if (index < 0) return;
+  tally.offsets.push(ms);
   const had = tally.hits.get(index);
   if (had === undefined || Math.abs(ms) < Math.abs(had)) tally.hits.set(index, ms);
 }
@@ -219,14 +255,14 @@ export const MIN_STRUMS = 8;
 
 /**
  * Percent of clicks met in time, from the first strum heard to the last click: a skipped click is not
- * in time. Null when too few strums were heard to say.
+ * in time. Null when too few strums were heard to say. `beat` is a click in seconds.
  */
-export function inTimePercent(tally: TimingTally, lastClick: number): number | null {
+export function inTimePercent(tally: TimingTally, lastClick: number, beat: number): number | null {
   if (tally.hits.size < MIN_STRUMS) return null;
   const heard = [...tally.hits.keys()];
   // A strum counts as soon as it is heard, which can be before its click is `lastClick`: its click counts with it.
   const clicks = Math.max(lastClick, ...heard) - Math.min(...heard) + 1;
   let ok = 0;
   for (const ms of tally.hits.values()) if (Math.abs(ms) <= IN_TIME_MS) ok++;
-  return Math.round((100 * ok) / clicks);
+  return Math.round((100 * ok * beyondLuck(tally.offsets, beat)) / clicks);
 }

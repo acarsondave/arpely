@@ -1,4 +1,4 @@
-import { IN_TIME_MS, MIN_STRUMS, place } from './groove';
+import { IN_TIME_MS, MIN_STRUMS, beyondLuck, place } from './groove';
 
 type Stroke = 'down' | 'up' | 'rest';
 
@@ -56,14 +56,17 @@ export type PatternTally = {
   hits: Map<number, number>;
   /** Slots that should rest but got a strum. */
   extras: Set<number>;
+  /** Every strum's offset from its slot, in ms. */
+  offsets: number[];
 };
 
-export const newPatternTally = (): PatternTally => ({ hits: new Map(), extras: new Set() });
+export const newPatternTally = (): PatternTally => ({ hits: new Map(), extras: new Set(), offsets: [] });
 
 /** Adds a strum (context time, latency taken off) to the take; the one nearest its slot wins. */
 export function tallyPatternStrum(tally: PatternTally, pattern: StrumPattern, t: number, start: number, beat: number) {
   const { index, ms } = place(t, start, beat / pattern.perClick);
   if (index < 0) return;
+  tally.offsets.push(ms);
   if (pattern.strokes[index % pattern.strokes.length] === 'rest') {
     tally.extras.add(index);
     return;
@@ -74,7 +77,7 @@ export function tallyPatternStrum(tally: PatternTally, pattern: StrumPattern, t:
 
 /** Up slots that must have passed before the take can say the ups are too quiet: two bars of old faithful. */
 const QUIET_UP_SLOTS = 6;
-/** Ups heard below this share, while the downs are heard, means the mic isn't hearing them. */
+/** The downs are heard and all other strums, wherever they landed, are fewer than this share of the ups: the mic isn't hearing the ups. */
 const QUIET_UP_SHARE = 0.25;
 const HEARD_DOWN_SHARE = 0.6;
 
@@ -87,12 +90,12 @@ export type PatternScore = {
 
 /**
  * Scores the take from the first strum heard to `lastSlot`, the last slot already played. A stroke
- * with no strum is not in time; a strum where the pattern rests is a stroke too many.
+ * with no strum is not in time; a strum where the pattern rests is a stroke too many. `step` is a slot in seconds.
  */
-export function patternScore(tally: PatternTally, pattern: StrumPattern, lastSlot: number): PatternScore {
+export function patternScore(tally: PatternTally, pattern: StrumPattern, lastSlot: number, step: number): PatternScore {
   if (!tally.hits.size) return { percent: null, quietUp: false };
   const first = Math.min(...tally.hits.keys(), ...tally.extras);
-  let downs = 0, ups = 0, heardDowns = 0, heardUps = 0, ok = 0;
+  let downs = 0, ups = 0, heardDowns = 0, ok = 0;
   for (let i = first; i <= lastSlot; i++) {
     const stroke = pattern.strokes[i % pattern.strokes.length];
     if (stroke === 'rest') continue;
@@ -101,11 +104,10 @@ export function patternScore(tally: PatternTally, pattern: StrumPattern, lastSlo
     else ups++;
     if (ms === undefined) continue;
     if (stroke === 'down') heardDowns++;
-    else heardUps++;
     if (Math.abs(ms) <= IN_TIME_MS) ok++;
   }
-  const quietUp = ups >= QUIET_UP_SLOTS && heardUps / ups < QUIET_UP_SHARE && downs > 0 && heardDowns / downs >= HEARD_DOWN_SHARE;
+  const quietUp = ups >= QUIET_UP_SLOTS && (tally.offsets.length - heardDowns) / ups < QUIET_UP_SHARE && downs > 0 && heardDowns / downs >= HEARD_DOWN_SHARE;
   const strokes = downs + ups + [...tally.extras].filter((i) => i <= lastSlot).length;
-  const percent = tally.hits.size < MIN_STRUMS || !strokes ? null : Math.round((100 * ok) / strokes);
+  const percent = tally.hits.size < MIN_STRUMS || !strokes ? null : Math.round((100 * ok * beyondLuck(tally.offsets, step)) / strokes);
   return { percent, quietUp };
 }
