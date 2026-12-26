@@ -96,7 +96,7 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
       <div className={`mx-auto w-full max-w-(--result-w) min-h-0 flex-1 ${sideways ? 'grid grid-cols-[2fr_3fr] content-center items-start gap-x-6' : 'flex flex-col justify-center gap-6'}`}>
         <div className="flex flex-col items-center gap-2 text-center">
           <span className={`glyph-song ${sideways ? '[--glyph-song:var(--glyph-note)]' : ''} grid h-[0.86em] place-items-center`}>{state === 'ok' ? <Check size={sideways ? 80 : 96} weight="bold" className="fx-pop text-ok" aria-hidden /> : names[lead]?.chip}</span>
-          <span className="text-title3 font-semibold text-label2">{state === 'listen' ? `Play the ${said} string` : state === 'off' ? offWords(leadCents) : 'In tune'}</span>
+          <span className="text-title3 font-semibold text-label2 flat-phone:text-subhead">{state === 'listen' ? `Play the ${said} string` : state === 'off' ? offWords(leadCents) : 'In tune'}</span>
           {/* Held while empty, as the meter below is, so listening, off and in tune line up. A failed save hangs in the same gap, clear of the strings and buttons. */}
           <span className="relative min-h-lh w-full text-footnote">
             {(far !== null || (hint && !note)) && <span className={far !== null ? 'fx-pop inline-block font-semibold text-tint-text' : 'text-label2'} aria-hidden>{[far !== null && `Hearing ${noteName(far)}`, hint].filter(Boolean).join('. ')}</span>}
