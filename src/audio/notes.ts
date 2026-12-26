@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { checkSungInterval, NoteListener } from 'ear-engine';
 import { getPref } from '../store/prefs';
 import { audioInput, inputScript } from './browser';
@@ -55,8 +56,7 @@ export function useSungNotes(listening: boolean, after: number, onSung: (midi: n
       // Quarter-tone steps: the bar moves when the voice does, not on every frame's wobble.
       const shown = frame.midiFloat !== null && frame.confidence >= VOICE.minConfidence ? Math.round(frame.midiFloat * 4) / 4 : null;
       setNow((n) => (n === shown ? n : shown));
-      const sung = own.pass(frame, listener.push(frame), listener.ringing);
-      if (sung !== null) latest.current(sung);
+      for (const sung of own.pass(frame, listener.push(frame), listener.ringing)) latest.current(sung);
     });
     return stop;
   }, [listening, after]);
@@ -71,14 +71,14 @@ export function useSungNotes(listening: boolean, after: number, onSung: (midi: n
  * against the click or other notes, never against the wall clock). The latest callback is always the one called.
  *
  * `after` hears held pitches instead of plucks, so a note that already rang counts too, but not the app's own: it is the
- * note the app played last. Only Play it back needs that: a first note played just before the turn counts there (docs/DECISIONS.md).
+ * note the app played last, and `first` the one the player starts on. Only Play it back needs that: a first note played just before the turn counts there (docs/DECISIONS.md).
  *
  * Returns how far the plucks have been listened to, in seconds on the context clock: a busy page gets the sound late, and
  * a note after that point may still be coming. Infinity until there is sound to go by.
  *
  * With a capo on, a note is the one its fret makes counted from the capo, as in a tab: the drills ask in frets.
  */
-export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after }: { after?: number } = {}): () => number {
+export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after, first }: { after?: number; first?: number } = {}): () => number {
   const latest = useRef(onNote);
   const heardTo = useRef(Infinity);
   const [readHeardTo] = useState(() => () => heardTo.current);
@@ -100,10 +100,11 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       if (left) return;
       if (after !== undefined) {
         const listener = new HeldNoteListener();
-        const own = new OwnNote(after + capo);
+        const own = new OwnNote(after + capo, first === after);
         stop = audioInput.onPitch((frame) => {
-          const midi = own.pass(frame, listener.push(frame), listener.ringing);
-          if (midi !== null) latest.current(midi - capo, listener.cents, frame.time);
+          const heard = own.pass(frame, listener.push(frame), listener.ringing);
+          // Two can come at once, and the drill has to have taken the first to judge the second.
+          for (const midi of heard) flushSync(() => latest.current(midi - capo, midi === heard.at(-1) ? listener.cents : 0, frame.time));
         });
         return;
       }
@@ -122,6 +123,6 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       stop?.();
       heardTo.current = Infinity;
     };
-  }, [listening, after]);
+  }, [listening, after, first]);
   return readHeardTo;
 }

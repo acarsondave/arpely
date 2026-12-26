@@ -22,8 +22,8 @@ const begun = new Promise<AudioContext>((ok) => (begin = ok));
 /** A resume() still settling: Safari starts the context a beat after the touch that asked, over a second on a busy device. */
 let resuming = false;
 let givingUp: ReturnType<typeof setTimeout> | undefined;
-/** What's playing, and until when on the context's clock (Infinity for a sample, which ends when it ends). */
-let playing: { gain: GainNode; sources: AudioBufferSourceNode[]; until: number } | null = null;
+/** What's playing, from and until when on the context's clock (no start before it is scheduled, no end for a sample). */
+let playing: { gain: GainNode; sources: AudioBufferSourceNode[]; from: number; until: number } | null = null;
 /** A voice change that landed mid-line: applied once the line is over, so it never cuts one off. */
 let held = false;
 const recent = new Map<string, number[]>();
@@ -193,7 +193,7 @@ export function previewVoice(dir: string, name: string, stored: boolean, done: (
   if (!c) return done();
   const gain = c.createGain();
   gain.connect(c.destination);
-  const mine = { gain, sources: [] as AudioBufferSourceNode[], until: Infinity };
+  const mine = { gain, sources: [] as AudioBufferSourceNode[], from: Infinity, until: Infinity };
   playing = mine;
   // A sample that ends by itself rests the audio (Settings has no session to end it); one stopped is rested by
   // whoever stopped it, so a late end never suspends what came after.
@@ -212,7 +212,7 @@ export function previewVoice(dir: string, name: string, stored: boolean, done: (
       src.buffer = buffer;
       src.connect(gain);
       src.onended = end;
-      src.start();
+      src.start((mine.from = c.currentTime));
       mine.sources.push(src);
     })
     .catch((err: unknown) => {
@@ -239,7 +239,7 @@ export function sleepCoach() {
 /** Stops anything the coach is saying, with a short fade. */
 export function stopCoach() {
   if (!playing || !ctx) return;
-  if (speaking()) cutShort(ctx.outputLatency);
+  if (speaking() && ctx.currentTime >= playing.from) cutShort(ctx.outputLatency);
   const { gain, sources } = playing;
   playing = null;
   gain.gain.setTargetAtTime(0, ctx.currentTime, FADE_SEC / 3);
@@ -273,7 +273,7 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
   gain.connect(c.destination);
   const grace = Math.max(GRACE_MS, Math.min(LATE_MS, room - total), late ? Math.min(WAIT_MS, total - LEAD_MS - BETWEEN_MS) : 0);
   // Until it loads, counts how late it may be (the pause after it covers the usual grace), so a voice change can't cut a line still on its way.
-  const mine = { gain, sources: [] as AudioBufferSourceNode[], until: c.currentTime + (total + grace - GRACE_MS) / 1000 };
+  const mine = { gain, sources: [] as AudioBufferSourceNode[], from: Infinity, until: c.currentTime + (total + grace - GRACE_MS) / 1000 };
   playing = mine;
   // A change held through what this line cut short waits for this line too: following it now would mean silence
   // while the new voice's line list loads. A sample had no end to wait for, so the wait is set again here.
@@ -294,7 +294,7 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
     }
     // A line that failed to load leaves its slot silent; the others keep theirs.
     let at = c.currentTime + Math.max(0, -over) / 1000;
-    mine.until = at + (total - LEAD_MS) / 1000;
+    mine.until = (mine.from = at) + (total - LEAD_MS) / 1000;
     if (held) hold(); // Its end is known now: don't wait out the longer guess.
     if (over > 0) late?.(over);
     loaded.forEach((r, i) => {

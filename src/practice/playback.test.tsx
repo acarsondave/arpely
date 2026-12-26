@@ -7,11 +7,11 @@ import { PlayBack } from './PlayBack';
 import { fingering } from '../drills/playbackQuiz';
 import { noteName, stringName } from '../drills/finderQuiz';
 
-// The drill's ears and voice, driven by the test: the phrase it deals, and a note "heard" with its cents.
-const ear = vi.hoisted(() => ({ phrase: [] as readonly number[], hear: undefined as ((midi: number, cents: number) => void) | undefined }));
+// The drill's ears and voice, driven by the test: the phrase it deals, the note it says the app played last, and a note "heard" with its cents.
+const ear = vi.hoisted(() => ({ phrase: [] as readonly number[], after: undefined as number | undefined, hear: undefined as ((midi: number, cents: number) => void) | undefined }));
 vi.mock('../audio/notes', () => ({
   showFixturePhrase: (p: readonly number[]) => void (ear.phrase = p),
-  useHeardNotes: (listening: boolean, onNote: (midi: number, cents: number) => void, { held = false } = {}) => void (ear.hear = listening && held ? onNote : undefined),
+  useHeardNotes: (listening: boolean, onNote: (midi: number, cents: number) => void, { after }: { after?: number } = {}) => void ([ear.after, ear.hear] = [after, listening ? onNote : undefined]),
 }));
 vi.mock('../audio/tones', () => ({ TONE_SEC: 1, warmNotes: () => undefined, playNotes: () => Promise.resolve({ stop: () => undefined }) }));
 vi.mock('../audio/drillRecord', () => {
@@ -35,7 +35,7 @@ const press = (name: string) => {
   if (!b) throw new Error(`no ${name} button`);
   act(() => b.click());
 };
-const hear = (midi: number, cents = 0) => act(() => ear.hear?.(midi, cents));
+const hear = (midi: number, cents = 0) => act(() => (ear.after === ear.phrase.at(-1) ? ear.hear?.(midi, cents) : undefined));
 /** Lets the phrase play out, so it's the player's turn. */
 const yourTurn = async () => {
   await act(async () => {

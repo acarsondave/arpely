@@ -11,11 +11,11 @@ afterEach(() => void vi.useRealTimers());
 it('keeps the mic deaf until a line cut short has left the room, and no longer', () => {
   expect(tail.inTail(5, 5)).toBe(false);
   tail.cutShort();
-  expect([tail.inTail(5, 5), tail.inTail(5.39, 5.39), tail.inTail(5.41, 5)]).toEqual([true, true, false]);
-  vi.advanceTimersByTime(410);
-  expect(tail.inTail(5.41, 5.41)).toBe(false);
+  expect([tail.inTail(5, 5), tail.inTail(5.49, 5.49), tail.inTail(5.51, 5)]).toEqual([true, true, false]);
+  vi.advanceTimersByTime(510);
+  expect(tail.inTail(5.51, 5.51)).toBe(false);
   // Sound a busy page is handed late is judged by when the mic took it in.
-  expect(tail.inTail(5.2, 5.41)).toBe(true);
+  expect(tail.inTail(5.2, 5.51)).toBe(true);
 });
 
 it('waits longer for a speaker that says it is slower, and a second cut never shortens it', () => {

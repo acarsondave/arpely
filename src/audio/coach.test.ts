@@ -90,9 +90,7 @@ async function ready() {
   await Promise.resolve();
   return coach;
 }
-const flush = async () => {
-  for (let i = 0; i < 10; i++) await Promise.resolve();
-};
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 
 describe('coach voice', () => {
   it('stays quiet until a touch unlocks audio', async () => {
@@ -253,6 +251,7 @@ describe('coach voice', () => {
     expect([FakeContext.last.started.length, inTail(0, 0)]).toEqual([0, false]);
     coach.say(['rest']);
     await flush();
+    FakeContext.last.currentTime += 1; // Past the lead: the line can be heard.
     coach.stopCoach();
     expect([(FakeContext.last.started[0]?.stoppedAt ?? 0) > 0, inTail(0, 0)]).toEqual([true, true]);
   });
