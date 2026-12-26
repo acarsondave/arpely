@@ -34,14 +34,19 @@ const FILES = {
   linux: { href: `${FROM}-linux-x64.AppImage`, label: 'Linux', megabytes: 407 },
 } satisfies Record<string, Download>;
 
-type WithHints = Navigator & { userAgentData?: { getHighEntropyValues(of: string[]): Promise<{ architecture?: string }> } };
+type Hints = { architecture?: string; platformVersion?: string };
+type WithHints = Navigator & { userAgentData?: { getHighEntropyValues(of: (keyof Hints)[]): Promise<Hints> } };
+const hint = async (nav: WithHints, of: keyof Hints) => (await nav.userAgentData?.getHighEntropyValues([of]).catch(() => null))?.[of];
 /** The right file first. On a Mac whose browser doesn't say which chip it has, there are two to pick from. */
 export async function downloads(on: Device = device(), nav: WithHints = navigator): Promise<Download[]> {
   if (on === 'windows' || on === 'linux') return [FILES[on]];
   if (on !== 'mac') return [];
-  const { architecture } = (await nav.userAgentData?.getHighEntropyValues(['architecture']).catch(() => null)) ?? {};
+  const architecture = await hint(nav, 'architecture');
   return architecture === 'arm' ? [FILES.apple] : architecture === 'x86' ? [FILES.intel] : [FILES.apple, FILES.intel];
 }
+
+/** Up to macOS 14, Control-click opens an app from an unknown maker. A browser that doesn't say which macOS it is on (Firefox) counts as newer: that way works on both. */
+export const opensByControlClick = async (nav: WithHints = navigator) => parseInt((await hint(nav, 'platformVersion')) ?? '') < 15;
 
 /** Starts the helper when it is installed but closed. */
 export const OPEN_HELPER = 'arpely-helper://open';

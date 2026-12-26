@@ -44,6 +44,25 @@ it('goes on to the warning the download brings, and starts there on the next vis
   expect(dialog()?.querySelector('[role=img]')).toBeNull();
 });
 
+const NEWER = ['Open the zip, drag to Applications', 'Open it, press Done. Not Move to Trash.', 'In System Settings, Open Anyway', 'Open Anyway again'];
+it.each([
+  ['15.8.3', NEWER],
+  [undefined, NEWER],
+  ['14.7', ['Open the zip', 'Drag to Applications', 'Control-click it, press Open', 'Press Open']],
+])('says what a Mac on macOS %s asks', async (platformVersion, steps) => {
+  on('mac');
+  Object.defineProperty(navigator, 'userAgentData', { value: { getHighEntropyValues: async () => ({ architecture: 'arm', platformVersion }) }, configurable: true });
+  try {
+    await setup();
+    await download();
+    const said = [...(dialog()?.querySelectorAll('li') ?? [])].map((li) => li.lastElementChild?.textContent.replace(/^\d/, '') ?? '');
+    expect(said).toHaveLength(steps.length);
+    steps.forEach((step, i) => expect(said[i]).toContain(step));
+  } finally {
+    Reflect.deleteProperty(navigator, 'userAgentData');
+  }
+});
+
 it('never shows the introduction to someone already connected', async () => {
   letIn('secret', 'pc');
   expect(connected()).toBe(true);
