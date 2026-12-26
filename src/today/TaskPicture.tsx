@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useSavedPatterns } from '../app/strumPatterns';
-import { parseStrum, patternOf, type StrumPattern } from '../audio/pattern';
+import { patternOf, type StrumPattern } from '../audio/pattern';
 import { asQuizStanding, levelOf, typeOf, type QuizKind } from '../drills/chordQuiz';
 import { EAR_START, INTERVALS, type Way } from '../drills/earQuiz';
 import { asLadder, noteName, positions, RUNGS, type Rung } from '../drills/finderQuiz';
@@ -155,7 +155,8 @@ function DiagramRows({ names, numbered }: { names: readonly string[]; numbered?:
 
 /** Strum timing is one down strum on every click (Timing.tsx). */
 const ON_THE_BEAT: StrumPattern = { name: 'One bar', strokes: ['down', 'down', 'down', 'down'], counts: ['1', '2', '3', '4'], perClick: 1, group: 4 };
-const ALTERNATE = parseStrum('Alternate picking', 'DUDUDUDU');
+/** Alternate picking is one pick on every click, down then up. */
+const ALTERNATE: StrumPattern = { ...ON_THE_BEAT, name: 'Alternate picking', strokes: ['down', 'up', 'down', 'up'] };
 
 function Strum({ task }: { task: Task }) {
   const saved = useSavedPatterns();

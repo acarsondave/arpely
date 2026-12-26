@@ -8,6 +8,7 @@ import type { Meta } from '../store/model';
 import { catchUp } from './legacyCatchUp';
 import { cursorOf, NOTHING_SEEN, sawNothing } from './legacyCursor';
 import { mergeCursor, rewound, upToDate } from './legacySeen';
+import { scoreRepairs } from './legacyScores';
 import { strumRepairs } from './legacyStrums';
 import { fromLegacy, type LegacyReport } from './legacy';
 import { recordIn, type RemoteDoc } from './upload';
@@ -21,6 +22,9 @@ const CURSOR = 'meta:legacy';
 /** Whether an account record shows the account has moved. A cursor that saw nothing doesn't: catching up leaves
     one where there was no Daily Fret practice yet. */
 const showsMoved = (id: string, value: string) => id !== CURSOR || !sawNothing(recordIn({ store: 'meta', key: 'legacy', value }) as Meta['legacy'] | undefined);
+
+/** What this conversion leaves nothing of to repair. */
+const REPAIRED = { strums: true, scores: true } as const;
 
 /**
  * On sign-in, before sync starts: an account with Arpely records has already moved (or never had Daily
@@ -45,7 +49,7 @@ export async function migrateLegacy(fs: Firestore, uid: string, db: () => Promis
   const theirs = (file.stores.prefs?.strumPatterns ?? []) as Pattern[];
   if (theirs.length) file.stores.prefs = { strumPatterns: [...own, ...theirs.filter((p) => !own.some((o) => o.name.toLowerCase() === p.name.toLowerCase()))] };
   accepted(file);
-  file.stores.meta = { ...file.stores.meta, legacy: { ...cursorOf(file, num(old.data().updatedAt) ?? 0), strums: true } };
+  file.stores.meta = { ...file.stores.meta, legacy: { ...cursorOf(file, num(old.data().updatedAt) ?? 0), ...REPAIRED } };
   await importPractice(d, file);
   // The import keeps this device's prefs whole (they carry no timestamp): write the merged list after it.
   const merged = file.stores.prefs?.strumPatterns;
@@ -97,18 +101,19 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   };
   const now = fromLegacy(old.data(), []).file;
   if (before && upToDate(rewound(before), at, now)) {
-    // A routine deleted over there since is only in the archive, which is read for its strums once.
-    const once = !before.strums;
+    // A routine deleted over there since is only in the archive, which is read for its strums once. Scores are looked
+    // for once too, so one cleared here stays cleared.
+    const once = !before.strums || !before.scores;
     const from = once ? await whole() : now;
     const repairs = async (r: Pick<Reader, 'entries'>) =>
       strumRepairs(from, { routines: await r.entries('routines'), history: await r.entries('history') }, patternsIn(await r.entries('prefs')));
     // Most starts have nothing to repair, and those must not open a write.
     if (!once && (await d.view(['routines', 'history', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
-    const changed = await d.update(['routines', 'history', 'prefs', 'meta'], async (r) => {
+    const changed = await d.update(['days', 'routines', 'history', 'prefs', 'meta'], async (r) => {
       const cursor = (await r.entries('meta')).legacy as Meta['legacy'] | undefined;
       if (!live() || !cursor) return { ops: [], result: 0 };
-      const ops = await repairs(r);
-      return { ops: once ? [...ops, { store: 'meta', key: 'legacy', value: { ...cursor, strums: true } } as Op] : ops, result: ops.length };
+      const ops = [...(await repairs(r)), ...(cursor.scores ? [] : scoreRepairs(from, await r.entries('days')))];
+      return { ops: once ? [...ops, { store: 'meta', key: 'legacy', value: { ...cursor, ...REPAIRED } } as Op] : ops, result: ops.length };
     });
     return { marks: 0, changed };
   }
@@ -127,7 +132,9 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
     if (!live() || upToDate(cursor, at, file)) return { ops: [], result: { marks: 0, changed: 0 } };
     const here = { routines: await r.entries('routines'), history: await r.entries('history'), days: await r.entries('days') };
     const out = catchUp(file, here, cursor, at);
-    const strums = strumRepairs(file, here, patternsIn(await r.entries('prefs')));
-    return { ops: [...out.ops, ...strums, { store: 'meta', key: 'legacy', value: { ...out.cursor, strums: true } } as Op], result: { marks: out.marks, changed: out.ops.length + strums.length } };
+    // The scores go on the days as the catch-up leaves them: a later write of the same day replaces the whole of it.
+    const days = { ...here.days, ...Object.fromEntries(out.ops.flatMap((o) => (o.store === 'days' && 'value' in o ? [[o.key, o.value]] : []))) };
+    const repaired = [...strumRepairs(file, here, patternsIn(await r.entries('prefs'))), ...(cursor?.scores ? [] : scoreRepairs(file, days))];
+    return { ops: [...out.ops, ...repaired, { store: 'meta', key: 'legacy', value: { ...out.cursor, ...REPAIRED } } as Op], result: { marks: out.marks, changed: out.ops.length + repaired.length } };
   });
 }

@@ -125,14 +125,20 @@ function routineOf(raw: unknown, at: number, patterns: Pattern[], skipped: strin
   };
 }
 
+const BY_TEMPO: Partial<Record<DrillKind, string>> = { timing: 'timing:', picking: 'pick:' };
+
 /** A completed task's drill reading, by the keys Daily Fret stored it under (newest scheme first). */
 function readingOf(day: Record<string, unknown>, task: Task | undefined, id: string, aliases: Record<string, unknown>): number | undefined {
   const results = isObj(day.drillResults) ? day.drillResults : {};
   const keys = [id, str(aliases[id])];
   if (task?.chords?.length === 2 && task.drill === 'changes') keys.push(`pair:${[...task.chords].sort().join('|')}`);
-  if (task?.chords?.length && task.drill !== 'changes') keys.push(`pool:${task.chords.join('|')}`);
+  if (task?.chords?.length && task.drill !== 'changes') keys.push(`pool:${[...new Set(task.chords)].sort().join('|')}`);
   for (const k of keys) if (k && num(results[k]) !== undefined) return num(results[k]);
-  return undefined;
+  // The click-led drills are filed by tempo, which the task may have left since: the day's best at any. A 0 there is a
+  // take that couldn't be measured.
+  const start = task && (task.drill === 'pattern' ? task.strum && `pattern:${task.strum}~` : BY_TEMPO[task.drill]);
+  const taken = start ? Object.entries(results).flatMap(([k, v]) => (k.startsWith(start) && num(v) ? [num(v) as number] : [])) : [];
+  return taken.length ? Math.max(...taken) : undefined;
 }
 
 /** The unit Arpely's drill scores in (src/practice: Chords unitOf, the theory drills, strum timing). */
@@ -155,6 +161,7 @@ function unitOf(task: Task): string | null {
     case 'scales':
       return 'notes';
     case 'timing':
+    case 'picking':
     case 'pattern':
       return '%';
     default:

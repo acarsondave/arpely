@@ -17,12 +17,10 @@ import { MetronomeControl, READ_TIMEOUT_MS, useDrillTempo } from './metronome';
 import { useInputState, useMicLease } from '../audio/browser';
 import { micSentence } from '../app/mic';
 import { getPref } from '../store/prefs';
+import { timedTempo } from './tempoKeys';
 
 /** Desktop running-ring sizes by window step (icon rail, full nav, wide, extra wide). */
 const RUN_RING = [320, 320, 400, 460] as const;
-
-/** A timer task names no tempo of its own unless the routine set one: a slow, even pulse to start from. */
-const TIMED_BPM = 60;
 
 /** What the player is looking at: the clock running, held, or the task over (played out, or skipped part-way). */
 type Phase = 'running' | 'paused' | 'ended' | 'skipped' | 'counted';
@@ -57,9 +55,10 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
   const [held, setPhase] = useState<Phase>('running');
   const total = task.seconds;
   const [played, reset] = useStopwatch(held === 'running', total);
-  // Picking and the drills not built yet still want a pulse: the click follows the clock (quiet when held) and
+  // A task on the clock still wants a pulse: the click follows the clock (quiet when held) and
   // remembers the tempo per task. Nothing is scored, so only the player's own steps and a long break move it.
-  const tempo = useDrillTempo(`timed:${task.drill}:${task.title}`, task.tempo ?? TIMED_BPM);
+  const at = timedTempo(task);
+  const tempo = useDrillTempo(at.key, at.start);
   const [take, setTake] = useState(0);
   // Read as each run starts: `kept` also turns true when this run itself counts.
   const [earlier, setEarlier] = useState(kept);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput, inputScript } from './browser';
 import { useDrillRecord } from './drillRecord';
-import { IN_TIME_MS, REPORT_SEC, inTimePercent, tallyStrum, type TimingTally } from './groove';
+import { IN_TIME_MS, PICK_IN_TIME_MS, REPORT_SEC, inTimePercent, tallyStrum, type TimingTally } from './groove';
 import { newPatternTally, patternScore, tallyPatternStrum, type PatternTally, type StrumPattern } from './pattern';
 import { newGrid, runGrid, type ClickState, type Graph, type Grid } from './strumGrid';
 
@@ -68,10 +68,12 @@ export function grooveOf(hits: readonly number[]): { mean: number; spread: numbe
 
 /**
  * Strum timing on the app's mic while `running`: the click at `bpm` (when `clickOn`), each strum scored
- * against the click it was meant for. `epoch` starts a new take (Again, Try again).
+ * against the click it was meant for. `epoch` starts a new take (Again, Try again). `picks`: single
+ * picks on one string instead of strums, which get a wider window.
  */
-export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = false }: { running: boolean; clickOn: boolean; epoch: number; over?: boolean }): StrumTimingView {
+export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = false, picks = false }: { running: boolean; clickOn: boolean; epoch: number; over?: boolean; picks?: boolean }): StrumTimingView {
   const beat = 60 / bpm;
+  const inTimeMs = picks ? PICK_IN_TIME_MS : IN_TIME_MS;
   const key = `${bpm}|${epoch}`;
   const take = useRef<{ grid: Grid; tally: TimingTally } | null>(null);
   const [view, setView] = useTake(key, freshTiming);
@@ -90,7 +92,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
           setTimeout(() => {
             tally.hits.set(i, ms);
             const hits = script.hits.slice(0, i + 1);
-            setView((v) => ({ ...v, hits, clicks: hits.map((_, k) => k), percent: inTimePercent(tally, i, beat), fx: Math.abs(ms) <= IN_TIME_MS ? 'heard' : 'listening', beat: v.beat + 1, at: i }));
+            setView((v) => ({ ...v, hits, clicks: hits.map((_, k) => k), percent: inTimePercent(tally, i, beat, inTimeMs), fx: Math.abs(ms) <= inTimeMs ? 'heard' : 'listening', beat: v.beat + 1, at: i }));
           }, (i + 1) * SCRIPT_STEP_MS),
         ),
       ];
@@ -99,12 +101,12 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
 
     const graph = liveClock();
     if (!graph) return;
-    const log = record.start(() => ({ kind: 'strum-timing', targets: [], pool: [], capo: null, bpm: Math.round(60 / beat), settings: { inTimeMs: IN_TIME_MS } }), { key, epoch });
+    const log = record.start(() => ({ kind: picks ? 'picking' : 'strum-timing', targets: [], pool: [], capo: null, bpm: Math.round(60 / beat), settings: { inTimeMs } }), { key, epoch });
     let hold: ReturnType<typeof setTimeout> | undefined;
     const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1 }, {
       tick: (now, latency, click, quiet) => {
         // The last click whose strum, late but in time, would have been reported by now.
-        const percent = inTimePercent(tally, Math.floor((now - latency - grid.start - IN_TIME_MS / 1000 - REPORT_SEC) / beat), beat);
+        const percent = inTimePercent(tally, Math.floor((now - latency - grid.start - inTimeMs / 1000 - REPORT_SEC) / beat), beat, inTimeMs);
         // The beat dots follow the click as it's heard from the speaker, like the pattern's cursor.
         const heardAt = now - (graph.latency() ?? 0) - grid.start;
         const at = heardAt < 0 ? -1 : Math.floor(heardAt / beat);
@@ -125,7 +127,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
         log.event({ kind: 'timing', bpm: Math.round(60 / beat), offsetMs: Math.round((since - Math.round(since / beat) * beat) * 1000), scoredMs: ms ?? null });
         if (ms === undefined) return;
         clearTimeout(hold);
-        setView((v) => ({ ...v, ...byClick(tally), fx: Math.abs(ms) <= IN_TIME_MS ? 'heard' : 'listening', beat: v.beat + 1 }));
+        setView((v) => ({ ...v, ...byClick(tally), fx: Math.abs(ms) <= inTimeMs ? 'heard' : 'listening', beat: v.beat + 1 }));
         hold = setTimeout(() => setView((v) => ({ ...v, fx: 'listening' })), HOLD_MS);
       },
     });
@@ -135,7 +137,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
       clearTimeout(hold);
       setView((v) => (v.fx === 'listening' ? v : { ...v, fx: 'listening' }));
     };
-  }, [key, running, clickOn, beat, epoch, setView, record]);
+  }, [key, running, clickOn, beat, epoch, inTimeMs, picks, setView, record]);
 
   return view;
 }

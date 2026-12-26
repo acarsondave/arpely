@@ -21,7 +21,7 @@ const COLUMNS: readonly (readonly Group[])[] = [
     { title: 'Fingers', drills: ['scales', 'spider'] },
   ],
   [
-    { title: 'Rhythm', drills: ['timing', 'pattern'] },
+    { title: 'Rhythm', drills: ['timing', 'pattern', 'picking'] },
     { title: 'Notes and ear', drills: ['finder', 'circle', 'ear'] },
   ],
 ];

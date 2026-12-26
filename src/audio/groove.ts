@@ -4,6 +4,11 @@ import { SampleClock } from './sampleClock';
 
 /** A strum this close to its click counts as in time: the green band on the groove rail. */
 export const IN_TIME_MS = 30;
+/**
+ * A pick on one string gets more room. The pick stops the ringing string before it lets go, and the ear hears either: on
+ * the same note picked again, half a second or more apart, 70% of what it reports is within 30 ms and 95% within 50.
+ */
+export const PICK_IN_TIME_MS = 50;
 /** The longest StrumEar takes to report a strum after it is played (half within 40 ms): until then its click can't be called missed. */
 export const REPORT_SEC = 0.08;
 /** The longest way back from speaker to mic the ear looks for the click: Bluetooth runs to about 250 ms. */
@@ -226,15 +231,15 @@ export type TimingTally = {
 
 /**
  * How much of the in-time strums to credit, 0 to 1. Sound that ignores the click, like someone talking, spreads
- * evenly round it, so some always lands in time: 60 ms of every step is luck. Such a take earns nothing. One
+ * evenly round it, so some always lands in time: 60 ms of every step is luck, or whatever the in-time window is. Such a take earns nothing. One
  * with clearly more in time than luck gives keeps it all, and so does one that gathers anywhere against the
  * click, however late: that is playing along. `step` is in seconds.
  */
-export function beyondLuck(offsets: readonly number[], step: number): number {
+export function beyondLuck(offsets: readonly number[], step: number, inTimeMs = IN_TIME_MS): number {
   const n = offsets.length;
   if (!n) return 1;
-  const luck = (2 * IN_TIME_MS) / (step * 1000);
-  const inTime = offsets.filter((ms) => Math.abs(ms) <= IN_TIME_MS).length / n;
+  const luck = (2 * inTimeMs) / (step * 1000);
+  const inTime = offsets.filter((ms) => Math.abs(ms) <= inTimeMs).length / n;
   // The offsets as directions round one step: their mean is long when they agree and near 0 when they spread evenly.
   const turn = (2 * Math.PI) / (step * 1000);
   const gathered = Math.hypot(offsets.reduce((a, ms) => a + Math.cos(turn * ms), 0), offsets.reduce((a, ms) => a + Math.sin(turn * ms), 0)) / n;
@@ -257,12 +262,12 @@ export const MIN_STRUMS = 8;
  * Percent of clicks met in time, from the first strum heard to the last click: a skipped click is not
  * in time. Null when too few strums were heard to say. `beat` is a click in seconds.
  */
-export function inTimePercent(tally: TimingTally, lastClick: number, beat: number): number | null {
+export function inTimePercent(tally: TimingTally, lastClick: number, beat: number, inTimeMs = IN_TIME_MS): number | null {
   if (tally.hits.size < MIN_STRUMS) return null;
   const heard = [...tally.hits.keys()];
   // A strum counts as soon as it is heard, which can be before its click is `lastClick`: its click counts with it.
   const clicks = Math.max(lastClick, ...heard) - Math.min(...heard) + 1;
   let ok = 0;
-  for (const ms of tally.hits.values()) if (Math.abs(ms) <= IN_TIME_MS) ok++;
-  return Math.round((100 * ok * beyondLuck(tally.offsets, beat)) / clicks);
+  for (const ms of tally.hits.values()) if (Math.abs(ms) <= inTimeMs) ok++;
+  return Math.round((100 * ok * beyondLuck(tally.offsets, beat, inTimeMs)) / clicks);
 }
