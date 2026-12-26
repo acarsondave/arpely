@@ -9,16 +9,17 @@ import { Desk } from './Laptop';
    or people press the drawing and wait: no button has the app's colour, the windows are flat and lie askew, and a drawn mouse is
    already on the one to press. */
 
-const Press = ({ children }: { children: ReactNode }) => (
+/** `word`: the mouse keeps clear of the letters. Under an icon there is a name to keep clear of instead. */
+const Press = ({ word = false, children }: { word?: boolean; children: ReactNode }) => (
   <span className="relative w-fit">
     {children}
-    <Mouse size={30} weight="fill" className="journey-mouse absolute top-3/4 left-4/5 text-label" />
+    <Mouse size={30} weight="fill" className={`journey-mouse absolute text-label ${word ? 'top-3/4 left-4/5' : 'top-3/5 left-3/4'}`} />
   </span>
 );
 /** A button in a drawn window. `press`: the one to look for. */
 const Key = ({ press = false, children }: { press?: boolean; children: ReactNode }) => {
   const key = <span className={`block rounded-lg border px-2 py-0.5 text-caption font-semibold whitespace-nowrap ${press ? 'border-label text-label' : 'border-sep text-label2'}`}>{children}</span>;
-  return press ? <Press>{key}</Press> : key;
+  return press ? <Press word>{key}</Press> : key;
 };
 const Lines = () => <span className="grid w-full gap-1.5">{['w-full', 'w-3/5'].map((w) => <span key={w} className={`h-1.5 rounded-full bg-cell2 ${w}`} />)}</span>;
 const Window = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
@@ -40,8 +41,8 @@ type Step = { say: string; hear?: string; draw: ReactNode };
 const STEPS: Record<'windows' | 'mac' | 'linux', readonly Step[]> = {
   windows: [
     { say: 'Open the download', draw: <App name="Arpely-Helper.exe" /> },
-    { say: 'Press More info', draw: <Blue><Press><span className="underline underline-offset-2">More info</span></Press></Blue> },
-    { say: 'Press Run anyway', draw: <Blue><span className="self-end"><Press><span className="block rounded-micro border border-(--on-video) px-2 py-0.5">Run anyway</span></Press></span></Blue> },
+    { say: 'Press More info', draw: <Blue><Press word><span className="underline underline-offset-2">More info</span></Press></Blue> },
+    { say: 'Press Run anyway', draw: <Blue><span className="self-end"><Press word><span className="block rounded-micro border border-(--on-video) px-2 py-0.5">Run anyway</span></Press></span></Blue> },
     { say: 'Press Finish', draw: <Asked><Key press>Finish</Key></Asked> },
   ],
   mac: [
