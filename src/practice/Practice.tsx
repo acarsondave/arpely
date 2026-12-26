@@ -26,7 +26,7 @@ import { PLAYBACK_UNIT, PlayBack } from './PlayBack';
 import { asStanding } from '../drills/playbackQuiz';
 import { EarQuiz, QUIZ_UNIT } from './EarQuiz';
 import { asQuizStanding } from '../drills/chordQuiz';
-import { useCapo } from '../app/utilities';
+import { useGuitarPitch } from '../app/guitarPitch';
 import { Empty, Intro, Resume, Rest, Summary } from './Coach';
 import { CoachBar, type SessionBar, type Voice } from './coachBar';
 import { DrillLoading, Rail } from './sessionFrame';
@@ -174,7 +174,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
   useCoach(stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello);
-  const capo = useCapo();
+  const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
   // summary's streak counts its days. Read once only: a ready library already hears other tabs' writes.
   useEffect(() => {
@@ -504,7 +504,7 @@ function Session({ plan }: { plan: SessionPlan }) {
         onStanding={(s) => void library.setQuiz(kind, s).catch(noteSave)}
         known={knownChordsOf(lib)}
         byEar={byEar}
-        capo={capo}
+        pitch={pitch}
         {...frame}
         last={kept.last}
         best={kept.best}

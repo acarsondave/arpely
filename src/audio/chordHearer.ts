@@ -3,13 +3,12 @@ import { accepted } from './accepted';
 import type { Level } from './diagnostics';
 import type { Heard } from './heard';
 import { HeldRing } from './heldRing';
+import type { Lows } from './lows';
 import { tonesOnly, type Near } from './nearStrum';
 import { RIVALS, rival } from './rivals';
+import { REF_DEFAULT } from './tunings';
 
 export type { Heard } from './heard';
-
-/** How far ear-engine has turned one microphone's lows down, dB. Whoever listens next starts from it, and keeps it up to date. */
-export type Lows = { db: number };
 
 /** How long a settled onset is remembered: longer than any strum's run of windows. */
 const SETTLED_SEC = 10;
@@ -33,6 +32,7 @@ export class ChordHearer {
   private listener: StrumListener | null = null;
   private rate = 0;
   private readonly lowsOf: () => Lows;
+  private readonly scale: number;
   private startedFrom: Lows | null = null;
   private readonly open = new Map<number, Open>();
   private readonly held = new HeldRing();
@@ -48,16 +48,19 @@ export class ChordHearer {
   /** What the last hear() dropped for the diagnostics file: strums without a verdict for every candidate, and ringing chords misread from a new strum's start. */
   unsettled: Heard[] = [];
 
-  /** `lowsOf` says what is known of the microphone, asked at every block; left out, this starts from nothing. */
-  constructor(names: readonly string[], capo = 0, lowsOf = (): Lows => ({ db: 0 })) {
-    this.names = names;
-    this.lowsOf = lowsOf;
+  /**
+   * `lowsOf` says what is known of the microphone, asked at every block; left out, this starts from nothing. ear-engine allows about
+   * 40 cents either way of A4 = 440, so a guitar tuned to another A4 (`refHz`) is heard at the rate that brings it back there.
+   */
+  constructor(names: readonly string[], capo = 0, lowsOf = (): Lows => ({ db: 0 }), refHz = REF_DEFAULT) {
+    [this.names, this.lowsOf, this.scale] = [names, lowsOf, REF_DEFAULT / refHz];
     this.targets = names.map((n) => targetFromName(n, { capo }));
     this.pool = [...new Set([...names, ...RIVALS])].map((n) => rival(n, capo));
   }
 
   /** Feeds one input block; returns every strum that settled with it, heard as a candidate or not. */
-  hear(block: ArrayLike<number>, sampleRate: number): Heard[] {
+  hear(block: ArrayLike<number>, micRate: number): Heard[] {
+    const sampleRate = micRate * this.scale;
     this.unsettled = [];
     const lows = this.lowsOf();
     if (!this.listener || this.rate !== sampleRate) {

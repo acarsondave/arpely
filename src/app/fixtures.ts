@@ -12,6 +12,8 @@ import { COMPLETED, LIVE_MIC, MIN, MODULE6, MODULE6_TASKS, MODULE6_TODAY, OTHERS
 import { COACHED_TASKS, PRACTICE_TASKS, coached, sixth } from './coachedFixtures';
 import { COACHED_TIGHT } from './coachedTight';
 import { known } from './known';
+import { drillTuning } from './guitarPitch';
+import { tuningNamed } from '../audio/tunings';
 import { CHORD_CASES } from './chordCases';
 import { CHANGES, CIRCLE_TASK, EAR_TASK, FINDER_LADDER, FINDER_TASK, PLAYBACK_LEVEL, PLAYBACK_TASK, CHORDTYPE_TASK, NEXTCHORD_TASK, SCALES_TASK, SPIDER_TASK, PATTERN_LIVE, PATTERN_RESULTS, TIMING_LIVE, TIMING_RESULTS, chordCase, patternCase, timingCase } from './drillFixtures';
 
@@ -285,9 +287,11 @@ export async function loadFixture(search: string) {
   if (f.active) ops.push({ store: 'meta', key: 'active', value: f.active });
   if (f.onboarding) ops.push({ store: 'meta', key: 'onboarding', value: f.onboarding });
   if (f.quick) ops.push({ store: 'meta', key: 'quick', value: { [MODULE6.id]: f.quick } });
-  if (f.capo) ops.push({ store: 'prefs', key: 'capo', value: f.capo });
+  if (f.capo ?? q.get('capo')) ops.push({ store: 'prefs', key: 'capo', value: f.capo ?? Number(q.get('capo')) });
+  const tuning = q.get('tuning') ?? 'Standard';
+  ops.push({ store: 'prefs', key: 'tuning', value: tuning });
   // Every case but the check itself was checked in tune a minute ago, so a note drill opens on its drill.
-  if (f.tuneCheck !== false) ops.push({ store: 'prefs', key: 'tuneCheck', value: { at: Date.now() - 60_000, tuning: 'Standard', cents: Array(6).fill(0) } });
+  if (f.tuneCheck !== false) ops.push({ store: 'prefs', key: 'tuneCheck', value: { at: Date.now() - 60_000, tuning: drillTuning(tuningNamed(tuning)).name, cents: Array(6).fill(0) } });
   // Footage counts the clips themselves, so a case's takes are seeded as clips.
   for (let i = 0; i < (f.takes ?? 0); i++) {
     const video = new Blob([], { type: 'video/webm' });

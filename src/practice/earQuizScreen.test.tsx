@@ -64,14 +64,14 @@ afterEach(() => {
 describe('ear quiz screen', () => {
   it('plays its chords at the capo it listens with', async () => {
     seeded();
-    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} capo={2} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 2, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     expect(io.capo).toBe(2);
   });
 
   it('ticks the count with the verdict and ignores 1-4 and R through a verdict and a pause', async () => {
     seeded();
-    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} capo={0} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 0, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     expect(sr()).toBe('Major or minor?');
     const asked = io.plays;
@@ -114,7 +114,7 @@ describe('ear quiz screen', () => {
 
   it('lists each miss as a row: what played and what it was', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.3);
-    view = mount(<EarQuiz task={{ ...task, seconds: 5 }} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} capo={0} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view = mount(<EarQuiz task={{ ...task, seconds: 5 }} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 0, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     // A fixed draw and alternating answers: one is wrong within two, then the take runs out.
     for (let i = 0; i < 6 && !sr().startsWith('It was'); i++) {
@@ -132,7 +132,7 @@ describe('ear quiz screen', () => {
   /** Plays a seeded two-minute round until `misses` distinct chords are missed, then lets it run out; returns them in order. */
   const missRound = async (misses: number) => {
     seeded();
-    view = mount(<EarQuiz task={{ ...task, seconds: 120 }} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} capo={0} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view = mount(<EarQuiz task={{ ...task, seconds: 120 }} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 0, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     // A new chord is answered wrong and a missed one coming back right, so the round keeps drawing new ones.
     // Keys 1-3 are Major, Minor and 7th at every level.
@@ -161,7 +161,7 @@ describe('ear quiz screen', () => {
 
   it('pulses the right answer with its replay only after a tap, and pops only a tapped right answer', async () => {
     seeded();
-    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} capo={0} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view = mount(<EarQuiz task={task} kind="chordtype" coached={false} standing={START} onStanding={noop} known={null} byEar={false} pitch={{ up: 0, refHz: 440 }} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
     await settle();
     const answers = () => [...view.el.querySelectorAll<HTMLButtonElement>('[aria-label="Answer"] button')];
     const seen = new Set<string>();

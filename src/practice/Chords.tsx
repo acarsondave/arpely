@@ -3,7 +3,7 @@ import { ArrowRight } from '../ui/icons';
 import { micSentence } from '../app/mic';
 import { useShortcuts } from '../app/shortcuts';
 import { matching } from '../app/matching';
-import { useCapo } from '../app/utilities';
+import { useGuitarPitch } from '../app/guitarPitch';
 import { useInputState } from '../audio/browser';
 import { useChordDrill, type ChordDrillView } from '../audio/chordDrill';
 import type { Outcome } from '../plan/run';
@@ -98,7 +98,7 @@ export function ChordDrill({ task, coached, nextLabel, session, last, best, onSe
   const shortPhone = useShortPhone() && !desk;
   // The session log column needs the room of a wide window (1440 up).
   const wide = useDeskStep() >= 2;
-  const capo = useCapo();
+  const pitch = useGuitarPitch();
   const match = matching.use();
   const mic = useInputState();
   const ring = task.chords ?? [];
@@ -114,7 +114,7 @@ export function ChordDrill({ task, coached, nextLabel, session, last, best, onSe
   const phase: Phase = held === 'running' && played >= total ? 'ended' : held;
   const micLive = mic.status === 'live';
   const step = mode === 'clean' ? Math.min(ring.length - 1, Math.floor((played * ring.length) / total)) : 0;
-  const view = useChordDrill(ring, { capo, mode, matching: match, running: phase === 'running' && micLive, epoch, step, over: phase === 'ended' });
+  const view = useChordDrill(ring, { pitch, mode, matching: match, running: phase === 'running' && micLive, epoch, step, over: phase === 'ended' });
   // Each drill and chord set keeps its own tempo: a G to C change runs at its own pace, not at D to A's.
   const tempo = useDrillTempo(`${kind}:${ring.join('-')}`, START_BPM);
 

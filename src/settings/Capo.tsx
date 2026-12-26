@@ -1,5 +1,6 @@
 /* Capo: a neck you tap to clamp the capo on, then the shapes you play and what the drills hear. */
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { useGuitarPitch } from '../app/guitarPitch';
 import { setCapo, useCapo } from '../app/utilities';
 import { storageSentence } from '../store/db';
 import { Guitar, Waveform } from '../ui/icons';
@@ -9,9 +10,9 @@ export const capoLabel = (fret: number) => (fret ? `Fret ${fret}` : 'None');
 
 const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 const up = (root: string, n: number) => FLAT[(FLAT.indexOf(root) + n) % 12];
-const sounds = (shape: string, fret: number) => {
+const sounds = (shape: string, by: number) => {
   const minor = shape.endsWith('m');
-  return `${up(minor ? shape.slice(0, -1) : shape, fret)}${minor ? 'm' : ''}`;
+  return `${up(minor ? shape.slice(0, -1) : shape, by)}${minor ? 'm' : ''}`;
 };
 
 /** A neck drawn sideways: tap a fret to clamp the capo there, the nut for none. */
@@ -61,6 +62,7 @@ function Neck({ fret, onPick, frets }: { fret: number; onPick: (f: number) => vo
 export function Capo() {
   const desk = useDesktop();
   const fret = useCapo();
+  const { up } = useGuitarPitch();
   const [note, setNote] = useState<string | null>(null);
   const shapes = desk ? ['G', 'C', 'D', 'E', 'A', 'Em', 'Am'] : ['G', 'C', 'D', 'E'];
   const pick = (f: number) =>
@@ -82,7 +84,7 @@ export function Capo() {
             ))}
             <Waveform size={20} weight="bold" className="text-tint-text" role="img" aria-label="Drills hear" />
             {shapes.map((c) => (
-              <span key={c} className="py-1.5 text-callout font-bold text-tint-text">{sounds(c, fret)}</span>
+              <span key={c} className="py-1.5 text-callout font-bold text-tint-text">{sounds(c, up)}</span>
             ))}
           </div>
         </div>

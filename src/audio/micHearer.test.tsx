@@ -42,7 +42,7 @@ afterEach(() => hook?.unmount());
 function question(device: string, audio: Float32Array, swapTo = device): string[] {
   const got: string[] = [];
   mic.device = device;
-  hook = mountHook(() => useHeardChord(true, ['Em', 'Dm'], 0, (c) => got.push(c)));
+  hook = mountHook(() => useHeardChord(true, ['Em', 'Dm'], { up: 0, refHz: 440 }, (c) => got.push(c)));
   mic.feed?.(audio.subarray(0, BLOCK), RATE);
   mic.device = swapTo;
   for (let i = BLOCK; i < audio.length; i += BLOCK) mic.feed?.(audio.subarray(i, i + BLOCK), RATE);

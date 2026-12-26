@@ -7,7 +7,7 @@ import type { InputState } from '../audio/input';
 import { micSentence } from '../app/mic';
 import { navigate, ROUTES } from '../app/router';
 import { useShortcuts } from '../app/shortcuts';
-import { useCapo } from '../app/utilities';
+import { useGuitarPitch } from '../app/guitarPitch';
 import { chordsBy, moduleForChords, MODULES, STARTER_CHORDS, starterPlan, taught } from '../plan/curriculum';
 import { setSessionPlan } from '../plan/session';
 import { useOpening } from '../plan/useOpening';
@@ -433,7 +433,7 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
   const desk = useDesktop();
   const state = useInputState();
   const level = useInputLevel();
-  const capo = useCapo();
+  const { up, refHz } = useGuitarPitch();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(progress.chords));
   const [heard, setHeard] = useState<ReadonlySet<string>>(() => new Set(progress.heard));
   const [override, setOverride] = useState<number | null>(progress.module);
@@ -443,13 +443,13 @@ function ChordStep({ progress, save, onClose }: { progress: Progress; save: Save
 
   useEffect(() => {
     if (!live) return;
-    const hearer = micHearer(STARTER_CHORDS, capo);
+    const hearer = micHearer(STARTER_CHORDS, { up, refHz });
     proven.current = new ProvenChords();
     return audioInput.onBlock((block, rate) => {
       const got = hearer.hear(block, rate).flatMap((h) => proven.current.take(h) ?? []);
       if (got.length) setHeard((h) => new Set([...h, ...got]));
     });
-  }, [live, capo]);
+  }, [live, up, refHz]);
 
   const known = [...new Set([...chosen, ...heard])];
   const suggested = moduleForChords(known);

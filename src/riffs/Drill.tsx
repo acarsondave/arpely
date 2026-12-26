@@ -14,7 +14,7 @@ import { Kbd } from '../ui/Kbd';
 import { useDesktop, useLowPhone, useNarrowPhone, useTallDesk } from '../ui/media';
 import { useSidewaysPhone } from '../ui/orientation';
 import { Foot } from '../practice/drillFoot';
-import { CapoTag } from '../practice/frame';
+import { GuitarTag } from '../practice/GuitarTag';
 import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { Cue, cueSentence, isQuiet, restartSound } from './Cue';
 import { Chip, Shell, Stats } from './drillParts';
@@ -301,8 +301,8 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
       <Shell sr={sr}>
         <div className="flex items-center gap-3">
           <button onClick={end} className="press flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-end-wash px-4 text-body font-semibold text-end-label"><X size={18} weight="bold" aria-hidden />End</button>
-          <div className="min-w-0 flex-1"><h1 className="truncate text-body font-bold">{riff.name}</h1>{!sideways && <CapoTag line />}</div>
-          {sideways && <CapoTag />}
+          <div className="min-w-0 flex-1"><h1 className="truncate text-body font-bold">{riff.name}</h1>{!sideways && <GuitarTag line />}</div>
+          {sideways && <GuitarTag />}
           <button type="button" onClick={edit} aria-label="Edit tab" className="press grid size-11 shrink-0 place-items-center rounded-full text-label2"><PencilSimple size={20} weight="bold" aria-hidden /></button>
         </div>
         <div className="thin-scroll fade-bottom -mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4">
@@ -332,7 +332,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
         <div className="num flex shrink-0 gap-1.5 text-footnote font-semibold">
           {[`${bars} ${bars === 1 ? 'bar' : 'bars'}`, `${beatsPerMinute(riff)} bpm`].map((m) => <span key={m} className="rounded-full bg-cell2 px-2.5 py-1">{m}</span>)}
         </div>
-        <CapoTag />
+        <GuitarTag />
         <span className="flex-1" />
         <button type="button" onClick={edit} className="press hover-fill flex h-11 items-center gap-2 rounded-full px-3 text-callout font-semibold text-tint-text"><PencilSimple size={18} weight="bold" aria-hidden />Edit tab<Kbd>E</Kbd></button>
       </header>

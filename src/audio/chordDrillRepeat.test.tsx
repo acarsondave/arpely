@@ -18,7 +18,7 @@ let hook: ReturnType<typeof mountHook<ReturnType<typeof useChordDrill>>>;
 const drill = (strums: string[]) => {
   input.strums = strums;
   running = true;
-  hook = mountHook(() => useChordDrill(['G'], { capo: 0, mode: 'clean', running, epoch: 0 }));
+  hook = mountHook(() => useChordDrill(['G'], { pitch: { up: 0, refHz: 440 }, mode: 'clean', running, epoch: 0 }));
 };
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

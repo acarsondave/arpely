@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { checkSungInterval, NoteListener } from 'ear-engine';
-import { getPref } from '../store/prefs';
+import { guitarPitch } from '../app/guitarPitch';
 import { audioInput, inputScript } from './browser';
 import { CLICKS } from './click';
 import { HeldNoteListener } from './heldNotes';
 import { SampleClock } from './sampleClock';
 import { SungNoteListener, VOICE } from './sungNotes';
-import { capoOf, refCentsOf, REF_DEFAULT } from './tunings';
 import { TurnNotes } from './turnNotes';
 
 declare global {
@@ -75,7 +74,7 @@ export function useSungNotes(listening: boolean, after: number, onSung: (midi: n
  * Returns how far the plucks have been listened to, in seconds on the context clock: a busy page gets the sound late, and
  * a note after that point may still be coming. Infinity until there is sound to go by.
  *
- * With a capo on, a note is the one its fret makes counted from the capo, as in a tab: the drills ask in frets.
+ * A note is the one its fret makes in standard tuning, counted from the capo, as in a tab: the drills ask in frets.
  */
 export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after, next = NaN }: { after?: number; next?: number | undefined } = {}): () => number {
   const latest = useRef(onNote);
@@ -94,25 +93,24 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
     }
     let stop: (() => void) | undefined;
     let left = false;
-    // The guitar is tuned to the tuner's reference, so notes are named against it too. Unreadable, it is 440, as in the tuner.
-    void Promise.all([getPref('refHz').then(refCentsOf, () => 0), getPref('capo').then(capoOf, () => 0)]).then(([cents, capo]) => {
+    // The guitar is tuned with the tuner, so notes are named against its tuning and reference too.
+    void guitarPitch().then(({ up, refHz: a4Hz }) => {
       if (left) return;
       if (after !== undefined) {
-        const turn = new TurnNotes(() => new HeldNoteListener(), after + capo, next + capo);
+        const turn = new TurnNotes(() => new HeldNoteListener(), after + up, next + up);
         stop = audioInput.onPitch((frame) => {
           const heard = turn.pass(frame);
           // Two can come at once, and the drill has to have taken the first to judge the second.
-          for (const midi of heard) flushSync(() => latest.current(midi - capo, midi === heard.at(-1) ? turn.listener.cents : 0, frame.time));
+          for (const midi of heard) flushSync(() => latest.current(midi - up, midi === heard.at(-1) ? turn.listener.cents : 0, frame.time));
         });
         return;
       }
-      const a4Hz = REF_DEFAULT * 2 ** (cents / 1200);
       const clock = new SampleClock();
       let listener: NoteListener | null = null;
       stop = audioInput.onBlock((block, sampleRate, at) => {
         // Another mic can run at another rate; that is a gap too, so the listener it replaces has nothing left to say.
         if (clock.gap(block, sampleRate, at) || !listener) listener = new NoteListener({ sampleRate, a4Hz, clickHz: CLICKS.strum.partials });
-        listener.push(block, (note) => latest.current(note.midi - capo, Math.round(note.cents), clock.origin + note.at));
+        listener.push(block, (note) => latest.current(note.midi - up, Math.round(note.cents), clock.origin + note.at));
         heardTo.current = at + block.length / sampleRate;
       });
     });

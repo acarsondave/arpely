@@ -25,7 +25,7 @@ let mounted: { unmount: () => void } | undefined;
 /** Mounts a running drill and plays both scripted strums: the tip is up. `stop()` stops it listening. */
 function closeStrum() {
   let running = true;
-  const hook = mountHook(() => useChordDrill(['G', 'D'], { capo: 0, mode: 'changes', running, epoch: 0 }));
+  const hook = mountHook(() => useChordDrill(['G', 'D'], { pitch: { up: 0, refHz: 440 }, mode: 'changes', running, epoch: 0 }));
   mounted = hook;
   act(() => vi.advanceTimersByTime(200));
   expect(hook.current().tip).toMatchObject({ kind: 'almost', fix: 'mute', strings: ['A'], at: [1], chord: 'D' });

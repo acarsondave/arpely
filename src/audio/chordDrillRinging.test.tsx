@@ -30,7 +30,7 @@ it.each([
   ['standard', 1, 'counted'],
   ['strict', 0, 'almost'],
 ] as const)('on %s, a D over the open A counts %i and names the string to mute', (matching, count, kind) => {
-  const h = mountHook(() => useChordDrill(['G', 'D'], { capo: 0, mode: 'changes', matching, running: true, epoch: 0 }));
+  const h = mountHook(() => useChordDrill(['G', 'D'], { pitch: { up: 0, refHz: 440 }, mode: 'changes', matching, running: true, epoch: 0 }));
   mounted = h;
   act(() => vi.advanceTimersByTime(200));
   expect(h.current()).toMatchObject({ count, tip: { kind, fix: 'mute', strings: ['A'], at: [1], chord: 'D' } });
@@ -40,7 +40,7 @@ it.each([
 
 it('says nothing about a string on the strum that only opens the drill', () => {
   script.reverse();
-  const h = mountHook(() => useChordDrill(['G', 'D'], { capo: 0, mode: 'changes', matching: 'strict', running: true, epoch: 0 }));
+  const h = mountHook(() => useChordDrill(['G', 'D'], { pitch: { up: 0, refHz: 440 }, mode: 'changes', matching: 'strict', running: true, epoch: 0 }));
   mounted = h;
   act(() => vi.advanceTimersByTime(100));
   script.reverse();

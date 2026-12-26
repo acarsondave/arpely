@@ -6,7 +6,7 @@ import { soundProblem } from '../audio/speaker';
 import { speakerLagMs } from '../audio/output';
 import { playNotes, TONE_SEC, warmNotes } from '../audio/tones';
 import { useShortcuts } from '../app/shortcuts';
-import { useCapo } from '../app/utilities';
+import { useGuitarPitch } from '../app/guitarPitch';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { SrLive } from '../ui/feedback';
@@ -95,7 +95,7 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
 
   // The phrase plays when it's asked, on Replay (a new beat), and again on a resume. Leaving takes its notes with it.
   const { phrase, status, at, heard, beat } = state;
-  const capo = useCapo();
+  const { up } = useGuitarPitch();
   const listening = status === 'listen';
   const levelAt = state.lv;
   useEffect(() => {
@@ -106,7 +106,7 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
     let stop: (() => void) | undefined;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const turn = () => setState((s) => (s.beat === beat ? { ...s, status: 'play' } : s));
-    playNotes(phrase.map((midi, i) => ({ midi: midi + capo, at: i * NOTE_GAP_SEC }))).then(
+    playNotes(phrase.map((midi, i) => ({ midi: midi + up, at: i * NOTE_GAP_SEC }))).then(
       (h) => {
         if (gone) return h.stop();
         stop = h.stop;
@@ -127,7 +127,7 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
       timers.forEach(clearTimeout);
       setSounding(-1);
     };
-  }, [beat, running, listening, phrase, record, levelAt, capo]);
+  }, [beat, running, listening, phrase, record, levelAt, up]);
 
   const next = (from: Standing = standing) => setState((s) => fresh(from.at, s.beat + 1));
 
