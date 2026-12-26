@@ -1,65 +1,64 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../ui/Button';
+import { SrLive } from '../ui/feedback';
 import { Overlay } from '../ui/parts';
 import { ChooseAi } from './ChooseAi';
+import { browserName } from './device';
+import { Again, Get } from './Get';
 import { useHelper } from './helper';
-import { CopyLinks, Introduction, useKept } from './Introduction';
+import { Introduction } from './Introduction';
 import { connected, known, remember } from './link';
-import { Steps } from './Steps';
+import { Allow } from './Opening';
+import { Open, Stuck, Wait } from './stages';
+import { stageOf, useDownloads, useHasAi, useLooking, useNewPage, type Looking } from './way';
 import { whereToImport } from './where';
 
-/** What importing is, then how to set it up. The link that brought the person here is already safe behind this. */
+const TITLE = { introduction: 'From lesson to song', get: 'Get the helper', update: 'Update the helper', open: 'Open the helper', allow: 'Allow it in the helper', stuck: 'Almost there', ai: 'Choose your AI' } as const;
+
+/** One thing at a time, from what importing is to a helper that is ready. The link that brought the person here is already safe behind this. */
 export function Setup({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { reach, said } = useHelper();
+  const helper = useHelper();
+  const { reach, said, pairing } = helper;
+  const files = useDownloads();
+  const [looking, setLook] = useLooking(open, helper);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   // Once met, a moment without an answer doesn't take the choices away, with a key half typed.
   const [met, setMet] = useState(false);
-  const now = open && (reach === 'ready' || (met && reach === 'absent')) && !!said;
-  if (now !== met) setMet(now);
-  /** What was asked for since this opened. Until then the introduction comes first, once. */
-  const [asked, setAsked] = useState<'introduction' | 'steps' | null>(null);
-  if (!open && asked) setAsked(null);
-  const { introduced, pairing } = known();
-  const { links } = useKept();
+  const ready = open && (reach === 'ready' || (met && reach === 'absent')) && !!said;
+  if (ready !== met) setMet(ready);
   const here = whereToImport() === 'here';
-  const steps = here && (now || connected() || (asked ? asked === 'steps' : !!(introduced || pairing)));
-
-  // The button that turned the page leaves with it: the new page starts at its top, and the keyboard goes on from there.
-  const page = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!asked) return;
-    page.current?.scrollIntoView({ block: 'start' });
-    if (document.activeElement === document.body) page.current?.closest<HTMLElement>('[role=dialog]')?.focus();
-  }, [asked]);
-  const start = () => {
+  const { introduced, pairing: asked } = known();
+  const stage = stageOf({ here, ready, reach, pairing, looking, begun: !!(introduced || asked), before: connected() });
+  const hasAi = useHasAi(ready ? said : null, onClose);
+  const page = useNewPage(stage);
+  const look = (how: Looking) => {
     remember({ introduced: true });
-    setAsked('steps');
+    setLook(how);
   };
+  const footer: Record<typeof stage, ReactNode> = {
+    introduction: here && <Get files={files} onLook={look} name />,
+    get: <Get files={files} onLook={look} />,
+    update: <Get files={files} onLook={look} again />,
+    open: looking === 'no' ? <Button className="w-full" onClick={() => look('installed')}>I opened it</Button> : <Wait>Waiting for the helper</Wait>,
+    allow: <Wait>Waiting for your answer</Wait>,
+    stuck: null,
+    ai: ready && <div ref={setFoot} className="w-full" />,
+  };
+  const shown = open && {
+    introduction: () => <Introduction />,
+    get: () => <Again />,
+    update: () => <><Again /><p className="pt-3 text-center text-callout text-label2">Your list waits.</p></>,
+    open: () => <Open looking={looking} files={files} onLook={look} />,
+    allow: () => <Allow browser={browserName()} />,
+    stuck: () => <Stuck helper={helper} onAgain={() => look('installed')} />,
+    ai: () => hasAi === false && <ChooseAi onDone={onClose} foot={foot} />,
+  }[stage]();
   return (
-    <Overlay
-      open={open}
-      onClose={onClose}
-      title={steps ? 'Set up importing' : 'From lesson to song'}
-      size={steps ? 'sm' : 'md'}
-      footer={
-        steps ? now && <div ref={setFoot} className="w-full" />
-        : here ? <Button className="w-full" onClick={start}>Set it up</Button>
-        : links.length > 0 && <CopyLinks links={links} />
-      }
-    >
-      <div ref={page} className="px-6 pb-7">
-        {open && (steps ? <Steps onDone={onClose} onHow={() => setAsked('introduction')} foot={foot} has={now} told={asked === 'steps'} /> : <Introduction />)}
+    <Overlay open={open} onClose={onClose} title={TITLE[stage]} size={stage === 'ai' || stage === 'allow' || stage === 'stuck' ? 'sm' : 'md'} footer={footer[stage] && <div key={stage} className="w-full">{footer[stage]}</div>}>
+      <div ref={page} key={stage} className="px-2 pt-1 pb-6 lg:px-6">
+        <SrLive>{stage === 'introduction' ? '' : TITLE[stage]}</SrLive>
+        {shown}
       </div>
-    </Overlay>
-  );
-}
-
-/** Another AI than the one chosen at setup, or the same one connected again. */
-export function ChangeAi({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [foot, setFoot] = useState<HTMLElement | null>(null);
-  return (
-    <Overlay open={open} onClose={onClose} title="Choose your AI" size="sm" footer={<div ref={setFoot} className="w-full" />}>
-      <div className="px-6 pb-7">{open && <ChooseAi onDone={onClose} foot={foot} />}</div>
     </Overlay>
   );
 }

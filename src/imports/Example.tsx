@@ -1,64 +1,53 @@
+import { useState } from 'react';
 import { ARROW } from '../songs/parts';
-import { Play, WarningCircle } from '../ui/icons';
+import { shapeOf } from '../ui/Chord';
+import { Glyph } from '../ui/ChordGlyph';
+import { ArrowClockwise } from '../ui/icons';
+import './journey.css';
+import { Laptop } from './Laptop';
 
-/* A lesson above, the song it becomes below. The video's timeline is cut where the bars are, so the moment being played sits over its bar. */
+/* The whole of importing as one picture: a lesson plays on a computer, the helper on that computer takes its chords, and a song comes out. */
 
-type Beat = { chord: string; doubt?: boolean };
-const BARS: readonly (readonly Beat[])[] = [[{ chord: 'G' }], [{ chord: 'D' }], [{ chord: 'Em' }], [{ chord: 'C' }, { chord: 'D', doubt: true }]];
-const NOW = 2;
-const PARTS = ['Intro', 'Verse', 'Chorus', 'Verse'];
-const HERE = 1;
+const CHORDS = ['G', 'D', 'Em', 'C'] as const;
 const STRUM = ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'] as const;
-const FOUR = 'grid grid-cols-4 gap-1.5';
-/** Each bar lands after the one before it, once. */
-const inTurn = (i: number) => ({ animationDelay: `calc(var(--dur-stagger) * ${i * 2})` });
+const CHIP = 'rounded-xl bg-(--video-chip) px-3 py-1 text-title3 font-bold text-(--on-video)';
+const turn = (i: number) => ({ '--i': i }) as React.CSSProperties;
 
-/** The neck as a lesson films it: a capo, six strings, and two fingers holding E minor. Drawn in percent, so a wide sheet makes it longer, not bigger. */
-const Neck = () => (
-  <svg className="absolute inset-0 size-full text-(--on-video)">
-    {['60%', '72%', '84%', '96%'].map((x) => <line key={x} x1={x} x2={x} y1={10} y2={70} stroke="currentColor" strokeWidth={1.5} opacity={0.28} />)}
-    {[13, 24, 35, 46, 57, 68].map((y, i) => <line key={y} x1="0%" x2="100%" y1={y} y2={y} stroke="currentColor" strokeWidth={0.8 + i * 0.22} opacity={0.42} />)}
-    <rect x="48%" y={7} width={8} height={66} rx={4} fill="currentColor" opacity={0.7} />
-    {[46, 57].map((y) => <circle key={y} cx="66%" cy={y} r={4.8} fill="currentColor" />)}
-  </svg>
-);
-
-const SAYS = 'An example. A lesson video becomes a verse of four bars: G, D, E minor, then C and D. It has a strum, a capo on fret 2, and the order of the parts. The last chord is marked to check.';
-
-export function Example() {
+const Bar = ({ chord, i }: { chord: string; i: number }) => {
+  const shape = shapeOf(chord);
   return (
-    <div role="img" aria-label={SAYS} className="rounded-card bg-(--sheet-cell) p-2 lg:bg-(--desk-panel)">
-      <div className="relative h-24 overflow-hidden rounded-xl bg-(--cam)">
-        <Neck />
-        <span className="absolute top-2 right-2 rounded-lg bg-(--video-chip) px-2 py-0.5 text-callout font-bold text-(--on-video)">Em</span>
-        <span className="absolute top-2 left-2 flex items-center gap-1 rounded-lg bg-(--video-chip) px-2 py-0.5 text-footnote font-semibold text-(--on-video)">
-          <Play size={12} weight="fill" />
-          Lesson
-        </span>
-        <span className={`absolute inset-x-0 bottom-1.5 ${FOUR}`}>
-          {BARS.map((_, i) => <span key={i} className={`mx-1.5 h-1 rounded-full ${i === NOW ? 'bg-tint' : i < NOW ? 'bg-(--on-video)' : 'bg-(--on-video)/35'}`} />)}
-        </span>
+    <span className="rounded-xl bg-cell2/50">
+      <span style={turn(i)} className={`journey-bar flex flex-col items-center gap-1.5 rounded-xl bg-cell2 py-2.5 text-title3 leading-none font-bold ${i === CHORDS.length - 1 ? 'shadow-ring' : ''}`}>
+        {chord}
+        {shape && <Glyph shape={shape} width={34} />}
+      </span>
+    </span>
+  );
+};
+
+const SAYS = 'A guitar lesson plays on a computer. Arpely Helper turns it into a song: the chords G, D, E minor and C, and a strumming pattern.';
+
+/** `away`: the computer is another device than this one, so the song is drawn on a phone. */
+export function Example({ away }: { away: boolean }) {
+  const [run, setRun] = useState(0);
+  return (
+    <div className={`journey relative mx-auto [--journey-ground:var(--sheet-bg,var(--cell))] ${away ? 'max-w-[36dvh]' : 'max-w-[50dvh]'}`}>
+      <div key={run} role="img" aria-label={SAYS}>
+        <Laptop>
+          {CHORDS.map((chord, i) => <b key={chord} style={turn(i)} className={`journey-chord absolute right-[6%] bottom-[12%] ${CHIP}`}>{chord}</b>)}
+          <span className="journey-time absolute inset-x-0 bottom-0 h-1 bg-tint" />
+        </Laptop>
+        {CHORDS.map((chord, i) => <span key={chord} style={turn(i)} className={`journey-sink absolute top-[45.5cqw] right-[9.5%] -translate-y-full ${CHIP}`}>{chord}</span>)}
+        <div className={`mx-auto mt-4 ${away ? 'w-3/5 rounded-stage border-6 border-(--cam) bg-(--sheet-cell) p-2 pt-12' : 'rounded-card bg-(--sheet-cell) p-2 pt-12 lg:bg-(--desk-panel)'}`}>
+          <div className={`grid gap-1.5 ${away ? 'grid-cols-2' : 'grid-cols-4'}`}>{CHORDS.map((chord, i) => <Bar key={chord} chord={chord} i={i} />)}</div>
+          <div className="journey-rest px-2 text-center pt-2.5 pb-1 text-subhead font-semibold text-label2">
+            <span className="tracking-wide">{STRUM.map((s) => ARROW[s]).join('')}</span>
+          </div>
+        </div>
       </div>
-      <div className="flex justify-between px-1.5 pt-2.5 pb-1.5 text-footnote font-semibold">
-        <span>Example song</span>
-        <span className="text-label2">Capo 2</span>
-      </div>
-      <div className={FOUR}>
-        {BARS.map((bar, i) => (
-          <span key={i} style={inTurn(i)} className="fx-land flex h-13 gap-px overflow-hidden rounded-xl bg-cell2 text-body font-semibold">
-            {bar.map(({ chord, doubt }) => (
-              <span key={chord} className={`relative grid flex-1 place-items-center rounded-xl ${i === NOW ? 'bg-tint text-on-tint' : ''} ${doubt ? 'dashed-tint' : ''}`}>
-                {chord}
-                {doubt && <WarningCircle size={14} weight="fill" className="absolute top-0.5 right-0.5 text-tint" />}
-              </span>
-            ))}
-          </span>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 px-1.5 pt-2 pb-1 text-footnote text-label2">
-        <span className="flex gap-2">{PARTS.map((part, i) => <span key={i} className={i === HERE ? 'font-semibold text-label' : ''}>{part}</span>)}</span>
-        <span className="num tracking-wide">{STRUM.map((s) => ARROW[s] || '·').join('')}</span>
-      </div>
+      <button type="button" aria-label="Play again" onClick={() => setRun(run + 1)} className="journey-rest press absolute top-4 left-[8%] grid size-11 place-items-center rounded-full bg-(--video-chip) text-(--on-video) motion-reduce:hidden">
+        <ArrowClockwise size={20} aria-hidden />
+      </button>
     </div>
   );
 }

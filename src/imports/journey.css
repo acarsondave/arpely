@@ -1,0 +1,26 @@
+/* The introduction's picture in motion: each chord shows on the lesson, sinks into the helper, and comes out as a bar of
+   the song. It plays once, in under five seconds, and every resting style below is the finished picture, so reduced
+   motion (and a browser that drops the animation) shows the whole story as a still. Only transform and opacity move. */
+.journey { container-type: inline-size; --beat: var(--dur-lesson-beat); }
+/* Worked out on each chord itself: on the picture there is no --i yet, and every chord would inherit the first one's time. */
+.journey-chord, .journey-sink, .journey-bar { --at: calc(var(--dur-lesson-wait) + var(--i) * var(--beat)); }
+.journey-chord { opacity: 0; }
+.journey-chord:last-of-type { opacity: 1; }
+.journey-sink { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .journey-chord { animation: journey-show var(--beat) var(--ease-out) var(--at) both; }
+  .journey-chord:last-of-type { animation: journey-in var(--dur-enter) var(--ease-out) var(--at) both; }
+  .journey-sink { animation: journey-sink calc(var(--beat) * .5) var(--ease-in-out) calc(var(--at) + var(--beat) * .3) both; }
+  .journey-take { animation: journey-take var(--beat) var(--ease-out) var(--dur-lesson-wait) 4; }
+  .journey-bar { animation: journey-land var(--dur-side) var(--ease-out) calc(var(--at) + var(--beat) * .8) both; }
+  .journey-rest { animation: journey-in var(--dur-enter) var(--ease-out) calc(var(--dur-lesson-wait) + 4 * var(--beat)) both; }
+  .journey-time { transform-origin: left; animation: journey-time calc(4 * var(--beat)) linear var(--dur-lesson-wait) both; }
+}
+@keyframes journey-show { 0% { opacity: 0; transform: scale(.92); } 18%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes journey-in { from { opacity: 0; transform: scale(.96); } }
+/* From the chord's corner of the video to the helper's mark on the laptop's edge. Both are placed by the picture's width. */
+@keyframes journey-sink { 0% { opacity: 0; } 20% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-34cqw, 15cqw) scale(.6); } }
+@keyframes journey-take { 0%, 68% { transform: none; } 82% { transform: scale(1.1); } 100% { transform: none; } }
+@keyframes journey-land { from { opacity: 0; transform: translateY(-40%) scale(.92); } }
+@keyframes journey-time { from { transform: scaleX(0); } }

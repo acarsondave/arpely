@@ -7,10 +7,10 @@ import { isDraft } from '../plan/lessonChart';
 import { useMySongs } from '../plan/savedSongs';
 import { importsPath, type ImportsDialog } from '../songs/search';
 import { APP_PATHS } from '../app/paths';
-import { Button, buttonClass } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrLine } from '../ui/ErrLine';
-import { CaretLeft, DeviceMobile, GearSix, MonitorDown, MusicNotes, Pause, Plus } from '../ui/icons';
+import { CaretLeft, GearSix, MonitorDown, MusicNotes, Pause, Plus } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
 import { useDesktop } from '../ui/media';
 import { PaneHeader, ReadingWidth } from '../ui/panes';
@@ -19,12 +19,14 @@ import { AddLessons } from './AddLessons';
 import { browserName, onPhone } from './device';
 import { askNow, connect, isSetUp, useHelper, watch } from './helper';
 import { ImportSettings } from './ImportSettings';
-import { FirstTime } from './Introduction';
+import { HowItWorks } from './Introduction';
 import { connected, HelperSaid, known, NoHelper } from './link';
 import { useOpening } from './opening';
 import { focusRow, followRow, NeedsYou, Plain, Queued, Removed, Running, ToCheck, type Acts } from './Rows';
 import { rowsOf, titleOf, type Place, type Row } from './rows';
-import { ChangeAi, Setup } from './Setup';
+import { ChangeAi } from './ChangeAi';
+import { Setup } from './Setup';
+import { SignInFirst } from './SignIn';
 import { ASK_CLAUDE, heldBy, troubleOf, type Fix, type Trouble } from './words';
 
 /** The rows of this device's list, with what the helper says of them. Null until the list and the songs are read. */
@@ -273,9 +275,9 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
     { title: 'Waiting for the AI', rows: shown('waiting', (r) => <Plain key={r.id} row={r} acts={acts} note="Seen and heard. Only the AI part is left" />) },
     { title: 'Next', action: !busy && pause, rows: shown('next', (r, i, all) => <Queued key={r.id} row={r} place={i} end={i === all.length - 1} behind={i === 0 && reach === 'ready' && !!state?.busyForOther} move={move(i)} acts={acts} />, line) },
     {
-      title: phone ? 'Saved for your computer' : 'Waiting for setup',
+      title: signedOut ? 'Saved on this device' : phone ? 'Saved for your computer' : 'Waiting for setup',
       action: !phone && at('saved').length > 0 && <Button size="desk" className="shrink-0 whitespace-nowrap" onClick={() => openDialog('setup')}><MonitorDown size={18} aria-hidden />Finish setup</Button>,
-      rows: shown('saved', (r) => <Plain key={r.id} row={r} acts={acts} note={phone ? 'Starts when Arpely is open on your computer' : 'Your link is kept'} />),
+      rows: shown('saved', (r) => <Plain key={r.id} row={r} acts={acts} note={phone && !signedOut ? 'Starts when Arpely is open on your computer' : 'Your link is kept'} />),
     },
     { title: 'On another computer', rows: shown('elsewhere', (r) => <Plain key={r.id} row={r} acts={acts} note={r.record.last ? `On ${r.record.last.computer.name}` : 'Being imported there'} />) },
   ];
@@ -287,19 +289,15 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
       {note && <ErrLine className="mb-5">{note}</ErrLine>}
       {unread && <ErrLine className="mb-5" action={<Button size="desk" kind="plain" className="shrink-0" onClick={() => location.reload()}>Reload</Button>}>This browser could not read your list of lessons.</ErrLine>}
       {at('waiting').length > 0 && (state?.ai.state === 'ask' || state?.ai.state === 'asked') && <AskClaude asked={state.ai.state === 'asked'} tell={tell} />}
-      {signedOut && (
-        <EmptyState icon={<DeviceMobile size={26} aria-hidden />} title="Sign in to import from your phone" action={<Link to={`${APP_PATHS.settings}?section=account`} className={`${buttonClass()} w-full`}>Sign in</Link>}>
-          Send links to your computer from here, and check finished songs anywhere.
-        </EmptyState>
-      )}
+      {signedOut && <SignInFirst />}
       {groups.map((g) => g.rows && <Group key={g.title} title={g.title} action={g.action}>{g.rows}</Group>)}
       {at('elsewhere').length > 0 && <p className="mb-7 px-1 text-footnote text-label2">Finished songs come here once Arpely has been open on that computer.</p>}
-      {phone && at('saved').length > 0 && <FirstTime onHow={() => openDialog('setup')} />}
+      {phone && at('saved').length > 0 && <HowItWorks onClick={() => openDialog('setup')} />}
       {listed && !signedOut && groups.every((g) => !g.rows) && (
         <EmptyState icon={<MusicNotes size={26} weight="bold" aria-hidden />} title="No lessons here">Paste a guitar lesson from YouTube and it becomes a song you can practise.</EmptyState>
       )}
       {busy && !held && <p className="px-1 text-footnote text-label2">You can close Arpely. Importing goes on while this computer is awake.</p>}
-      <AddLessons open={dialog === 'add'} onClose={close} onAdded={() => (phone || isSetUp(helper) ? toList() : switchTo('setup'))} onHow={() => openDialog('setup')} />
+      <AddLessons open={dialog === 'add'} onClose={close} onAdded={() => (phone || isSetUp(helper) ? toList() : switchTo('setup'))} />
       <Setup open={dialog === 'setup'} onClose={toList} />
       <ChangeAi open={dialog === 'ai' && !early} onClose={toList} />
       <ImportSettings open={dialog === 'settings' && !early} onClose={toList} onChangeAi={() => switchTo('ai')} />

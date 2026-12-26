@@ -4,11 +4,12 @@ import { editPath, newSongPath } from '../songs/search';
 import { stopsOf } from '../songs/check/stops';
 import { fmt } from '../songs/timeline';
 import { Button, buttonClass } from '../ui/Button';
-import { ArrowCounterClockwise, ArrowDown, ArrowUp, Check, CircleNotch, Copy, DotsThree, Pause, Play, WarningCircle, X, YoutubeLogo } from '../ui/icons';
+import { ArrowCounterClockwise, ArrowDown, ArrowUp, Check, CircleNotch, Copy, DotsThree, Pause, Play, WarningCircle, X } from '../ui/icons';
 import { MenuList, Popover } from '../ui/Popover';
 import { answerYes, retry } from './actions';
 import type { Job, StepId } from './helperTypes';
 import { secondsOf, titleOf, videoOf, type Row } from './rows';
+import { Thumb } from './Thumb';
 import { FAILED_TWICE, failureOf, questionOf, refusalOf, stepHeld, stepName, type Held } from './words';
 
 /* One lesson in the imports list, for each place it can be in. */
@@ -19,15 +20,6 @@ export type Acts = {
   drop: (row: Row) => void;
   addAnother: () => void;
 };
-
-function Thumb({ video }: { video: string | null }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <span className="grid h-12 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-cell2 text-label2 @max-[14rem]:hidden" aria-hidden>
-      {video && !broken ? <img src={`https://i.ytimg.com/vi/${video}/mqdefault.jpg`} alt="" className="size-full object-cover" onError={() => setBroken(true)} /> : <YoutubeLogo size={22} />}
-    </span>
-  );
-}
 
 const rowId = (id: string) => `import-${id}`;
 export const focusRow = (id: string) => document.getElementById(rowId(id))?.focus();
