@@ -71,14 +71,14 @@ export function useSungNotes(listening: boolean, after: number, onSung: (midi: n
  * against the click or other notes, never against the wall clock). The latest callback is always the one called.
  *
  * `after` hears held pitches instead of plucks, so a note that already rang counts too, but not the app's own: it is the
- * note the app played last, and `first` the one the player starts on. Only Play it back needs that: a first note played just before the turn counts there (docs/DECISIONS.md).
+ * note the app played last, and `next` the player's second if they start on it too. Only Play it back needs that: a first note played just before the turn counts there (docs/DECISIONS.md).
  *
  * Returns how far the plucks have been listened to, in seconds on the context clock: a busy page gets the sound late, and
  * a note after that point may still be coming. Infinity until there is sound to go by.
  *
  * With a capo on, a note is the one its fret makes counted from the capo, as in a tab: the drills ask in frets.
  */
-export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after, first }: { after?: number; first?: number } = {}): () => number {
+export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: number, at: number) => void, { after, next = NaN }: { after?: number; next?: number | undefined } = {}): () => number {
   const latest = useRef(onNote);
   const heardTo = useRef(Infinity);
   const [readHeardTo] = useState(() => () => heardTo.current);
@@ -100,7 +100,7 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       if (left) return;
       if (after !== undefined) {
         const listener = new HeldNoteListener();
-        const own = new OwnNote(after + capo, first === after);
+        const own = new OwnNote(after + capo, next + capo);
         stop = audioInput.onPitch((frame) => {
           const heard = own.pass(frame, listener.push(frame), listener.ringing);
           // Two can come at once, and the drill has to have taken the first to judge the second.
@@ -123,6 +123,6 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
       stop?.();
       heardTo.current = Infinity;
     };
-  }, [listening, after, first]);
+  }, [listening, after, next]);
   return readHeardTo;
 }

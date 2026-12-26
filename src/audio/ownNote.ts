@@ -10,11 +10,11 @@ const STEADY_SEC = 0.05;
 /**
  * Tells the app's own last note from the player's when a slow speaker is still playing it as the turn opens. Browsers
  * don't all say how late the speaker is. The app's note stops by itself, so one at its pitch counts only once it has
- * outlasted that; every other note counts at once. In a phrase that starts on it too, another note after it also proves it.
+ * outlasted that; every other note counts at once. In a phrase that starts on it too, the phrase's next note also proves it.
  */
 export class OwnNote {
   private readonly midi: number;
-  private readonly starts: boolean;
+  private readonly next: number;
   private opened: number | null = null;
   private last = 0;
   /** The level, let down no faster than a string fades. */
@@ -23,20 +23,21 @@ export class OwnNote {
   private waiting: number | null = null;
   private since: number | null = null;
 
-  /** `starts` when the player is to start on it too. */
-  constructor(midi: number, starts = false) {
+  /** `next` is what the player is to play after it, if they start on it too. */
+  constructor(midi: number, next = NaN) {
     this.midi = midi;
-    this.starts = starts;
+    this.next = next;
   }
 
   /** `heard` is the note a listener has just reported and `ringing` the one it still hears. Returns the player's notes to judge. */
   pass({ time, rms, midiFloat }: Readonly<PitchFrame>, heard: number | null, ringing: number | null): number[] {
-    this.opened ??= time;
+    // Another mic brings another clock.
+    if (this.opened === null || time < this.last) [this.opened, this.level] = [time, 0];
     this.level = Math.max(rms, this.level * 10 ** ((FALL_DB / 20) * (this.last - time)));
     this.last = time;
     const over = time >= this.opened + WAIT_SEC;
     if (heard !== null) {
-      const before = this.starts ? this.waiting : null;
+      const before = heard === this.next ? this.waiting : null;
       this.waiting = over || Math.abs(heard - this.midi) >= 1 ? null : heard;
       this.since = null;
       return this.waiting !== null ? [] : before !== null ? [before, heard] : [heard];

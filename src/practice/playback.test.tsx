@@ -8,10 +8,10 @@ import { fingering } from '../drills/playbackQuiz';
 import { noteName, stringName } from '../drills/finderQuiz';
 
 // The drill's ears and voice, driven by the test: the phrase it deals, the note it says the app played last, and a note "heard" with its cents.
-const ear = vi.hoisted(() => ({ phrase: [] as readonly number[], after: undefined as number | undefined, hear: undefined as ((midi: number, cents: number) => void) | undefined }));
+const ear = vi.hoisted(() => ({ phrase: [] as readonly number[], after: undefined as number | undefined, next: undefined as number | undefined, hear: undefined as ((midi: number, cents: number) => void) | undefined }));
 vi.mock('../audio/notes', () => ({
   showFixturePhrase: (p: readonly number[]) => void (ear.phrase = p),
-  useHeardNotes: (listening: boolean, onNote: (midi: number, cents: number) => void, { after }: { after?: number } = {}) => void ([ear.after, ear.hear] = [after, listening ? onNote : undefined]),
+  useHeardNotes: (listening: boolean, onNote: (midi: number, cents: number) => void, { after, next }: { after?: number; next?: number } = {}) => void ([ear.after, ear.next, ear.hear] = [after, next, listening ? onNote : undefined]),
 }));
 vi.mock('../audio/tones', () => ({ TONE_SEC: 1, warmNotes: () => undefined, playNotes: () => Promise.resolve({ stop: () => undefined }) }));
 vi.mock('../audio/drillRecord', () => {
@@ -38,11 +38,11 @@ const press = (name: string) => {
 const hear = (midi: number, cents = 0) => act(() => (ear.after === ear.phrase.at(-1) ? ear.hear?.(midi, cents) : undefined));
 /** Lets the phrase play out, so it's the player's turn. */
 const yourTurn = async () => {
-  await act(async () => {
-    await Promise.resolve();
-    vi.advanceTimersByTime(5000);
-  });
+  await act(async () => void (await Promise.resolve(), vi.advanceTimersByTime(5000)));
   expect(sr()).toMatch(/^Your turn/);
+  // The app's last note is handed over with the one due after it only where the player starts on it: never on a two-note level.
+  const [first, second, third] = ear.phrase;
+  expect([ear.after, ear.next]).toEqual([ear.phrase.at(-1), ear.phrase.length === 3 && first === third ? second : undefined]);
 };
 const start = async (at: number) => {
   kept = [];

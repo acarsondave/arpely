@@ -46,7 +46,7 @@ it('lets the drill take an early first note before it judges the second', async 
     useHeardNotes(true, (midi) => {
       heard.push([at, midi]);
       setAt(at + 1);
-    }, { after: 57, first: 57 });
+    }, { after: 57, next: 60 });
     return null;
   }
   view = mount(<Drill />);
