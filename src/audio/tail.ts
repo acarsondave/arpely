@@ -4,8 +4,8 @@
  * is deaf until it is gone.
  */
 
-/** Browsers don't all say how late the speaker is, so it is taken to be at least this late. */
-const LATE_SEC = 0.3;
+/** Browsers don't all say how late the speaker is, so it is taken to be at least this late: about the worst over Bluetooth. */
+const LATE_SEC = 0.4;
 /** The fade, and the room after it. */
 const DIES_SEC = 0.1;
 

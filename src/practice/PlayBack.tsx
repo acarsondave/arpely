@@ -178,7 +178,7 @@ export function PlayBack({ task, coached, standing: kept, onStanding, nextLabel,
     setState((s) => ({ ...s, status: h.kind, at: h.at, heard: h.heard, retry: true, off: undefined }));
   };
   const missed = status === 'near' || status === 'miss';
-  useHeardNotes(running && (status === 'play' || missed), answer, { after: phrase.at(-1) });
+  useHeardNotes(running && (status === 'play' || missed), answer, { after: phrase.at(-1), first: phrase[firstToPlay(level)] });
 
   const result = clean === 0 ? 'zero' : best === undefined ? 'first' : clean > best ? 'best' : 'normal';
   useOnEnd(over, () => {
