@@ -12,7 +12,7 @@ const REFUSED: Record<Refusal, { title: string; note: string; again?: boolean }>
   live: { title: 'This video is still live', note: 'Try again when the stream has ended.', again: true },
   region: { title: 'This video is blocked in your country', note: 'Try another lesson for the song.' },
   'not-youtube': { title: 'This is not a YouTube video link', note: 'Open the lesson on YouTube, press Share, and copy the link.' },
-  'no-lookup': { title: 'YouTube did not answer', note: 'The link is kept. Try again in a moment.', again: true },
+  'no-lookup': { title: 'YouTube gave no details for this video', note: 'The link is kept. This can last a while, so try again later.', again: true },
 };
 
 const ASKED: Record<NonNullable<Job['question']>, { title: string; note: string; yes: string; no: string }> = {
