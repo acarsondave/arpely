@@ -1,7 +1,7 @@
 import { centsFrom, median, midiOf, type Tuning } from '../audio/tunings';
 import { euro, type Euro } from './euro';
 
-export { REF_DEFAULT, REF_MAX, REF_MIN, refCentsOf } from '../audio/tunings';
+export { REF_MAX, REF_MIN, refCentsOf } from '../audio/tunings';
 
 /** The six letters as the page subtitle shows them ("EADGBE"). */
 export const tuningLetters = (t: Tuning) => t.strings.map((s) => s.slice(0, -1)).join('');
