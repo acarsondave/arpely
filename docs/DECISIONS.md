@@ -49,6 +49,7 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **A ready-made riff keeps only your progress until you edit it.** A note corrected in a later version then still reaches you. When two devices disagree, the newer notes are kept along with the later practice and the higher speed.
 - **A riff stores its tempo twice.** `bpm` counts slots a minute, so older versions still play it right, and `tempo` is the beats a minute you see.
 - **Practice from Daily Fret keeps arriving.** Both apps share a Firebase project. Arpely reads the old record after sign-in and later on return, and never writes to it. A day already brought across is not taken again, so something you cleared stays cleared.
+- **A strum task from Daily Fret carries its own pattern.** Picking a pattern by the task's name alone played another one whenever the name wasn't known. A pattern Arpely can't count makes the task a timer, and its note says which pattern it was.
 - **The theme choice is in localStorage.** It has to be read before the first paint, or the wrong theme flashes.
 
 ## Interface

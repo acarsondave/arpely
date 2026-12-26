@@ -22,7 +22,7 @@ export function usePatternUndo({ saved, builtIns, desk, setNote }: { saved: read
     void library.load();
   }, []);
   // Unknown (null) until the routines have loaded: the row then says the count is unknown rather than say 0.
-  const usesOf = (p: StrumPattern) => (lib.status === 'ready' ? lib.routines.flatMap((r) => r.tasks).filter((t) => t.drill === 'pattern' && patternOf(t, saved).name === p.name).length : null);
+  const usesOf = (p: StrumPattern) => (lib.status === 'ready' ? lib.routines.flatMap((r) => r.tasks).filter((t) => t.drill === 'pattern' && !t.strum && patternOf(t, saved).name === p.name).length : null);
 
   const remove = (p: StrumPattern) => {
     const uses = usesOf(p);

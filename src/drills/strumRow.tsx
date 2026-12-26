@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { StrumPattern } from '../audio/pattern';
 
 const ARROW = { down: '↓', up: '↑', rest: '' } as const;
@@ -12,11 +12,13 @@ const say = (p: StrumPattern) => p.strokes.join(', ');
  */
 export function StrumRow({ pattern, now, big, small, huge, quietUp }: { pattern: StrumPattern; now: number; big?: boolean; small?: boolean; huge?: boolean; quietUp?: boolean }) {
   const cols = pattern.strokes.length / pattern.group;
+  // Twelve slots don't fit a phone's width: each half of the bar takes a row until there is room for one.
+  const long = pattern.strokes.length > 8;
   const tmpl = Array.from({ length: cols }, () => `repeat(${pattern.group},minmax(0,1fr))`).join(' 10px ');
   const h = huge ? 'h-(--pattern-slot-desk) text-display-s' : small ? 'h-9 text-callout' : big ? 'h-14 text-title2' : 'h-12 text-title3';
   const cells: ReactNode[] = [];
   pattern.strokes.forEach((stroke, i) => {
-    if (i && i % pattern.group === 0) cells.push(<span key={`g${i}`} aria-hidden className="mx-auto my-2 w-0.5 rounded-full bg-label3" />);
+    if (i && i % pattern.group === 0) cells.push(<span key={`g${i}`} aria-hidden className={`mx-auto my-2 w-0.5 rounded-full bg-label3 ${long ? 'hidden @lg:block' : ''}`} />);
     const ghost = stroke === 'rest';
     const isNow = i === now;
     const played = i < now && !ghost;
@@ -42,8 +44,10 @@ export function StrumRow({ pattern, now, big, small, huge, quietUp }: { pattern:
     );
   });
   return (
-    <div className={`grid ${huge ? 'gap-2.5' : 'gap-1.5'}`} style={{ gridTemplateColumns: tmpl }} role="img" aria-label={`${pattern.name}: ${say(pattern)}`}>
-      {cells}
+    <div className="@container" role="img" aria-label={`${pattern.name}: ${say(pattern)}`}>
+      <div className={`grid ${huge ? 'gap-2.5' : 'gap-1.5'} ${long ? 'grid-cols-6 @lg:grid-cols-(--slots)' : 'grid-cols-(--slots)'}`} style={{ '--slots': tmpl } as CSSProperties}>
+        {cells}
+      </div>
     </div>
   );
 }

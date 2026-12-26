@@ -765,7 +765,7 @@ export function CreateRoutine({ open, onClose, first = false }: { open: boolean;
 
 /* ------------------------------------------------------------------ Import and Edit with AI */
 
-const AI_PROMPT = `Here is my guitar practice routine as JSON. Change it as I ask below and reply with only the JSON, in the same format. Keep "minutes" as numbers. "drill" is one of: none, changes, trainer, rotation, reinforce, timing, pattern, picking, finder, circle, ear, playback, chordtype, nextchord, scales, spider, song.
+const AI_PROMPT = `Here is my guitar practice routine as JSON. Change it as I ask below and reply with only the JSON, in the same format. Keep "minutes" as numbers. "drill" is one of: none, changes, trainer, rotation, reinforce, timing, pattern, picking, finder, circle, ear, playback, chordtype, nextchord, scales, spider, song. A "pattern" task can have its own "strum": D down, U up, - rest, eight to a 4/4 bar (D-DU-UDU); in 6/8, "68." and six (68.D-DUDU), or twelve with strums between the counts.
 
 What I want:
 

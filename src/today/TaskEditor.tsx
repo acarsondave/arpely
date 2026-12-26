@@ -74,7 +74,7 @@ export function useTaskForm({
       ...(drill === 'pattern' && blocks.length === 0 ? { blocks: [{ name: 'Pattern 1', seconds: d.seconds }], tempo: d.tempo ?? 80 } : {}),
     });
 
-  const submit = () => valid && onSave(savedAs(task, d));
+  const submit = () => valid && onSave(savedAs(task, d, patterns));
 
   const minutes = <Stepper label="minutes" unit={inspector ? undefined : 'min'} value={Math.round(d.seconds / 60)} min={1} max={60} onChange={(m) => set({ seconds: m * 60 })} fill={inspector ? 'cell' : 'cell2'} />;
   const minutesLabel = d.drill === 'changes' && pairs.length > 1 ? 'Minutes each' : 'Minutes';

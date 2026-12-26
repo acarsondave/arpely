@@ -73,6 +73,13 @@ describe('importing a routine', () => {
     expect(back.tasks.map((t) => t.seconds)).toEqual(tasks.map((t) => t.seconds));
   });
 
+  it('keeps a strum task’s own pattern through a copy, and refuses one it can’t read', () => {
+    const six: Task = { ...task('6/8 Strumming 2'), drill: 'pattern', strum: '68.D--UD-D--UD-' };
+    const back = parseImport(exportRoutine({ id: 'r', name: 'Module 6', chords: [], tasks: [six], createdAt: 0, updatedAt: 0 }), id);
+    expect(back).toMatchObject({ ok: true, tasks: [{ drill: 'pattern', strum: six.strum }] });
+    expect(parseImport('[\n  { "title": "X", "drill": "pattern", "minutes": 1, "strum": "DUDU" }\n]', id)).toEqual({ ok: false, line: 2, message: 'Task 1: strum must be a bar of D, U and -, like D-DU-UDU' });
+  });
+
   it('refuses a length under the half minute its message names', () => {
     expect(parseImport('[\n  { "title": "X", "minutes": 0.1 }\n]', id)).toEqual({ ok: false, line: 2, message: 'Task 1: minutes must be a number from 0.5 to 120' });
   });

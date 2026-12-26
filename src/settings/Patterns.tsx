@@ -46,8 +46,10 @@ export const patternCount = (saved: readonly StrumPattern[]) => String(BUILT_IN.
 /** The pattern as a row of beat wells: an arrow per stroke, a dot per rest; each beat's first slot a shade deeper. */
 function PatBar({ strokes, size = 'sm', bad = false, onTap }: { strokes: readonly Beat[]; size?: 'sm' | 'lg'; bad?: boolean; onTap?: (i: number) => void }) {
   const lg = size === 'lg';
+  // A 6/8 bar with strums between its clicks takes a row for each half.
+  const rows = strokes.length > 8 ? 'grid grid-cols-6' : 'flex';
   return (
-    <span className={`flex ${onTap ? '-mx-0.5' : 'gap-1'}`} role={onTap ? 'group' : 'img'} aria-label={onTap ? 'Pattern, tap a beat to change it' : strokes.map((b) => WORD[b]).join(' ')}>
+    <span className={`${rows} ${onTap ? '-mx-0.5' : 'gap-1'}`} role={onTap ? 'group' : 'img'} aria-label={onTap ? 'Pattern, tap a beat to change it' : strokes.map((b) => WORD[b]).join(' ')}>
       {strokes.map((b, i) => {
         const glyph = b === 'down' ? <ArrowDown size={lg ? 22 : 14} weight="bold" /> : b === 'up' ? <ArrowUp size={lg ? 22 : 14} weight="bold" /> : <span className="size-1.5 rounded-full bg-current" />;
         const cls = `${lg ? 'h-14' : 'h-7'} grid flex-1 place-items-center rounded-lg ${b === 'rest' ? 'text-label3' : 'text-label'} ${i % 2 === 0 ? 'bg-(--pat-well)' : 'pat-well-off'} ${bad ? 'shadow-(--ring-bad)' : ''}`;
