@@ -26,7 +26,7 @@ function Started() {
 }
 
 const render = () => {
-  // From here the crash screen owns errors; before it, theme-boot.js brings the intro back.
+  // From here the crash screen owns errors; before it, launch.js brings the intro back.
   document.documentElement.setAttribute('data-app', '');
   // The served description of Arpely (index.html), for readers and crawlers without the app.
   document.getElementById('intro')?.remove();

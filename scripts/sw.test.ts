@@ -67,7 +67,7 @@ class SiteRequest extends Request {
 /** One deploy's worker, built the way vite.config.ts builds it, with its event handlers. */
 async function deploy(version: string, art = 'a1b2c3d4', more: [string, number, number][] = []) {
   const { code } = await transformWithOxc(source, 'sw.ts');
-  const files = [['/', 6, 0], ['/app/theme-boot.js', 4, 0], [`/assets/app-${version}.js`, 3, 0], [`/assets/note-${art}.webm`, 100, 1], [`/assets/note-${art}.mp3`, 120, 1], ['/assets/art-e5f6a7b8.webp', 50, 1], ...more];
+  const files = [['/', 6, 0], ['/app/launch.js', 4, 0], [`/assets/app-${version}.js`, 3, 0], [`/assets/note-${art}.webm`, 100, 1], [`/assets/note-${art}.mp3`, 120, 1], ['/assets/art-e5f6a7b8.webp', 50, 1], ...more];
   const built = code.replace(/(["'])__ARPELY_PRECACHE__\1/, JSON.stringify(files))
     .replace('__ARPELY_VERSION__', version)
     .replace(/(["'])__ARPELY_FILE_PATH__\1/, () => JSON.stringify(FILE_PATH.source));
@@ -114,7 +114,7 @@ describe('service worker caches', () => {
   it('serves this version’s copy of a file every version caches under the same name', async () => {
     await live(deploy('v1'));
     const v2 = await live(deploy('v2'));
-    expect(await v2.get('/app/theme-boot.js')).toBe('arpely-v2');
+    expect(await v2.get('/app/launch.js')).toBe('arpely-v2');
     // A tab still on v1 finds its own hashed files.
     expect(await v2.get('/assets/app-v1.js')).toBe('arpely-v1');
   });
@@ -230,7 +230,7 @@ describe('background fill', () => {
   it('installs only what boots the app, then saves the rest in batches, skipping the format this browser never plays', async () => {
     const v1 = await deploy('v1');
     await v1.install();
-    expect(fetched).toEqual(['/', '/app/theme-boot.js', '/assets/app-v1.js']);
+    expect(fetched).toEqual(['/', '/app/launch.js', '/assets/app-v1.js']);
     await v1.activate();
     expect(await v1.fill(0, ['mp3'])).toEqual({ saved: 13, total: 163, left: 2, failed: 0 });
     expect(await v1.fill(1, ['mp3'])).toEqual({ saved: 113, total: 163, left: 1, failed: 0 });
@@ -269,7 +269,7 @@ describe('background fill', () => {
     fetched = [];
     await v2.install();
     // The new note waits for the fill; the unchanged art is copied; only the new code and the named files download.
-    expect(fetched).toEqual(['/', '/app/theme-boot.js', '/assets/app-v2.js']);
+    expect(fetched).toEqual(['/', '/app/launch.js', '/assets/app-v2.js']);
     expect(await v2.fill(0)).toEqual({ saved: 63, total: 283, left: 2, failed: 0 });
   });
 

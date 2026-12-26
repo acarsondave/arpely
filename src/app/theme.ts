@@ -28,7 +28,7 @@ function readSaved(): ThemeChoice {
 let current: ThemeChoice = readSaved();
 const listeners = new Set<() => void>();
 
-/** Sets the html class and the browser chrome colour. public/app/theme-boot.js does the same before first paint. */
+/** Sets the html class and the browser chrome colour. public/app/launch.js does the same before first paint. */
 function apply(choice: ThemeChoice) {
   const root = document.documentElement;
   root.classList.toggle('light', choice === 'light');
