@@ -45,7 +45,7 @@ export async function migrateLegacy(fs: Firestore, uid: string, db: () => Promis
   const theirs = (file.stores.prefs?.strumPatterns ?? []) as Pattern[];
   if (theirs.length) file.stores.prefs = { strumPatterns: [...own, ...theirs.filter((p) => !own.some((o) => o.name.toLowerCase() === p.name.toLowerCase()))] };
   accepted(file);
-  file.stores.meta = { ...file.stores.meta, legacy: cursorOf(file, num(old.data().updatedAt) ?? 0) };
+  file.stores.meta = { ...file.stores.meta, legacy: { ...cursorOf(file, num(old.data().updatedAt) ?? 0), strums: true } };
   await importPractice(d, file);
   // The import keeps this device's prefs whole (they carry no timestamp): write the merged list after it.
   const merged = file.stores.prefs?.strumPatterns;
@@ -90,14 +90,25 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   }
   const at = num(old.data().updatedAt) ?? 0;
   const before = await d.view(['meta'], async (r) => (await r.entries('meta')).legacy as Meta['legacy'] | undefined);
+  /** The old document with the versions it archived, a deleted routine's among them. */
+  const whole = async () => {
+    const archive = await f.getDocsFromServer(f.collection(fs, 'users', uid, 'routineArchive'));
+    return fromLegacy(old.data(), archive.docs.map((a) => ({ id: a.id, data: a.data() }))).file;
+  };
   const now = fromLegacy(old.data(), []).file;
-  if (upToDate(before && rewound(before), at, now)) {
-    const repairs = async (r: Pick<Reader, 'entries'>) => strumRepairs(now, await r.entries('routines'), patternsIn(await r.entries('prefs')));
+  if (before && upToDate(rewound(before), at, now)) {
+    // A routine deleted over there since is only in the archive, which is read for its strums once.
+    const once = !before.strums;
+    const from = once ? await whole() : now;
+    const repairs = async (r: Pick<Reader, 'entries'>) =>
+      strumRepairs(from, { routines: await r.entries('routines'), history: await r.entries('history') }, patternsIn(await r.entries('prefs')));
     // Most starts have nothing to repair, and those must not open a write.
-    if ((await d.view(['routines', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
-    const changed = await d.update(['routines', 'prefs'], async (r) => {
-      const ops = live() ? await repairs(r) : [];
-      return { ops, result: ops.length };
+    if (!once && (await d.view(['routines', 'history', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
+    const changed = await d.update(['routines', 'history', 'prefs', 'meta'], async (r) => {
+      const cursor = (await r.entries('meta')).legacy as Meta['legacy'] | undefined;
+      if (!live() || !cursor) return { ops: [], result: 0 };
+      const ops = await repairs(r);
+      return { ops: once ? [...ops, { store: 'meta', key: 'legacy', value: { ...cursor, strums: true } } as Op] : ops, result: ops.length };
     });
     return { marks: 0, changed };
   }
@@ -105,8 +116,7 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   // there. The account's own cursor names those days and routines.
   const shared = await f.getDocFromServer(f.doc(fs, 'users', uid, 'records', CURSOR));
   const theirs = shared.exists() ? (recordIn(shared.data() as RemoteDoc) as Meta['legacy'] | undefined) : undefined;
-  const archive = await f.getDocsFromServer(f.collection(fs, 'users', uid, 'routineArchive'));
-  const { file } = fromLegacy(old.data(), archive.docs.map((a) => ({ id: a.id, data: a.data() })));
+  const file = await whole();
   accepted(file);
   return d.update(['days', 'routines', 'history', 'meta', 'prefs'], async (r) => {
     const mine = (await r.entries('meta')).legacy as Meta['legacy'] | undefined;
@@ -115,9 +125,9 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
     // A replaced start (signed out, another account in) must not write into the new account's store, and
     // another tab may have caught up meanwhile.
     if (!live() || upToDate(cursor, at, file)) return { ops: [], result: { marks: 0, changed: 0 } };
-    const routines = await r.entries('routines');
-    const out = catchUp(file, { routines, history: await r.entries('history'), days: await r.entries('days') }, cursor, at);
-    const strums = strumRepairs(file, routines, patternsIn(await r.entries('prefs')));
-    return { ops: [...out.ops, ...strums, { store: 'meta', key: 'legacy', value: out.cursor } as Op], result: { marks: out.marks, changed: out.ops.length + strums.length } };
+    const here = { routines: await r.entries('routines'), history: await r.entries('history'), days: await r.entries('days') };
+    const out = catchUp(file, here, cursor, at);
+    const strums = strumRepairs(file, here, patternsIn(await r.entries('prefs')));
+    return { ops: [...out.ops, ...strums, { store: 'meta', key: 'legacy', value: { ...out.cursor, strums: true } } as Op], result: { marks: out.marks, changed: out.ops.length + strums.length } };
   });
 }

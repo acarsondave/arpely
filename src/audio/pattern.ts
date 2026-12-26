@@ -1,4 +1,4 @@
-import { patternName } from '../store/model';
+import { isStrum, patternName } from '../store/model';
 import { IN_TIME_MS, MIN_STRUMS, beyondLuck, place } from './groove';
 
 type Stroke = 'down' | 'up' | 'rest';
@@ -30,7 +30,7 @@ export function parseStrum(name: string, written: string): StrumPattern {
   const six = written.startsWith(SIX_EIGHT_PREFIX);
   const body = six ? written.slice(SIX_EIGHT_PREFIX.length) : written;
   const counts = !six ? EIGHTHS : body.length === SIX_EIGHT_AND.length ? SIX_EIGHT_AND : SIX_EIGHT;
-  if (body.length !== counts.length || !/^[DU-]+$/.test(body)) throw new Error(`Strum "${written}" is not a ${six ? '6/8' : '4/4'} bar of D, U and -`);
+  if (!isStrum(written)) throw new Error(`Strum "${written}" is not a ${six ? '6/8' : '4/4'} bar of D, U and -`);
   const strokes = [...body].map((c): Stroke => (c === 'D' ? 'down' : c === 'U' ? 'up' : 'rest'));
   const perClick = counts === SIX_EIGHT ? 1 : 2;
   return { name, strokes, counts, perClick, group: six ? 3 * perClick : 2 };

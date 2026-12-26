@@ -76,6 +76,9 @@ export type Task = {
   strum?: string;
 };
 
+/** How a strum pattern is written: a 4/4 bar of eighths, or "68." and a 6/8 bar by the click or with a strum between clicks too. */
+export const isStrum = (written: string) => /^([DU-]{8}|68\.([DU-]{6}|[DU-]{12}))$/.test(written);
+
 /** The part of a strum task's title that names its pattern: a split task is titled "<group> · <block>". */
 export const patternName = (title: string) => title.split(' · ').pop()?.trim() ?? '';
 
@@ -165,8 +168,9 @@ export type Meta = {
   /** The ear quiz by kind: the level, right answers in a row, and the items missed still to come back. */
   quiz: Partial<Record<'chordtype' | 'nextchord', { at: number; pips: number; missed: string[] }>>;
   /** Where bringing Daily Fret practice across last stopped: the old document's `updatedAt`, its latest day,
-      that day's ticks and whether it had a note, and all days (absent in older records) and routines seen. */
-  legacy: { at: number; day: string; ids: string[]; note?: boolean; days?: string[]; routines?: string[] };
+      that day's ticks and whether it had a note, and all days (absent in older records) and routines seen;
+      and whether strums an earlier conversion dropped were looked for in its archive. */
+  legacy: { at: number; day: string; ids: string[]; note?: boolean; days?: string[]; routines?: string[]; strums?: boolean };
 };
 
 export const TASK_LIMIT = 100;
@@ -264,7 +268,7 @@ export function quickSelection(tasks: readonly Task[], remembered: readonly stri
 type RoutineJson = {
   name: string;
   chords?: string[];
-  tasks: { title: string; drill?: DrillKind; minutes: number; note?: string; group?: string; chords?: string[]; tempo?: number }[];
+  tasks: { title: string; drill?: DrillKind; minutes: number; note?: string; group?: string; chords?: string[]; tempo?: number; strum?: string }[];
 };
 
 export function exportRoutine(r: Routine): string {
@@ -279,6 +283,7 @@ export function exportRoutine(r: Routine): string {
       ...(t.group ? { group: t.group } : {}),
       ...(t.chords ? { chords: t.chords } : {}),
       ...(t.tempo ? { tempo: t.tempo } : {}),
+      ...(t.strum ? { strum: t.strum } : {}),
     })),
   };
   return JSON.stringify(json, null, 2);
@@ -323,6 +328,7 @@ export function parseImport(text: string, id: () => string = newId): ImportResul
     if (o.group !== undefined && (typeof o.group !== 'string' || !o.group.trim() || o.group.length > TITLE_MAX)) return fail(`group must be a name up to ${TITLE_MAX} characters`);
     if (o.chords !== undefined && !(Array.isArray(o.chords) && o.chords.every((c) => typeof c === 'string'))) return fail('chords must be a list of chord names');
     if (o.tempo !== undefined && (typeof o.tempo !== 'number' || o.tempo < 30 || o.tempo > 300)) return fail('tempo must be 30 to 300');
+    if (o.strum !== undefined && !(typeof o.strum === 'string' && isStrum(o.strum))) return fail('strum must be a bar of D, U and -, like D-DU-UDU');
     out.push({
       id: id(),
       title: o.title.trim(),
@@ -333,6 +339,7 @@ export function parseImport(text: string, id: () => string = newId): ImportResul
       ...(typeof o.group === 'string' ? { group: o.group.trim() } : {}),
       ...(Array.isArray(o.chords) ? { chords: o.chords as string[] } : {}),
       ...(typeof o.tempo === 'number' ? { tempo: o.tempo } : {}),
+      ...(typeof o.strum === 'string' && o.drill === 'pattern' ? { strum: o.strum } : {}),
     });
   }
   const validChords = Array.isArray(chords) && chords.every((c) => typeof c === 'string');

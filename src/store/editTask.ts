@@ -25,10 +25,10 @@ export function splitDraft(draft: TaskDraft, id: () => string = newId, patterns:
   const note = draft.note.trim();
   const base = { drill: draft.drill, note };
   const own = draft.from?.drill === draft.drill ? draft.from : undefined;
-  const ownStrum = (name: string, renamed: boolean) => {
+  const ownStrum = (name: string) => {
     const now = name.toLowerCase();
     const same = own && now === patternName(own.title).toLowerCase();
-    return own?.strum && (same || (renamed && !patterns.some((p) => p.toLowerCase() === now))) ? { strum: own.strum } : {};
+    return own?.strum && (same || !patterns.some((p) => p.toLowerCase() === now)) ? { strum: own.strum } : {};
   };
   if (draft.drill === 'changes' && draft.pairs && draft.pairs.length > 0) {
     const single = draft.pairs.length === 1 && !title;
@@ -50,8 +50,7 @@ export function splitDraft(draft: TaskDraft, id: () => string = newId, patterns:
       seconds: b.seconds,
       group: title,
       ...(draft.tempo ? { tempo: draft.tempo } : {}),
-      // One block of several is the edited task's pattern only by its name.
-      ...ownStrum(b.name.trim(), false),
+      ...ownStrum(b.name.trim()),
     }));
   }
   const pattern = draft.drill === 'pattern';
@@ -66,7 +65,7 @@ export function splitDraft(draft: TaskDraft, id: () => string = newId, patterns:
       title,
       seconds: only?.seconds ?? draft.seconds,
       ...(tempo ? { tempo } : {}),
-      ...(pattern && ownStrum(patternName(title), true)),
+      ...(pattern && ownStrum(patternName(title))),
       ...(chords?.length ? { chords } : {}),
       ...(draft.drill !== 'changes' && own?.group ? { group: own.group } : {}),
     },

@@ -42,6 +42,7 @@ export function mergeCursor(one: Cursor, other: Cursor): Cursor {
     note: late.note === true || (same && early.note === true),
     // One side without a list has seen days it can't name. The next read lists them all.
     ...(a.days && b.days && { days: union(a.days, b.days) }),
+    ...((a.strums || b.strums) && { strums: true }),
     ...((a.routines || b.routines) && { routines: union(a.routines ?? [], b.routines ?? []) }),
   };
 }

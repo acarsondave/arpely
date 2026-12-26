@@ -75,6 +75,8 @@ describe('editing a task', () => {
     expect(save({ drill: 'none' })[0]?.strum).toBeUndefined();
     const blocks = [{ name: '6/8 Strumming 2', seconds: 60 }, { name: 'Old faithful', seconds: 60 }];
     expect(save({ title: '6/8 Strumming', blocks }).map((t) => t.strum)).toEqual([strum.strum, undefined]);
+    // A block with a name of its own is still this pattern, not the built-in an unknown name plays.
+    expect(save({ title: '6/8 Strumming', blocks: [{ name: 'Slow', seconds: 60 }, { name: 'Pattern 2', seconds: 60 }] }).map((t) => t.strum)).toEqual([strum.strum, strum.strum]);
   });
 
   it('gives the kept id to the first pair only when one is added', () => {
