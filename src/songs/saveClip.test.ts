@@ -65,8 +65,12 @@ describe("saving a clip", () => {
   it("takes a closed share sheet as an answer, and anything else as a failure", async () => {
     on(IPHONE, 5, vi.fn(async () => { throw new DOMException("closed", "AbortError"); }));
     expect(await saveClip(clip())).toBe("cancelled");
+    on(IPHONE, 5, vi.fn(async () => { throw new DOMException("already open", "InvalidStateError"); }));
+    expect(await saveClip(clip())).toBe("cancelled");
     on(IPHONE, 5, vi.fn(async () => { throw new DOMException("no", "NotAllowedError"); }));
-    await expect(saveClip(clip())).rejects.toThrow("no");
+    await expect(saveClip(clip())).rejects.toThrow("The share sheet didn't open. Try again.");
+    on(IPHONE, 5, vi.fn(async () => { throw new DOMException("disk", "DataError"); }));
+    await expect(saveClip(clip())).rejects.toThrow("disk");
   });
 
   it("fails when the video can’t be read, instead of handing over a dead download", async () => {

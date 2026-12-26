@@ -36,7 +36,10 @@ export async function saveClip(clip: Clip): Promise<Saved> {
       await navigator.share({ files: [file] });
       return "shared";
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+      const why = e instanceof DOMException ? e.name : "";
+      // Closed again, or a second tap while the sheet is already open.
+      if (why === "AbortError" || why === "InvalidStateError") return "cancelled";
+      if (why === "NotAllowedError") throw new Error("The share sheet didn't open. Try again.");
       throw e;
     }
   }
