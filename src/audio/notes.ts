@@ -5,10 +5,10 @@ import { getPref } from '../store/prefs';
 import { audioInput, inputScript } from './browser';
 import { CLICKS } from './click';
 import { HeldNoteListener } from './heldNotes';
-import { OwnNote } from './ownNote';
 import { SampleClock } from './sampleClock';
 import { SungNoteListener, VOICE } from './sungNotes';
 import { capoOf, refCentsOf, REF_DEFAULT } from './tunings';
+import { TurnNotes } from './turnNotes';
 
 declare global {
   // Fixture mode's way to play a note into the drill.
@@ -50,13 +50,12 @@ export function useSungNotes(listening: boolean, after: number, onSung: (midi: n
         globalThis.__arpelyPlay = undefined;
       };
     }
-    const listener = new SungNoteListener();
-    const own = new OwnNote(after);
+    const turn = new TurnNotes(() => new SungNoteListener(), after);
     const stop = audioInput.onPitch((frame) => {
       // Quarter-tone steps: the bar moves when the voice does, not on every frame's wobble.
       const shown = frame.midiFloat !== null && frame.confidence >= VOICE.minConfidence ? Math.round(frame.midiFloat * 4) / 4 : null;
       setNow((n) => (n === shown ? n : shown));
-      for (const sung of own.pass(frame, listener.push(frame), listener.ringing)) latest.current(sung);
+      for (const sung of turn.pass(frame)) latest.current(sung);
     });
     return stop;
   }, [listening, after]);
@@ -99,12 +98,11 @@ export function useHeardNotes(listening: boolean, onNote: (midi: number, cents: 
     void Promise.all([getPref('refHz').then(refCentsOf, () => 0), getPref('capo').then(capoOf, () => 0)]).then(([cents, capo]) => {
       if (left) return;
       if (after !== undefined) {
-        const listener = new HeldNoteListener();
-        const own = new OwnNote(after + capo, next + capo);
+        const turn = new TurnNotes(() => new HeldNoteListener(), after + capo, next + capo);
         stop = audioInput.onPitch((frame) => {
-          const heard = own.pass(frame, listener.push(frame), listener.ringing);
+          const heard = turn.pass(frame);
           // Two can come at once, and the drill has to have taken the first to judge the second.
-          for (const midi of heard) flushSync(() => latest.current(midi - capo, midi === heard.at(-1) ? listener.cents : 0, frame.time));
+          for (const midi of heard) flushSync(() => latest.current(midi - capo, midi === heard.at(-1) ? turn.listener.cents : 0, frame.time));
         });
         return;
       }
