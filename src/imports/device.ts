@@ -24,7 +24,7 @@ export function browserName({ userAgent: ua }: Pick<Navigator, 'userAgent'> = na
   return /safari\//i.test(ua) ? 'Safari' : 'this browser';
 }
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const FROM = `https://github.com/acarsondave/arpely-helper/releases/download/v${VERSION}/Arpely-Helper-${VERSION}`;
 type Download = { href: string; label: string; megabytes: number };
 const FILES = {
@@ -43,11 +43,5 @@ export async function downloads(on: Device = device(), nav: WithHints = navigato
   return architecture === 'arm' ? [FILES.apple] : architecture === 'x86' ? [FILES.intel] : [FILES.apple, FILES.intel];
 }
 
-/** What the computer says about an app that has no paid certificate, and the way past it. */
-export const OPENING: Record<System, readonly string[]> = {
-  windows: ['Open the file you downloaded.', 'If Windows says it protected your PC, press More info, then Run anyway.', 'Press Finish.'],
-  mac: ['Open the download and drag Arpely Helper into Applications.', 'Open it there. If macOS can’t verify it, press Done.', 'In System Settings, Privacy & Security, press Open Anyway.'],
-  linux: ['Right-click the file, open Properties, and turn on “Executable as program”.', 'Open it.'],
-};
 /** Starts the helper when it is installed but closed. */
 export const OPEN_HELPER = 'arpely-helper://open';

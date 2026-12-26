@@ -82,6 +82,14 @@ The Today screen with no routine yet shows a rendered metronome in place of the 
 |---|---|---|---|---|
 | "Metronome" by Grab3D | https://grab3d.com/models/music/metronome | CC0 1.0, https://grab3d.com/license/ | Body tinted a warmer wood, re-lit, rendered to a still. | Today, first run |
 
+## Importing introduction
+
+The still of a guitar lesson in the introduction to importing, and beside the link box. Nobody's real lesson: it was generated for this, so no teacher or channel is shown. `src/imports/lesson.webp`, 1120 by 625, loaded only with the importing screens.
+
+| Asset | Source | Licence | Change | Used for |
+|---|---|---|---|---|
+| Lesson still | Generated with an image model on fal.ai from our own description | Ours to use under fal.ai's terms | Scaled and saved as WebP | `Laptop`, `Still` |
+
 ## Overview background
 
 | Asset | Source | Licence | Used for | First-load cost (gzip) |

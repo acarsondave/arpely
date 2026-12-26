@@ -12,7 +12,7 @@ const FRETS = 3; // Every drill shape sits in frets 1-3; a higher dot is not dra
 
 const sx = (s: number) => X0 + (s * (X1 - X0)) / 5;
 
-function Glyph({ shape, width }: { shape: string; width: number }) {
+export function Glyph({ shape, width }: { shape: string; width: number }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width={width} height={(width * H) / W} aria-hidden className="block shrink-0 overflow-visible">
       <rect x={X0 - 0.5} y={NUT - 2} width={X1 - X0 + 1} height={2.2} rx={0.8} fill="var(--label)" />
