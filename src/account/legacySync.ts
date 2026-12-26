@@ -9,14 +9,15 @@ import { catchUp } from './legacyCatchUp';
 import { cursorOf, NOTHING_SEEN, sawNothing } from './legacyCursor';
 import { mergeCursor, rewound, upToDate } from './legacySeen';
 import { scoreRepairs } from './legacyScores';
-import { strumRepairs } from './legacyStrums';
+import { lostStrums, strumRepairs } from './legacyStrums';
 import { fromLegacy, type LegacyReport } from './legacy';
 import { recordIn, type RemoteDoc } from './upload';
 import { importPractice, validRecord, type PracticeFile, type SyncedStore } from './practiceFile';
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 type Pattern = { name: string; strum: string };
-const patternsIn = (prefs: Record<string, unknown>) => (Array.isArray(prefs.strumPatterns) ? (prefs.strumPatterns as Pattern[]) : []);
+/** The saved patterns that can be read: an imported file can hold anything. */
+const patternsIn = (prefs: Record<string, unknown>) => (Array.isArray(prefs.strumPatterns) ? (prefs.strumPatterns as (Partial<Pattern> | null)[]) : []).filter((p): p is Pattern => typeof p?.name === 'string' && typeof p.strum === 'string');
 /** The cursor's document in the account's records. */
 const CURSOR = 'meta:legacy';
 /** Whether an account record shows the account has moved. A cursor that saw nothing doesn't: catching up leaves
@@ -101,10 +102,11 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   };
   const now = fromLegacy(old.data(), []).file;
   if (before && upToDate(rewound(before), at, now)) {
-    // A routine deleted over there since is only in the archive, which is read for its strums once. Scores are looked
-    // for once too, so one cleared here stays cleared.
+    // A routine deleted over there since is only in the archive, which is read for its strums once, and again when one
+    // has lost them. Scores are looked for once, so one cleared here stays cleared.
     const once = !before.strums || !before.scores;
-    const from = once ? await whole() : now;
+    const lost = await d.view(['routines'], async (r) => lostStrums(now, before, await r.entries('routines')));
+    const from = once || lost ? await whole() : now;
     const repairs = async (r: Pick<Reader, 'entries'>) =>
       strumRepairs(from, { routines: await r.entries('routines'), history: await r.entries('history') }, patternsIn(await r.entries('prefs')));
     // Most starts have nothing to repair, and those must not open a write.
