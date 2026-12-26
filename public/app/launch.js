@@ -3,21 +3,25 @@
 // A file, not inline, because the CSP allows no inline script. Keep in step with src/app/theme.ts.
 (function () {
   var root = document.documentElement;
-  // A browser that runs this script runs the app, so the served intro in index.html (for crawlers and readers
-  // without scripts) never paints for it: styles.css hides it under .js before the first frame.
-  // If the app's module script fails to load, the intro comes back rather than leaving a blank page. Only the module
-  // counts: a blocked third-party tag must not bring the intro back over a running app.
-  root.classList.add('js');
-  // A throw before the app starts to render (module evaluation, a missing #root) would leave the launch screen up
-  // for good, so it goes the same way. From render on, the crash screen owns errors.
+  // The launch screen covers the page until the app is up. If the app's module script fails to load, or throws before
+  // the app starts to render (module evaluation, a missing #root), it would stay up for good, so the served intro in
+  // index.html takes its place. Only after a wait, counted from the page's load: a browser extension's script can throw on a
+  // page whose app is about to start, and the intro would flash. From render on, the crash screen owns errors.
+  var WAIT_MS = 4000;
+  var failed = false;
+  function giveUp() {
+    // Counts only until the app starts (data-app, main.tsx), so a slow start still takes the page back.
+    setTimeout(function () { root.classList.add('no-app'); }, WAIT_MS);
+  }
   window.addEventListener('error', function (e) {
     var t = e.target;
-    // Only our own code: a third-party or extension script's error ("Script error." has no filename) isn't a dead app.
+    // Only our own code: a third-party script's error ("Script error." has no filename) isn't a dead app.
     var early = t === window && !root.hasAttribute('data-app') && !!e.filename && e.filename.indexOf(location.origin + '/') === 0;
     if (!early && !(t && t.tagName === 'SCRIPT' && t.type === 'module')) return;
-    root.classList.remove('js');
-    var boot = document.getElementById('boot');
-    if (boot) boot.remove();
+    if (failed) return;
+    failed = true;
+    if (document.readyState === 'complete') giveUp();
+    else window.addEventListener('load', giveUp);
   }, true);
   var choice = null;
   try {

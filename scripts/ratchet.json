@@ -18,6 +18,7 @@
     "scripts/launch-build.test.ts": 17,
     "scripts/launch-build.ts": 10,
     "scripts/launch-config.test.ts": 13,
+    "scripts/launchScript.test.ts": 62,
     "scripts/make-icons.mjs": 63,
     "scripts/plainCopy.test.mjs": 28,
     "scripts/precache.test.ts": 53,
