@@ -18,12 +18,12 @@ export const STALL_SEC = 3;
  * changes: the ring is the pair (One Minute Changes) or the rotation in order. All of it is listened for from the first strum, so
  * the opening can be any of them; after that a change counts when a struck accept of the next chord follows. The chord just credited
  * again counts nothing, and any other, or one out of turn, is wrong. clean: every struck accept of the target counts once while it
- * rings (MIN_RISE, MIN_PLACEMENT_SEC). In both, a chord that can't have been played (played.ts) does nothing.
+ * rings (MIN_RISE, MIN_PLACEMENT_SEC). In both, a chord that can't have been played (played.ts) is neither counted nor wrong.
  *
  * The opening is always a struck strum: a chord left ringing from before the start or an Again is re-checked as a sustain verdict and
  * must not count. After that a sustain accept may credit a change, since it is how a strum the onset detector missed gets heard (most of
- * the 7 Dec G/D changes), but never one that follows a struck strum the drill turned down: that is the decayed ring of the rejected
- * strike (a Dm strum's ring passes as D once its F fades). A sustain never counts as wrong, and a clean drill counts struck strums only.
+ * the 7 Dec G/D changes), but never after a strum heard as another chord or as none: that is its decayed ring (a Dm strum's passes as D
+ * once its F fades). A sustain never counts as wrong, and a clean drill counts struck strums only, so a held shape counts once.
  *
  * A strike of the chord asked for with a string out of place counts nothing ('almost'), with one exception: an extra open string
  * that only adds a chord tone (Dm with the open A) is a muting habit, not a wrong chord, so the FORGIVE_ON-th such strike in a row
@@ -45,7 +45,7 @@ export class ChordCounter {
   private answered = -Infinity;
   /** When the last clean placement was struck. */
   private placed = -Infinity;
-  /** The newest struck strum was turned down, so the ring sounding now is not a chord to credit. */
+  /** A strum was turned down and none taken since, so the ring sounding now is not a chord to credit. */
   private rejected = false;
   private unansweredSince: number | null = null;
   private readonly close = new CloseRun();
@@ -86,9 +86,8 @@ export class ChordCounter {
   }
 
   /**
-   * Where `chord` sits in a changes drill's ring: the next chord, the one just credited, or a ring chord
-   * out of turn. Compared by position, not by first index, so a ring that repeats a chord (G C G D)
-   * steps onto the right G.
+   * Where `chord` sits in a changes drill's ring: the next chord, the one just credited, or a ring chord out of turn. Compared by
+   * position, not by first index, so a ring that repeats a chord (G C G D) steps onto the right G.
    */
   private place(chord: string): 'next' | 'repeat' | 'out' | 'none' {
     if (!this.ring.includes(chord)) return 'none';
@@ -110,8 +109,9 @@ export class ChordCounter {
     this.unansweredSince = null;
     this.forgave = false;
     if (h.chord !== null && !isPlayed(h)) {
-      // A strum of another chord can land here too, and its ring still must not pass for the next one.
-      if (h.source === 'strike' && this.mode === 'changes') this.rejected = !['next', 'repeat'].includes(this.place(h.chord));
+      // Its ring may still name the next chord, unless a strum heard as another chord, or too rough for strict, came first.
+      const where = this.place(h.chord);
+      if (h.source === 'strike') this.rejected ||= where === 'next' ? this.tooRough(h.grade ?? 'clean') : where !== 'repeat';
       return 'ignored';
     }
     if (h.source === 'sustain') return this.sustain(h.chord, h.grade ?? 'clean');

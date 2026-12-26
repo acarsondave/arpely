@@ -22,5 +22,6 @@ export function isPlayed(h: Heard): boolean {
     all += a;
     loudest = Math.max(loudest, a);
   }
-  return all > 0 && (1 - noiseShare) * (1 - loudest / all) >= OTHER_NOTES;
+  // Nothing sounding is 0 / 0, which is never enough.
+  return (1 - noiseShare) * (1 - loudest / all) >= OTHER_NOTES;
 }
