@@ -66,6 +66,7 @@ export const SHORTCUTS: readonly ShortcutGroup[] = [
       { keys: ['←', '→'], label: 'Seek' },
       { keys: ['C'], label: 'Hold against earlier' },
       { keys: ['K'], label: 'Keep' },
+      { keys: ['S'], label: 'Save a copy' },
       { keys: ['⌫'], label: 'Delete clip' },
     ],
   },
