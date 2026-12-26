@@ -131,7 +131,7 @@
   --scrim-desk: light-dark(rgb(28 28 30 / .28), rgb(0 0 0 / .62));
   /* Chips, counts and guides drawn over camera video: video is dark in both themes, so these don't follow the theme. */
   --video-chip: rgb(0 0 0 / .6);
-  --on-video: #fff;
+  --on-video: #fff; --windows-warning: #00539c; /* Windows' own blue, for the drawing of its warning. */
   /* Desktop Footage: the clip list column, and the head plus controls a single frame leaves room for. */
   --footage-list: clamp(calc(var(--spacing) * 85), 28vw, calc(var(--spacing) * 120));
   --footage-chrome: calc(var(--spacing) * 73);
@@ -256,7 +256,7 @@
   /* Motion (DESIGN.md §6) */
   --dur-press: 140ms; --dur-fast: 150ms; --dur-base: 200ms; --dur-enter: 250ms;
   --dur-shake: 320ms; --dur-pulse: 520ms; --dur-meter: 900ms;
-  --dur-tip: 120ms; --dur-tip-wait: 380ms; --dur-side: 240ms;
+  --dur-tip: 120ms; --dur-tip-wait: 380ms; --dur-side: 240ms; --dur-lesson-wait: 500ms; --dur-lesson-beat: 850ms;
   /* The Live dot's slow breath. */
   --dur-rec: 1.6s;
   /* Desktop menus open a touch quicker, and from closer to full size, than phone ones. */
