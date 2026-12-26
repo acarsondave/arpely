@@ -72,7 +72,12 @@ export type Task = {
   chords?: string[];
   /** Strum pattern tempo, in beats per minute. */
   tempo?: number;
+  /** The strum pattern as written, when the task has its own; otherwise its title names one (audio/pattern.ts). */
+  strum?: string;
 };
+
+/** The part of a strum task's title that names its pattern: a split task is titled "<group> · <block>". */
+export const patternName = (title: string) => title.split(' · ').pop()?.trim() ?? '';
 
 export type Routine = {
   id: string;

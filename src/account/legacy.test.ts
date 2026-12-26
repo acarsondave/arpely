@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { patternOf } from '../audio/pattern';
+import type { Routine, Task } from '../store/model';
 import { validRecord, type SyncedStore } from './practiceFile';
 import { fromLegacy, strumOf } from './legacy';
 import { archive, doc } from './legacy.fixture';
@@ -43,8 +45,24 @@ describe('fromLegacy', () => {
     ]);
     expect(r.tasks[2]).toMatchObject({ chords: ['G', 'C'], group: 'Changes' });
     expect(r.tasks[5]?.title).toBe('Fade Into You');
-    expect(file.stores.prefs?.strumPatterns).toEqual([{ name: '6/8 Strumming 1', strum: '68.DDDDDD' }]);
-    expect(report.skipped).toEqual(['6/8 Strumming 2: strum 68.D--UD-D--UD-']);
+    expect(file.stores.prefs?.strumPatterns).toEqual([
+      { name: '6/8 Strumming 1', strum: '68.DDDDDD' },
+      { name: '6/8 Strumming 2', strum: '68.D--UD-D--UD-' },
+    ]);
+    expect(report.skipped).toEqual([]);
+  });
+
+  it('gives each strum task its own pattern, and makes one it can’t count a timer that says so', () => {
+    const strums = (patterns: string[]) => {
+      const task = { id: 's', title: 'Old faithful', description: 'Slow.', drill: { kind: 'strum-pattern', durationSec: 60, patterns } };
+      const { file: f } = fromLegacy({ routines: [{ id: 'r', tasks: [task] }] }, []);
+      return (f.stores.routines?.r as Routine).tasks;
+    };
+    // Named like a built-in, but not its strokes.
+    expect(patternOf(strums(['D-DU-UD-'])[0] as Task).strokes.at(-1)).toBe('rest');
+    const [one, two] = strums(['68.D--UD-D--UDU', 'D-DU-UD-D-DU-UDU']) as [Task, Task];
+    expect(patternOf(one)).toMatchObject({ perClick: 2, group: 6, counts: ['1', '&', '2', '&', '3', '&', '4', '&', '5', '&', '6', '&'] });
+    expect(two).toMatchObject({ drill: 'none', note: 'Timer only. Arpely can’t count this strum: D-DU-UD-D-DU-UDU\nSlow.' });
   });
 
   it('carries the active routine and Quick picks, and skips first-run setup', () => {
@@ -53,11 +71,13 @@ describe('fromLegacy', () => {
 });
 
 describe('strumOf', () => {
-  it('reads 4/4 and per-click 6/8 as written, and twelve-slot 6/8 only when nothing sounds between clicks', () => {
+  it('reads 4/4 as written, and 6/8 by the click unless something sounds between clicks', () => {
     expect(strumOf('D-DU-UDU')).toBe('D-DU-UDU');
     expect(strumOf('68.D-DUDU')).toBe('68.D-DUDU');
     expect(strumOf('68.D-D-D---D-D-')).toBe('68.DDD-DD');
-    expect(strumOf('68.D--UD-D--UD-')).toBeNull();
+    expect(strumOf('68.D--UD-D--UD-')).toBe('68.D--UD-D--UD-');
+    expect(strumOf('68.D--XX-D--UDU')).toBe('68.D--UD-D--UDU');
     expect(strumOf('DUDU')).toBeNull();
+    expect(strumOf('16.D--UX--UD--UX--U')).toBeNull();
   });
 });

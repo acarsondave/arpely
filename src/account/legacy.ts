@@ -40,18 +40,28 @@ function secondsOf(t: Record<string, unknown>, drill: Record<string, unknown>) {
 }
 
 /**
- * Daily Fret's 6/8 strums were written either one stroke per click ("68.D-DUDU") or twelve slots with the
- * clicks on even slots. The twelve-slot form converts only when nothing sounds between clicks; otherwise
- * it has no per-click spelling and is reported as skipped.
+ * A Daily Fret strum as Arpely writes it, or null when Arpely has no bar like it (two bars, sixteenths). Its 6/8
+ * bars have a slot per click, or twelve with the clicks on the even ones; twelve with nothing between clicks
+ * become six. A slap (X) is heard as any strum, so it becomes the stroke the arm is on: down on a click, up between.
  */
 export function strumOf(written: string): string | null {
   if (/^[DU-]{8}$/.test(written)) return written;
   if (!written.startsWith('68.')) return null;
-  const body = written.slice(3).replace(/X/g, 'D');
-  if (/^[DU-]{6}$/.test(body)) return `68.${body}`;
-  if (/^[DU-]{12}$/.test(body) && [...body].every((c, i) => i % 2 === 0 || c === '-')) return `68.${[...body].filter((_, i) => i % 2 === 0).join('')}`;
-  return null;
+  const body = written.slice(3);
+  if (/^[DUX-]{6}$/.test(body)) return `68.${body.replace(/X/g, 'D')}`;
+  if (!/^[DUX-]{12}$/.test(body)) return null;
+  const slots = [...body].map((c, i) => (c !== 'X' ? c : i % 2 ? 'U' : 'D'));
+  const between = slots.some((c, i) => i % 2 === 1 && c !== '-');
+  return `68.${slots.filter((_, i) => between || i % 2 === 0).join('')}`;
 }
+
+const UNCOUNTED = 'Timer only. Arpely can’t count this strum: ';
+/** Whether a task's note says its Daily Fret strum has no place here. */
+export const isUncounted = (note: string) => note.startsWith(UNCOUNTED);
+
+/** What a strum task gets from its pattern: the pattern, or a timer whose note spells out the one that can't be counted. */
+const strumTask = (written: string, strum: string | null, note: string): Partial<Task> =>
+  strum ? { strum } : { drill: 'none', note: [`${UNCOUNTED}${written}`, note].filter(Boolean).join('\n').slice(0, 500) };
 
 type Pattern = { name: string; strum: string };
 /** A Daily Fret task split into one Arpely task per pattern, by the old id its ticks and Quick picks name. */
@@ -85,16 +95,16 @@ function tasksOf(raw: unknown, patterns: Pattern[], skipped: string[], splits: S
       const strum = written[0] ? strumOf(written[0]) : null;
       if (written[0] && !strum) skipped.push(`${base.title}: strum ${written[0]}`);
       if (strum) patterns.push({ name: base.title, strum });
-      return [{ ...base, ...(tempo && { tempo }) }];
+      return [{ ...base, ...(tempo && { tempo }), ...(written[0] && strumTask(written[0], strum, base.note)) }];
     }
-    // A pattern task runs the pattern its title names ("<group> · <name>", src/audio/pattern.ts).
+    // Each part carries its pattern; its title names it ("<group> · <name>").
     const each = Math.max(30, Math.round(base.seconds / written.length));
     const parts = written.map((w, i) => {
       const name = `${base.title} ${i + 1}`;
       const strum = strumOf(w);
       if (strum) patterns.push({ name, strum });
       else skipped.push(`${name}: strum ${w}`);
-      return { ...base, id: `${base.id}:${i + 1}`, title: `${base.title} · ${name}`, group: base.title, seconds: each, ...(tempo && { tempo }) };
+      return { ...base, id: `${base.id}:${i + 1}`, title: `${base.title} · ${name}`, group: base.title, seconds: each, ...(tempo && { tempo }), ...strumTask(w, strum, base.note) };
     });
     // The current routines' split wins over an archived version's (they are converted first).
     if (!splits.has(base.id)) splits.set(base.id, parts);

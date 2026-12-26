@@ -66,6 +66,17 @@ describe('editing a task', () => {
     expect(savedAs(pair, { ...draftOf(pair, ''), title: 'Any', drill: 'none' })[0]?.chords).toBeUndefined();
   });
 
+  it('keeps a strum task’s own pattern through a new tempo or name, until the name picks another pattern', () => {
+    const strum: Task = { id: 's', title: '6/8 Strumming · 6/8 Strumming 2', drill: 'pattern', seconds: 60, note: '', group: '6/8 Strumming', tempo: 110, strum: '68.D--UD-D--UD-' };
+    const save = (d: Partial<ReturnType<typeof draftOf>>) => savedAs(strum, { ...draftOf(strum, ''), ...d }, ['Old faithful', 'My push']);
+    expect(save({ tempo: 70 })).toMatchObject([{ tempo: 70, strum: strum.strum }]);
+    expect(save({ title: 'Slow lilt' })).toMatchObject([{ title: 'Slow lilt', strum: strum.strum }]);
+    expect(save({ title: 'my push' })[0]?.strum).toBeUndefined();
+    expect(save({ drill: 'none' })[0]?.strum).toBeUndefined();
+    const blocks = [{ name: '6/8 Strumming 2', seconds: 60 }, { name: 'Old faithful', seconds: 60 }];
+    expect(save({ title: '6/8 Strumming', blocks }).map((t) => t.strum)).toEqual([strum.strum, undefined]);
+  });
+
   it('gives the kept id to the first pair only when one is added', () => {
     const ids = savedAs(pair, { ...draftOf(pair, ''), pairs: [['G', 'C'], ['G', 'D']] }).map((t) => t.id);
     expect(ids[0]).toBe('p');

@@ -2,18 +2,20 @@
    catch-up on each start and return, for good: the old site stays up. legacy.ts converts; this reads
    the old document (never writes it) and merges into this device, and sync uploads the result. */
 import type { Firestore } from 'firebase/firestore';
-import type { Db, Op } from '../store/db';
+import type { Db, Op, Reader } from '../store/db';
 import { KNOWN_CHORDS } from '../store/chords';
 import type { Meta } from '../store/model';
 import { catchUp } from './legacyCatchUp';
 import { cursorOf, NOTHING_SEEN, sawNothing } from './legacyCursor';
 import { mergeCursor, rewound, upToDate } from './legacySeen';
+import { strumRepairs } from './legacyStrums';
 import { fromLegacy, type LegacyReport } from './legacy';
 import { recordIn, type RemoteDoc } from './upload';
 import { importPractice, validRecord, type PracticeFile, type SyncedStore } from './practiceFile';
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 type Pattern = { name: string; strum: string };
+const patternsIn = (prefs: Record<string, unknown>) => (Array.isArray(prefs.strumPatterns) ? (prefs.strumPatterns as Pattern[]) : []);
 /** The cursor's document in the account's records. */
 const CURSOR = 'meta:legacy';
 /** Whether an account record shows the account has moved. A cursor that saw nothing doesn't: catching up leaves
@@ -39,7 +41,7 @@ export async function migrateLegacy(fs: Firestore, uid: string, db: () => Promis
   const { file, report } = fromLegacy(old.data(), archive.docs.map((d) => ({ id: d.id, data: d.data() })));
   const here = await d.view(['meta', 'prefs'], async (r) => ({ meta: await r.entries('meta'), prefs: await r.entries('prefs') }));
   // Patterns carry no timestamp, so the import would keep this device's list whole: merge by name instead.
-  const own = Array.isArray(here.prefs.strumPatterns) ? (here.prefs.strumPatterns as Pattern[]) : [];
+  const own = patternsIn(here.prefs);
   const theirs = (file.stores.prefs?.strumPatterns ?? []) as Pattern[];
   if (theirs.length) file.stores.prefs = { strumPatterns: [...own, ...theirs.filter((p) => !own.some((o) => o.name.toLowerCase() === p.name.toLowerCase()))] };
   accepted(file);
@@ -88,7 +90,17 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   }
   const at = num(old.data().updatedAt) ?? 0;
   const before = await d.view(['meta'], async (r) => (await r.entries('meta')).legacy as Meta['legacy'] | undefined);
-  if (upToDate(before && rewound(before), at, fromLegacy(old.data(), []).file)) return { marks: 0, changed: 0 };
+  const now = fromLegacy(old.data(), []).file;
+  if (upToDate(before && rewound(before), at, now)) {
+    const repairs = async (r: Pick<Reader, 'entries'>) => strumRepairs(now, await r.entries('routines'), patternsIn(await r.entries('prefs')));
+    // Most starts have nothing to repair, and those must not open a write.
+    if ((await d.view(['routines', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
+    const changed = await d.update(['routines', 'prefs'], async (r) => {
+      const ops = live() ? await repairs(r) : [];
+      return { ops, result: ops.length };
+    });
+    return { marks: 0, changed };
+  }
   // On a return, sync may not have delivered yet what another device brought across and the person cleared
   // there. The account's own cursor names those days and routines.
   const shared = await f.getDocFromServer(f.doc(fs, 'users', uid, 'records', CURSOR));
@@ -96,14 +108,16 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
   const archive = await f.getDocsFromServer(f.collection(fs, 'users', uid, 'routineArchive'));
   const { file } = fromLegacy(old.data(), archive.docs.map((a) => ({ id: a.id, data: a.data() })));
   accepted(file);
-  return d.update(['days', 'routines', 'history', 'meta'], async (r) => {
+  return d.update(['days', 'routines', 'history', 'meta', 'prefs'], async (r) => {
     const mine = (await r.entries('meta')).legacy as Meta['legacy'] | undefined;
     const one = mine ?? theirs;
     const cursor = mine && theirs ? mergeCursor(mine, theirs) : one && rewound(one);
     // A replaced start (signed out, another account in) must not write into the new account's store, and
     // another tab may have caught up meanwhile.
     if (!live() || upToDate(cursor, at, file)) return { ops: [], result: { marks: 0, changed: 0 } };
-    const out = catchUp(file, { routines: await r.entries('routines'), history: await r.entries('history'), days: await r.entries('days') }, cursor, at);
-    return { ops: [...out.ops, { store: 'meta', key: 'legacy', value: out.cursor } as Op], result: { marks: out.marks, changed: out.ops.length } };
+    const routines = await r.entries('routines');
+    const out = catchUp(file, { routines, history: await r.entries('history'), days: await r.entries('days') }, cursor, at);
+    const strums = strumRepairs(file, routines, patternsIn(await r.entries('prefs')));
+    return { ops: [...out.ops, ...strums, { store: 'meta', key: 'legacy', value: out.cursor } as Op], result: { marks: out.marks, changed: out.ops.length + strums.length } };
   });
 }

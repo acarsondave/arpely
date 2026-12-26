@@ -1,4 +1,4 @@
-import { newId, type DayLog, type DrillKind, type Routine, type Task } from './model';
+import { newId, patternName, type DayLog, type DrillKind, type Routine, type Task } from './model';
 
 /** What the task editor and quick-add produce before the split. */
 export type TaskDraft = {
@@ -17,13 +17,19 @@ export type TaskDraft = {
 /**
  * The "Saves as" rule: one exercise per task. Changes with N pairs become N tasks, a strum pattern
  * with N blocks becomes N tasks; everything else is one task. Split tasks keep the draft's title as
- * their group so lists can show them together.
+ * their group so lists can show them together. A strum task with its own pattern keeps it until its name
+ * picks another of `patterns`, the ones there are.
  */
-export function splitDraft(draft: TaskDraft, id: () => string = newId): Task[] {
+export function splitDraft(draft: TaskDraft, id: () => string = newId, patterns: readonly string[] = []): Task[] {
   const title = draft.title.trim();
   const note = draft.note.trim();
   const base = { drill: draft.drill, note };
   const own = draft.from?.drill === draft.drill ? draft.from : undefined;
+  const ownStrum = (name: string, renamed: boolean) => {
+    const now = name.toLowerCase();
+    const same = own && now === patternName(own.title).toLowerCase();
+    return own?.strum && (same || (renamed && !patterns.some((p) => p.toLowerCase() === now))) ? { strum: own.strum } : {};
+  };
   if (draft.drill === 'changes' && draft.pairs && draft.pairs.length > 0) {
     const single = draft.pairs.length === 1 && !title;
     return draft.pairs.map(([a, b]) => ({
@@ -44,6 +50,8 @@ export function splitDraft(draft: TaskDraft, id: () => string = newId): Task[] {
       seconds: b.seconds,
       group: title,
       ...(draft.tempo ? { tempo: draft.tempo } : {}),
+      // One block of several is the edited task's pattern only by its name.
+      ...ownStrum(b.name.trim(), false),
     }));
   }
   const pattern = draft.drill === 'pattern';
@@ -58,6 +66,7 @@ export function splitDraft(draft: TaskDraft, id: () => string = newId): Task[] {
       title,
       seconds: only?.seconds ?? draft.seconds,
       ...(tempo ? { tempo } : {}),
+      ...(pattern && ownStrum(patternName(title), true)),
       ...(chords?.length ? { chords } : {}),
       ...(draft.drill !== 'changes' && own?.group ? { group: own.group } : {}),
     },
@@ -75,14 +84,15 @@ const sameExercise = (a: Task, b: Task) =>
   a.drill === b.drill &&
   a.seconds === b.seconds &&
   a.tempo === b.tempo &&
+  a.strum === b.strum &&
   chordSet(a.chords) === chordSet(b.chords);
 
 /**
  * What the editor saves in a task's place. A new note alone changes nothing else; otherwise the first task
  * that is still the same exercise keeps the id.
  */
-export function savedAs(task: Task | undefined, draft: TaskDraft): Task[] {
-  const tasks = splitDraft(draft);
+export function savedAs(task: Task | undefined, draft: TaskDraft, patterns: readonly string[] = []): Task[] {
+  const tasks = splitDraft(draft, newId, patterns);
   if (!task) return tasks;
   const unnoted = (d: TaskDraft) => JSON.stringify({ ...d, note: '' });
   if (unnoted(draft) === unnoted(draftOf(task, ''))) return [{ ...task, note: draft.note.trim() }];

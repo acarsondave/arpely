@@ -1,3 +1,4 @@
+import { patternName } from '../store/model';
 import { IN_TIME_MS, MIN_STRUMS, beyondLuck, place } from './groove';
 
 type Stroke = 'down' | 'up' | 'rest';
@@ -6,9 +7,9 @@ type Stroke = 'down' | 'up' | 'rest';
 export type StrumPattern = {
   name: string;
   strokes: readonly Stroke[];
-  /** The spoken count under each slot: "1 & 2 &" in 4/4, "1 2 3 4 5 6" in 6/8. */
+  /** The spoken count under each slot: "1 & 2 &" in 4/4; in 6/8 "1 2 3 4 5 6", or "1 & 2 &" on to 6 when it strums between clicks. */
   counts: readonly string[];
-  /** Slots per click: two in 4/4 (the "&" between clicks), one in 6/8 (a click per count). */
+  /** Slots per click: two with an "&" between clicks, one in 6/8 strummed on the count alone. */
   perClick: 1 | 2;
   /** Slots between the row's dividers: a beat in 4/4, half the bar in 6/8. */
   group: number;
@@ -16,20 +17,23 @@ export type StrumPattern = {
 
 const EIGHTHS = ['1', '&', '2', '&', '3', '&', '4', '&'];
 const SIX_EIGHT = ['1', '2', '3', '4', '5', '6'];
-/** 6/8 strums are written with this prefix and one stroke per click ("68.D-DUDU"). */
+const SIX_EIGHT_AND = SIX_EIGHT.flatMap((n) => [n, '&']);
+/** 6/8 strums are written with this prefix, then a stroke per click ("68.D-DUDU"), or one between clicks too ("68.D--UD-D--UD-"). */
 const SIX_EIGHT_PREFIX = '68.';
 
 /**
  * Reads a strum as written in a task: D down, U up, - rest, one character per slot. Eight slots are a
- * 4/4 bar of eighths; "68." and six slots are a 6/8 bar counted per click. Anything else is refused.
+ * 4/4 bar of eighths; "68." and six slots are a 6/8 bar counted per click, twelve one with its "&"s.
+ * Anything else is refused.
  */
 export function parseStrum(name: string, written: string): StrumPattern {
   const six = written.startsWith(SIX_EIGHT_PREFIX);
   const body = six ? written.slice(SIX_EIGHT_PREFIX.length) : written;
-  const counts = six ? SIX_EIGHT : EIGHTHS;
+  const counts = !six ? EIGHTHS : body.length === SIX_EIGHT_AND.length ? SIX_EIGHT_AND : SIX_EIGHT;
   if (body.length !== counts.length || !/^[DU-]+$/.test(body)) throw new Error(`Strum "${written}" is not a ${six ? '6/8' : '4/4'} bar of D, U and -`);
   const strokes = [...body].map((c): Stroke => (c === 'D' ? 'down' : c === 'U' ? 'up' : 'rest'));
-  return { name, strokes, counts, perClick: six ? 1 : 2, group: six ? 3 : 2 };
+  const perClick = counts === SIX_EIGHT ? 1 : 2;
+  return { name, strokes, counts, perClick, group: six ? 3 * perClick : 2 };
 }
 
 /** The built-in patterns, which can't be deleted. A task without its own strum runs the first. */
@@ -40,14 +44,31 @@ export const BUILT_IN: readonly StrumPattern[] = [
   parseStrum('6/8 lilt', '68.D-DUDU'),
 ];
 
+/** Tasks' own patterns, one object each: a drill that renders again must not see a new pattern and start over. */
+const own = new Map<string, StrumPattern>();
+
+/** A task's own pattern; null when it has none, or one written by a newer version this one can't read. */
+function ownPattern({ title, strum }: { title: string; strum?: string }): StrumPattern | null {
+  if (!strum) return null;
+  const name = patternName(title);
+  const key = `${strum} ${name}`;
+  try {
+    const pattern = own.get(key) ?? parseStrum(name, strum);
+    own.set(key, pattern);
+    return pattern;
+  } catch (err) {
+    console.error('Could not read a task’s strum', err);
+    return null;
+  }
+}
+
 /**
- * The pattern a task drills: the built-in or saved pattern (Settings → Strum patterns) its title
- * names. Any other title runs the first built-in, which the drill shows by name.
+ * The pattern a task drills: its own when it has one, else the built-in or saved pattern (Settings → Strum
+ * patterns) its title names. Any other title runs the first built-in, which the drill shows by name.
  */
-export function patternOf(task: { title: string }, saved: readonly StrumPattern[] = []): StrumPattern {
-  // A split task is titled "<group> · <block>": the block is the pattern's name.
-  const name = task.title.split(' · ').pop()?.trim().toLowerCase() ?? '';
-  return [...BUILT_IN, ...saved].find((p) => p.name.toLowerCase() === name) ?? (BUILT_IN[0] as StrumPattern);
+export function patternOf(task: { title: string; strum?: string }, saved: readonly StrumPattern[] = []): StrumPattern {
+  const name = patternName(task.title).toLowerCase();
+  return ownPattern(task) ?? [...BUILT_IN, ...saved].find((p) => p.name.toLowerCase() === name) ?? (BUILT_IN[0] as StrumPattern);
 }
 
 /** The tally of a Strum patterns take, by slot from the take's first click. */

@@ -1,0 +1,44 @@
+/* Gives strum tasks an earlier conversion brought from Daily Fret without their pattern the pattern they had there. Pure; legacySync.ts writes. */
+import type { Op } from '../store/db';
+import { patternName, type Routine, type Task } from '../store/model';
+import { isUncounted } from './legacy';
+import type { PracticeFile } from './practiceFile';
+
+/** What the conversion made of a strum task: its strum, or the note that says why it is a timer. */
+const strumFrom = (t: Task) => (t.drill === 'pattern' ? t.strum : isUncounted(t.note) ? t.note.split('\n')[0] : undefined);
+
+/**
+ * The routines of this account whose strum tasks lack the pattern the same task has in the old document. A task
+ * is found by its title, since a new length or tempo gives it a new id; one renamed since, or drilling a pattern
+ * the person made under that name, is theirs and stays. The stamp moves by a millisecond: enough for sync to send
+ * it, too little to win over an edit made on another device that hasn't arrived yet.
+ */
+export function strumRepairs(file: PracticeFile, routines: Record<string, unknown>, saved: readonly { name: string; strum: string }[]): Op[] {
+  const current = Object.values(file.stores.routines ?? {}) as Routine[];
+  const past = (Object.values(file.stores.history ?? {}) as { routine: Routine }[]).map((v) => v.routine);
+  const theirs = [...current, ...past].flatMap((r) =>
+    r.tasks.flatMap((task) => {
+      const strum = strumFrom(task);
+      return strum ? [{ routine: r.id, task, strum }] : [];
+    }),
+  );
+  if (theirs.length === 0) return [];
+
+  const repaired = (routine: string, mine: Task): Task => {
+    if (mine.drill !== 'pattern' || mine.strum) return mine;
+    const same = theirs.filter((t) => t.task.title === mine.title);
+    const own = saved.find((p) => p.name.trim().toLowerCase() === patternName(mine.title).toLowerCase());
+    if (own && !same.some((t) => t.strum === own.strum)) return mine;
+    const here = same.filter((t) => t.routine === routine);
+    // Two tasks of one title and different patterns: only the id can tell them apart.
+    const found = here.find((t) => t.task.id === mine.id) ?? (new Set(here.map((t) => t.strum)).size === 1 ? here[0] : undefined);
+    if (!found) return mine;
+    if (found.task.drill === 'pattern') return { ...mine, strum: found.strum };
+    return { ...mine, drill: found.task.drill, note: [found.strum, mine.note].filter(Boolean).join('\n').slice(0, 500) };
+  };
+
+  return (Object.values(routines) as Routine[]).flatMap((r) => {
+    const tasks = r.tasks.map((t) => repaired(r.id, t));
+    return tasks.some((t, i) => t !== r.tasks[i]) ? [{ store: 'routines', key: r.id, value: { ...r, tasks, updatedAt: r.updatedAt + 1 } } as Op] : [];
+  });
+}
