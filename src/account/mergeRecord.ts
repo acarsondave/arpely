@@ -68,13 +68,17 @@ export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: 
  * and undefined is a side without the record. Unchanged on one side since then takes the other side as is,
  * deleted or not. A day changed on both merges against `was`, so what either cleared stays cleared. Any
  * other record deleted on one side and changed on the other is kept, except a chart nobody saved: thrown away is thrown
- * away. A version from before charts were checked can upload its chart over the song saved from it, so that one is never
+ * away. A routine whose only change is the strum repair (legacyStrums.ts) counts as unchanged. A version from before charts were checked can upload its chart over the song saved from it, so that one is never
  * taken as is.
  */
 export function mergeSince(store: Store, mine: unknown, theirs: unknown, was: string | undefined, live: boolean, key = '', when?: EditTimes): unknown {
   if (was !== undefined && JSON.stringify(theirs) === was) return mine;
   const reopened = store === 'songs' && !!mine && !!theirs && !isDraft(mine as SavedSong) && isDraft(theirs as SavedSong);
   if (mine !== undefined && !reopened && JSON.stringify(mine) === was) return theirs;
+  // The repair moves the stamp by a millisecond, and an edit sets it to the time it was made.
+  const repaired = (v: unknown) => store === 'routines' && was !== undefined && stamp(v) !== null && stamp(v) === (stamp(JSON.parse(was)) ?? NaN) + 1;
+  if (repaired(mine)) return theirs;
+  if (repaired(theirs)) return mine;
   if (store === 'days') return mergeDay(mine as DayLog | undefined, theirs as DayLog | undefined, was === undefined ? undefined : (JSON.parse(was) as DayLog));
   if (mine === undefined || theirs === undefined) {
     const left = mine ?? theirs;
