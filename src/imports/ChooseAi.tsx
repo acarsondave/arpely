@@ -2,24 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, buttonClass } from '../ui/Button';
 import { ErrLine } from '../ui/ErrLine';
-import { ArrowSquareOut, CircleNotch } from '../ui/icons';
+import { AnyAi, Captions } from '../ui/aiIcons';
+import { ArrowRight, ArrowSquareOut, CircleNotch, Lock } from '../ui/icons';
 import { Field } from '../ui/parts';
 import { radioKeys } from '../ui/radioKeys';
 import { aiChoices, chooseAi } from './actions';
+import { AI, BETA, choiceOf, type Pick } from './ais';
 import { OPEN_HELPER } from './device';
 import { askNow, useHelper } from './helper';
-import type { AiChoice } from './helperTypes';
 import { HelperSaid, NoHelper } from './link';
-
-type Pick = 'chatgpt' | 'claude' | 'key' | 'gemini';
-const AI: readonly { id: Pick; name: string; note: string; needs: readonly AiChoice[] }[] = [
-  { id: 'chatgpt', name: 'I have ChatGPT', note: 'A paid plan. Imports count towards its limits, with nothing extra to pay.', needs: ['chatgpt'] },
-  { id: 'claude', name: 'I have Claude', note: 'A paid plan and Claude’s desktop app. You tell Claude when to read, once per batch.', needs: ['claude'] },
-  { id: 'key', name: 'I have an API key', note: 'From OpenAI or Anthropic. You pay them for each lesson.', needs: ['openai-key', 'anthropic-key'] },
-  { id: 'gemini', name: 'I have none of these', note: 'Google’s Gemini is free. It takes a minute, and Google may use what is sent to improve its products.', needs: ['gemini'] },
-];
-/** Anthropic's keys say whose they are, so nobody has to. */
-const choiceOf = (pick: Pick, key: string): AiChoice => (pick !== 'key' ? pick : key.startsWith('sk-ant-') ? 'anthropic-key' : 'openai-key');
+import { Still } from './Thumb';
 
 /**
  * Which AI reads the lessons. `onDone` once it is ready to, or once the rest happens in the list.
@@ -80,7 +72,7 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
     } catch (err) {
       if (!(err instanceof HelperSaid || err instanceof NoHelper)) throw err;
       setStage('choose');
-      setError(err instanceof HelperSaid && err.code === 'key' ? 'That key was not accepted. Copy it again, all of it.' : 'The helper did not answer. Try again.');
+      setError(err instanceof HelperSaid && err.code === 'key' ? 'That key was not accepted. Copy it again.' : 'The helper did not answer. Try again.');
     }
   };
 
@@ -122,7 +114,7 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
       <>
         <p ref={signing} tabIndex={-1} role="status" className="mt-2 flex min-h-11 items-center gap-2.5 text-subhead font-medium">
           <CircleNotch size={18} weight="bold" className="shrink-0 animate-spin text-tint motion-reduce:animate-none" aria-hidden />
-          Sign in to ChatGPT in the window that opened
+          Sign in in the window that opened
         </p>
         {foot &&
           createPortal(
@@ -138,10 +130,23 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
   const shown = AI.filter((a) => offered?.some((o) => a.needs.includes(o.choice)));
   const isNew = (a: (typeof AI)[number]) => !offered?.some((o) => o.tested && a.needs.includes(o.choice));
   const allNew = shown.length > 0 && shown.every(isNew);
+  const chosen = AI.find((a) => a.id === pick);
+  const To = chosen?.icon ?? AnyAi;
   return (
     <>
-      <p className="mt-1 mb-3 text-subhead leading-snug text-label2">It gets the words spoken, the text on screen and small pictures, never the video.{allNew && ' This is new, so it may have rough edges.'}</p>
-      <div ref={choices} role="radiogroup" aria-label="Which AI do you have" onKeyDown={radioKeys(1)} className="grid gap-2">
+      <div className="mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-label2" aria-hidden>
+          <Still />
+          <Captions size={26} />
+          <ArrowRight size={18} weight="bold" className="text-tint" />
+          <span className={`grid size-11 place-items-center rounded-icon ${chosen ? 'bg-cell2 text-label' : 'border-2 border-dashed border-label3-graphic'}`}><To size={26} /></span>
+        </span>
+          {allNew && <span className={BETA}>AI reading is in beta</span>}
+        </div>
+        <p className="mt-2 text-subhead leading-snug">Your AI gets the lesson’s words and pictures, never the video.</p>
+      </div>
+      <div ref={choices} role="radiogroup" aria-label="Your AI" onKeyDown={radioKeys(2)} className="grid auto-rows-fr grid-cols-2 gap-2">
         {shown.map((a, i) => (
           <button
             key={a.id}
@@ -150,32 +155,27 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
             aria-checked={pick === a.id}
             tabIndex={pick === a.id || (!pick && i === 0) ? 0 : -1}
             onClick={() => (setPick(a.id), setKey(''), setError(''))}
-            className={`press min-h-14 rounded-card bg-cell2 px-4 py-2.5 text-left ${pick === a.id ? 'shadow-[inset_0_0_0_2px_var(--tint)]' : ''}`}
+            className={`press flex min-h-24 flex-col items-start rounded-card p-3.5 text-left ${pick === a.id ? 'bg-tint-bg shadow-[inset_0_0_0_2px_var(--tint)]' : 'bg-(--sheet-cell) shadow-[inset_0_0_0_1px_var(--sep)]'}`}
           >
-            <span className="block text-callout font-semibold">{a.name}</span>
-            <span className="block text-footnote leading-snug text-label2">
-              {a.note}
-              {!allNew && isNew(a) && ' New here, so it may have rough edges.'}
+            <span className="mb-2 flex w-full items-center justify-between">
+              <a.icon size={24} aria-hidden />
+              {!allNew && isNew(a) && <span className={BETA}>Beta</span>}
             </span>
+            <span className="text-callout leading-tight font-semibold">{a.name}</span>
+            <span className={`text-footnote leading-snug ${a.cost === 'Free' ? 'font-semibold text-ok' : 'text-label2'}`}>{a.cost}</span>
           </button>
         ))}
       </div>
+      {chosen?.then && <p role="status" className="mt-3 px-1 text-footnote text-label2">{chosen.then}</p>}
       {needsKey && (
-        <div ref={keyBox} className="mt-3.5 scroll-mb-6">
+        <div ref={keyBox} className="mt-3 scroll-mb-6">
           {pick === 'gemini' && (
-            <>
-              <ol className="mb-3 list-decimal pl-5 text-subhead leading-relaxed">
-                <li>Open Google AI Studio and sign in with Google.</li>
-                <li>Press Create API key, then copy it.</li>
-                <li>Come back and paste it here.</li>
-              </ol>
-              <a className={`${buttonClass('tonal', false, 'desk')} mb-4`} href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
-                Get my free key
-                <ArrowSquareOut size={16} aria-hidden />
-              </a>
-            </>
+            <a className={`${buttonClass(key ? 'tonal' : 'primary', false, 'desk', true)} mb-3`} href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+              Get a free key from Google
+              <ArrowSquareOut size={16} aria-hidden />
+            </a>
           )}
-          <Field label={pick === 'gemini' ? 'Your free Google key' : 'Your key'}>
+          <Field label={pick === 'gemini' ? 'Then paste it here' : 'Your key'} tip={<Lock size={14} aria-label="Stays on this computer" />}>
             <input
               type="password"
               autoComplete="off"
@@ -183,11 +183,10 @@ export function ChooseAi({ onDone, foot }: { onDone: () => void; foot: HTMLEleme
               onChange={(e) => (setKey(e.target.value), setError(''))}
               onKeyDown={(e) => e.key === 'Enter' && key.trim() && void go()}
               aria-label="AI key"
-              placeholder="Paste it here"
-              className="h-12 w-full scroll-my-3 rounded-card bg-cell2 px-4 text-body text-label placeholder:text-label3"
+              placeholder={pick === 'gemini' ? '' : 'Paste it here'}
+              className="h-12 w-full scroll-my-3 rounded-card bg-cell px-4 text-body text-label shadow-[inset_0_0_0_1px_var(--sep)] placeholder:text-label3"
             />
           </Field>
-          <p className="mt-1.5 px-1 text-footnote text-label2">It stays in the helper on this computer.</p>
         </div>
       )}
       {foot &&
