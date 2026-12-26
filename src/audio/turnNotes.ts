@@ -4,8 +4,9 @@ import { OwnNote } from './ownNote';
 type Listener = { push(frame: Readonly<PitchFrame>): number | null; ringing: number | null };
 
 /**
- * The player's notes in one turn, from a listener for held pitches and without the app's own (OwnNote). Another microphone brings a new
- * clock that starts again near 0, and both keep times of the old one, so a time that goes back starts them afresh.
+ * The player's notes in one turn, from a listener for held pitches and without the app's own (OwnNote). Picking another microphone
+ * brings a new clock that starts again near 0. The listener and OwnNote both keep times of the old one, so a time that goes back starts
+ * them afresh.
  */
 export class TurnNotes<L extends Listener> {
   listener: L;
