@@ -31,8 +31,7 @@ export class OwnNote {
 
   /** `heard` is the note a listener has just reported and `ringing` the one it still hears. Returns the player's notes to judge. */
   pass({ time, rms, midiFloat }: Readonly<PitchFrame>, heard: number | null, ringing: number | null): number[] {
-    // Another mic brings another clock.
-    if (this.opened === null || time < this.last) [this.opened, this.level] = [time, 0];
+    this.opened ??= time;
     this.level = Math.max(rms, this.level * 10 ** ((FALL_DB / 20) * (this.last - time)));
     this.last = time;
     const over = time >= this.opened + WAIT_SEC;
