@@ -18,16 +18,16 @@ async function press(screen: ReactElement, label: string) {
   history.replaceState(null, '', '/app/drills');
   const m = mount(screen);
   await act(async () => undefined);
-  const row = [...m.el.querySelectorAll('li button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement | undefined;
-  await act(async () => row?.click());
+  const rows = [...m.el.querySelectorAll<HTMLButtonElement>('li button')].filter((b) => b.textContent?.trim() === label);
+  await act(async () => rows[0]?.click());
   m.unmount();
-  return !!row;
+  return rows.length;
 }
 
 const LISTS = [['Any drill', <AnyDrill key="any" />], ['the Practice room', <Room key="room" />]] as const;
 
-it.each(LISTS)('lists every drill in %s', async (_name, screen) => {
-  for (const d of DRILLS) if (d.kind !== 'none' && d.kind !== 'song') expect([d.label, await press(screen, d.label)]).toEqual([d.label, true]);
+it.each(LISTS)('lists every drill once in %s', async (_name, screen) => {
+  for (const d of DRILLS) if (d.kind !== 'none' && d.kind !== 'song') expect([d.label, await press(screen, d.label)]).toEqual([d.label, 1]);
 });
 
 it.each(LISTS)('starts a drill with nothing to set up straight from %s, outside the routine', async (_name, screen) => {

@@ -19,7 +19,7 @@ type Group = { title: string; drills: readonly DrillKind[] };
 const COLUMNS: readonly (readonly Group[])[] = [
   [
     { title: 'Chords', drills: ['changes', 'trainer', 'rotation', 'reinforce'] },
-    { title: 'Fingers', drills: ['picking', 'scales', 'spider'] },
+    { title: 'Fingers', drills: ['scales', 'spider'] },
   ],
   [
     { title: 'Rhythm', drills: ['timing', 'pattern', 'picking'] },
