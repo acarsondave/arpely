@@ -7,7 +7,7 @@ import { useSidewaysPhone } from '../ui/orientation';
 import { SAFE_X } from '../ui/safeArea';
 import { ChordCue } from './ChordCue';
 import { RecPill, useRec } from './film';
-import { GuitarTag } from './GuitarTag';
+import { GuitarTag } from '../app/GuitarTag';
 import { Chord } from '../ui/Chord';
 import { isSpiderWalk, SpiderCue } from '../ui/SpiderCue';
 import type { Task } from '../store/model';
@@ -193,7 +193,7 @@ function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { u
           <h1 className="line-clamp-2 text-body leading-tight font-bold break-words">{title}</h1>
         )}
         {/* Beside the clock a pill would break a one-word title in two, so upright it's a line of the title. */}
-        {capo && !rec && !sideways && <GuitarTag line className="-mt-1" />}
+        {capo && !sideways && <GuitarTag line className={rec ? 'pointer-events-none -mt-3 text-center' : '-mt-1'} />}
         {under}
       </div>
       {capo && sideways && <GuitarTag />}

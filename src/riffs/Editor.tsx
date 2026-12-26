@@ -5,7 +5,7 @@ import { X } from '../ui/icons';
 import { navigate } from '../app/router';
 import { APP_PATHS } from '../app/paths';
 import { useShortcuts } from '../app/shortcuts';
-import { useGuitarPitch } from '../app/guitarPitch';
+import { playedUp, useGuitarPitch } from '../app/guitarPitch';
 import type { UserRiff } from '../store/db';
 import { InfoTip } from '../ui/InfoTip';
 import { Kbd } from '../ui/Kbd';
@@ -130,7 +130,7 @@ export function RiffEditor({ saved, start = 'tap', song }: { saved?: UserRiff; s
     if (play.at !== null || play.starting) play.stop();
     else if (riff) void play.start(riff, song ? song.barSeconds / riff.bar : 60 / slotsPerMinute(riff));
   };
-  const { up } = useGuitarPitch();
+  const up = playedUp(useGuitarPitch());
   const sound = (n: Omit<Note, 't'>) => void playNotes([{ midi: midi(n) + up, at: 0 }]).then(() => setError(null), (err: unknown) => setError(soundProblem(err)));
   // An edited ready-made riff as it came, back into the draft: nothing is replaced until Save.
   const stock = saved && saved.updatedAt > 0 ? starterById(saved.id) : undefined;

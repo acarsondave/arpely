@@ -1,6 +1,6 @@
-import { tuningSign } from '../app/guitarPitch';
-import { useCapo } from '../app/utilities';
-import { useTunerPrefs } from '../app/tunerPrefs';
+import { tuningSign } from './guitarPitch';
+import { useCapo } from './utilities';
+import { useTunerPrefs } from './tunerPrefs';
 
 /**
  * The guitar the drill listens for. A capo taken off, or a tuning tried once in the tuner and forgotten, makes every right note

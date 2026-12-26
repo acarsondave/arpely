@@ -1,6 +1,7 @@
 /* Capo: a neck you tap to clamp the capo on, then the shapes you play and what the drills hear. */
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useGuitarPitch } from '../app/guitarPitch';
+import { useTunerPrefs } from '../app/tunerPrefs';
 import { setCapo, useCapo } from '../app/utilities';
 import { storageSentence } from '../store/db';
 import { Guitar, Waveform } from '../ui/icons';
@@ -62,7 +63,8 @@ function Neck({ fret, onPick, frets }: { fret: number; onPick: (f: number) => vo
 export function Capo() {
   const desk = useDesktop();
   const fret = useCapo();
-  const { up } = useGuitarPitch();
+  const { up: by } = useGuitarPitch();
+  const { tuning } = useTunerPrefs();
   const [note, setNote] = useState<string | null>(null);
   const shapes = desk ? ['G', 'C', 'D', 'E', 'A', 'Em', 'Am'] : ['G', 'C', 'D', 'E'];
   const pick = (f: number) =>
@@ -84,9 +86,10 @@ export function Capo() {
             ))}
             <Waveform size={20} weight="bold" className="text-tint-text" role="img" aria-label="Drills hear" />
             {shapes.map((c) => (
-              <span key={c} className="py-1.5 text-callout font-bold text-tint-text">{sounds(c, up)}</span>
+              <span key={c} className="py-1.5 text-callout font-bold text-tint-text">{sounds(c, by)}</span>
             ))}
           </div>
+          {by !== fret && <p className="mt-3 text-center text-footnote text-label2">{tuning.name}</p>}
         </div>
       )}
     </>

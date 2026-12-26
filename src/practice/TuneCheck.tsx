@@ -29,20 +29,15 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
   const sideways = useMedia(`(orientation: landscape) and (max-height: ${BP.sideways}px)`); // Short desktop windows too: stacked, it needs more than 500px.
 
   useEffect(() => {
-    Promise.all([getPref('tuneCheck'), tunerPrefs(), capoPref.ready()]).then(
-      ([last, tuner, capo]) => {
-        const { refHz } = tuner;
-        const tuning = drillTuning(tuner.tuning);
-        // Checked in tune a moment ago (a second drill, a return from the tuner that fixed it): straight on.
-        if (checkedLately(last, tuning.name, refHz, Date.now())) goOn();
-        else setSetup({ tuning, refHz, capo, set: tuner.tuning });
-      },
-      (err: unknown) => {
-        // Unreadable settings measure against Standard at 440, and say so.
-        setNote(storageSentence(err, 'Your tuner settings'));
-        setSetup({ tuning: STANDARD, refHz: REF_DEFAULT, capo: 0, set: STANDARD });
-      },
-    );
+    // An unreadable last check only means checking again; the settings are the ones the drill will listen with.
+    const last = getPref('tuneCheck').catch((err: unknown) => void setNote(storageSentence(err, 'Your tuner settings')));
+    void Promise.all([last, tunerPrefs(), capoPref.ready()]).then(([last, tuner, capo]) => {
+      const { refHz } = tuner;
+      const tuning = drillTuning(tuner.tuning);
+      // Checked in tune a moment ago (a second drill, a return from the tuner that fixed it): straight on.
+      if (checkedLately(last ?? undefined, tuning.name, refHz, Date.now())) goOn();
+      else setSetup({ tuning, refHz, capo, set: tuner.tuning });
+    });
   }, []);
 
   const listening = setup !== null && check.at < 6;
@@ -78,7 +73,7 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
   const far = state === 'listen' ? heardFar(check) : null;
   // The tuner reads open strings as they sound, so the capo comes off before a string is turned.
   const capo = setup?.capo ? (state === 'off' ? 'Take the capo off to tune' : `Capo on fret ${setup.capo}`) : null;
-  const hint = !setup || state === 'ok' ? '' : [state === 'listen' && tuningSign(setup.set), capo].filter(Boolean).join('. ');
+  const hint = !setup || state === 'ok' ? '' : [tuningSign(setup.set), capo].filter(Boolean).join('. ');
   // The tuner would send the player back in the tuning that failed here.
   const tune = () => {
     if (setup && setup.set !== tuning) chooseTuning(tuning);

@@ -50,16 +50,16 @@ export async function playNotes(notes: readonly { midi: number; at: number }[]):
 
 /**
  * Strums each chord down once, CHORD_GAP_SEC apart; a chord is the MIDI note on each string, null where
- * it's muted. `capo` raises them all by its fret. Resolves and rejects as playNotes does.
+ * it's muted. `up` raises them all, in semitones (capo and tuning). Resolves and rejects as playNotes does.
  */
-export async function playChords(chords: readonly (readonly (number | null)[])[], capo = 0): Promise<{ stop: () => void }> {
+export async function playChords(chords: readonly (readonly (number | null)[])[], up = 0): Promise<{ stop: () => void }> {
   const { c, guitar } = await startGuitar(guitarKind.ready());
   const out = new GainNode(c, { gain: LEVEL });
   out.connect(c.destination);
   const t0 = c.currentTime + 0.02;
   let ringing: (Voice | undefined)[] = [];
   chords.forEach((strings, i) => {
-    ringing = strum(guitar, out, strings.map((m) => m && m + capo), t0 + i * CHORD_GAP_SEC, 'down', CHORD_GAIN, ringing);
+    ringing = strum(guitar, out, strings.map((m) => m && m + up), t0 + i * CHORD_GAP_SEC, 'down', CHORD_GAIN, ringing);
   });
   const end = t0 + (chords.length - 1) * CHORD_GAP_SEC + CHORD_SEC;
   for (const v of ringing) v?.release(end);

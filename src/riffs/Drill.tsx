@@ -14,7 +14,7 @@ import { Kbd } from '../ui/Kbd';
 import { useDesktop, useLowPhone, useNarrowPhone, useTallDesk } from '../ui/media';
 import { useSidewaysPhone } from '../ui/orientation';
 import { Foot } from '../practice/drillFoot';
-import { GuitarTag } from '../practice/GuitarTag';
+import { GuitarTag } from '../app/GuitarTag';
 import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { Cue, cueSentence, isQuiet, restartSound } from './Cue';
 import { Chip, Shell, Stats } from './drillParts';

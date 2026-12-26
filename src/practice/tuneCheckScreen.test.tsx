@@ -7,9 +7,9 @@ import { tunerPrefs } from '../app/tunerPrefs';
 import type { HeardPitch } from '../audio/pitch';
 import { TuneCheck } from './TuneCheck';
 
-const io = vi.hoisted(() => ({ prefs: {} as Record<string, unknown>, hear: undefined as ((p: HeardPitch) => void) | undefined }));
+const io = vi.hoisted(() => ({ prefs: {} as Record<string, unknown>, broken: '', hear: undefined as ((p: HeardPitch) => void) | undefined }));
 vi.mock('../audio/pitch', () => ({ usePitchFrames: (listening: boolean, onPitch: (p: HeardPitch) => void) => void (io.hear = listening ? onPitch : undefined) }));
-vi.mock('../store/prefs', async (real) => ({ ...(await real<object>()), getPref: (key: string) => Promise.resolve(io.prefs[key]), setPref: () => Promise.resolve() }));
+vi.mock('../store/prefs', async (real) => ({ ...(await real<object>()), getPref: (key: string) => (key === io.broken ? Promise.reject(new Error('no storage')) : Promise.resolve(io.prefs[key])), setPref: () => Promise.resolve() }));
 vi.mock('../app/shortcuts', () => ({ useShortcuts: () => undefined }));
 vi.mock('./drill', () => ({ DrillMeter: () => null }));
 
@@ -19,12 +19,13 @@ let view: ReturnType<typeof mount>;
 const sr = () => view.el.querySelector('[role="status"]')?.textContent ?? '';
 
 const settled = () => act(() => new Promise<void>((done) => setTimeout(done)));
+const tune = vi.fn();
 const open = async (capo?: number, tuning?: string) => {
   io.prefs = { capo, tuning };
   // The settings stay in memory between tests, so they are read again as after a sync.
   rereads.forEach((reread) => reread());
   await settled();
-  view = mount(<TuneCheck onStart={noop} onTune={noop} onClose={noop} />);
+  view = mount(<TuneCheck onStart={noop} onTune={tune} onClose={noop} />);
   await settled();
 };
 /** One pluck per string, as the microphone hears it. */
@@ -34,7 +35,11 @@ const pluckAll = (cents: number[], up: number) =>
     act(() => io.hear?.({ midiFloat: null, crowded: false, t: i + 0.7 }));
   });
 
-afterEach(() => view.unmount());
+afterEach(() => {
+  view.unmount();
+  io.broken = '';
+  tune.mockClear();
+});
 
 it('measures the strings where the capo puts them, and says which fret it expects', async () => {
   await open(2);
@@ -64,10 +69,24 @@ it('checks a guitar tuned down as a whole in its own tuning', async () => {
   expect(sr()).toBe('All six in tune.');
 });
 
-it('asks for standard when the tuner is on a tuning drills cannot follow, and opens the tuner on it', async () => {
+it('keeps to that tuning when the last check cannot be read, as the drill will', async () => {
+  io.broken = 'tuneCheck';
+  await open(undefined, 'Half step down');
+  expect(sr()).toBe('Play the low E♭ string. Half step down.');
+});
+
+it('still names the tuning over a string that is off', async () => {
+  await open(undefined, 'Half step down');
+  pluckAll([100, 100, 100, 100, 100, 100], -1); // The guitar is in standard, and the tuner's setting was forgotten.
+  expect(sr()).toMatch(/sharp\. Half step down\.$/);
+});
+
+it('asks a guitar in Drop D for standard, and opens the tuner on it', async () => {
   await open(undefined, 'Drop D');
-  expect(sr()).toContain('Standard tuning.');
-  pluckAll([-30, 0, 0, 0, 0, 0], 0);
+  expect(sr()).toBe('Play the low E string. Standard tuning.');
+  for (let t = 0; t <= 0.6; t += 0.05) act(() => io.hear?.({ midiFloat: 38, crowded: false, t }));
+  expect(sr()).toContain('Hearing D.');
   act(() => [...view.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Tune now'))?.click());
+  expect(tune).toHaveBeenCalledOnce();
   expect((await tunerPrefs()).tuning.name).toBe('Standard');
 });
