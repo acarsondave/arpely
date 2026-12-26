@@ -256,6 +256,8 @@
     "src/audio/placement.test.ts": 96,
     "src/audio/placement.ts": 7,
     "src/audio/playback.test.ts": 80,
+    "src/audio/played.test.ts": 56,
+    "src/audio/played.ts": 26,
     "src/audio/player.test.ts": 182,
     "src/audio/player.ts": 295,
     "src/audio/pluck.fixture.ts": 51,
