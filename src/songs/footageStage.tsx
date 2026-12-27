@@ -1,6 +1,8 @@
 import type { RefObject } from "react";
 import {
+  Check,
   Columns,
+  DownloadSimple,
   Pause,
   Play,
   PushPin,
@@ -39,6 +41,9 @@ type StageProps = {
   onSeek: (t: number) => void;
   onCompare: () => void;
   onPin: () => void;
+  onSave: () => void;
+  /** This clip's copy just went to the downloads. */
+  saved: boolean;
   onDelete: () => void;
   confirming: boolean;
   onConfirm: () => void;
@@ -52,6 +57,33 @@ type StageProps = {
   /** The picked clip's file is gone: the stage offers Remove instead of a dead player. */
   lost: boolean;
 };
+
+/** Ticks once the copy is in the downloads. A phone puts it in the header: the row under the clip has no room left. */
+export function SaveButton({
+  desk,
+  saved,
+  onSave,
+}: {
+  desk: boolean;
+  saved: boolean;
+  onSave: () => void;
+}) {
+  const Icon = saved ? Check : DownloadSimple;
+  return (
+    <button
+      type="button"
+      onClick={onSave}
+      aria-label="Save a copy"
+      className={`press grid shrink-0 place-items-center ${desk ? "size-13" : "size-11"}`}
+    >
+      <span
+        className={`grid place-items-center rounded-full bg-cell2 ${saved ? "text-ok" : "text-label"} ${desk ? "hover-fill size-13" : "size-9"}`}
+      >
+        <Icon size={desk ? 22 : 20} aria-hidden />
+      </span>
+    </button>
+  );
+}
 
 export function Stage(p: StageProps) {
   const { desk, sel, other } = p;
@@ -108,6 +140,9 @@ export function Stage(p: StageProps) {
     >
       <Trash size={22} aria-hidden />
     </button>
+  );
+  const save = (
+    <SaveButton desk saved={p.saved} onSave={p.onSave} />
   );
   const speed = (
     <Seg
@@ -229,6 +264,9 @@ export function Stage(p: StageProps) {
                   <span className="flex-1" />
                   <KeyHint label="Keep" keys={["K"]}>
                     {keep}
+                  </KeyHint>
+                  <KeyHint label="Save a copy" keys={["S"]}>
+                    {save}
                   </KeyHint>
                   <KeyHint label="Delete clip" keys={["⌫"]} side="top-end">
                     {del}

@@ -7,8 +7,8 @@ import type { SoundProblem } from './speaker';
 export type Deck = AudioContext | FileDeck;
 type Clip = { buffer: AudioBuffer; /** On the deck's clock. */ at: number };
 
-/** An element takes about this long from play() to its first sound. */
-const START_SEC = 0.03;
+/** A loaded element takes about this long from play() to its first sound. */
+const START_SEC = 0.007;
 
 export class FileDeck extends EventTarget {
   state: 'suspended' | 'running' = 'suspended';
@@ -56,23 +56,25 @@ export function playClips(c: Deck, clips: readonly Clip[], ended?: (problem?: So
   const from = c.currentTime;
   const sec = Math.max(...clips.map((x) => x.at - from + x.buffer.duration));
   let sound: FileSound | undefined;
-  let stopped = false;
-  render(sec, (o) => schedule(o, clips, from))
-    .then((file) => {
-      if (stopped) return ended?.();
-      sound = openFile(file, ended);
-      // Joined where the silence before the first line has got to, so drawing it doesn't make the line late.
-      const lead = Math.min(...clips.map((x) => x.at)) - from;
-      return sound.start(Math.min(lead, c.currentTime - from + START_SEC));
-    })
-    .catch((err: SoundProblem) => {
-      console.warn('Coach voice: the line did not play.', err);
-      ended?.(err);
-    });
+  let over = false;
+  const end = (problem?: SoundProblem) => {
+    if (over) return;
+    over = true;
+    ended?.(problem);
+  };
+  const play = async () => {
+    sound = await openFile(await render(sec, (o) => schedule(o, clips, from)), end);
+    if (over) return sound.stop();
+    // Joined where the silence before the first line has got to, so drawing it doesn't make the line late.
+    const lead = Math.min(...clips.map((x) => x.at)) - from;
+    await sound.start(Math.min(lead, c.currentTime - from + START_SEC));
+  };
+  play().catch((err: SoundProblem) => {
+    console.warn('Coach voice: the line did not play.', err);
+    end(err);
+  });
   return () => {
-    stopped = true;
-    if (!sound) return;
-    sound.stop(FADE_SEC);
-    ended?.();
+    sound?.stop(FADE_SEC);
+    end();
   };
 }

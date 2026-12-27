@@ -27,6 +27,8 @@ vi.mock('../app/guitar', () => ({ guitarKind: { ready: async () => 'acoustic' } 
 vi.mock('./files', () => ({
   playsFiles: () => true,
   sleep: wait,
+  LEAD_SEC: 0.01,
+  MAX_SEC: 20,
   async render(sec: number, draw: (c: unknown) => unknown) {
     const take: Drawn = (drawing = { sec, notes: [] });
     const stops: { t: number; go: () => void }[] = [];
@@ -41,7 +43,7 @@ vi.mock('./files', () => ({
     await wait(RENDER_MS);
     return take;
   },
-  openFile(take: Drawn) {
+  async openFile(take: Drawn) {
     let base = 0;
     let since: number | null = null;
     let over = false;
@@ -129,7 +131,8 @@ test('every take has the right note at the right moment', async () => {
     if (!first) throw new Error('An empty take');
     for (const [midi, t] of at) expect(t).toBeCloseTo(first.at + (midi - first.midi) / 8, 6);
   }
-  expect(takes[1]?.take.notes.length).toBeGreaterThan(300);
+  expect(takes[1]?.take.notes.length).toBeGreaterThan(80);
+  expect(Math.max(...takes.map((t) => t.take.sec))).toBeLessThanOrEqual(20);
 });
 
 test('a loop comes round evenly, across takes too', async () => {
@@ -140,6 +143,38 @@ test('a loop comes round evenly, across takes too', async () => {
     const off = (p.pos() - 16 - start - t * 2 + 1600) % 16;
     expect(Math.min(off, 16 - off)).toBeLessThan(0.1);
   }
+});
+
+test.each([
+  [96, 0.15],
+  [96, 0.25],
+  [92, 0.15],
+  [92, 0.4],
+])('a loop from %i set %f s before its end still comes round, close to the end of the score', async (from, before) => {
+  const short: Score = { hits: score.hits.slice(0, 100), length: 100 };
+  const onEnd = vi.fn();
+  const asked = playScore(short, { speed: 4, from: from - 4, onEnd });
+  await pass(0.3);
+  const p = await asked;
+  if (!p) throw new Error('The press was dropped');
+  const to = from + 4;
+  await pass((to - p.pos()) / 4 - before);
+  p.setLoop({ from, to });
+  for (let t = 0; t < 40; t++) {
+    await pass(0.25);
+    expect(p.pos()).toBeGreaterThanOrEqual(from - 0.01);
+    expect(p.pos()).toBeLessThanOrEqual(to + 0.01);
+  }
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(heard()).toHaveLength(1);
+});
+
+test('a loop let go just before its end plays on past it', async () => {
+  const { p } = await press({ from: 16, loop: { from: 16, to: 32 } });
+  await pass((32 - p.pos()) / 8 - 0.1);
+  p.setLoop(null);
+  await pass(2);
+  expect(p.pos()).toBeCloseTo(47.2, 0);
 });
 
 test('a change of tempo is heard at once, and the take drawn for it plays at its own pitch and pace', async () => {

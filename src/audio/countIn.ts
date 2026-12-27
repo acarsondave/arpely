@@ -9,8 +9,8 @@ import { startSpeaker } from './speaker';
  */
 
 let ctx: AudioContext | null = null;
-/** An element takes about this long from play() to its first sound. */
-const START_SEC = 0.03;
+/** A loaded element takes about this long from play() to its first sound. */
+const START_SEC = 0.007;
 
 /** Puts the clicks on `c`, the last one at `end`, leaving out those already past. */
 function clicks(c: BaseAudioContext, beats: number, beatSec: number, end: number): AudioBufferSourceNode[] {
@@ -42,7 +42,7 @@ function clicks(c: BaseAudioContext, beats: number, beatSec: number, end: number
 export async function countIn(beats: number, beatSec: number, inSec: number): Promise<() => void> {
   if (playsFiles()) {
     const asked = performance.now();
-    const sound = openFile(await render(inSec + 0.1, (c) => clicks(c, beats, beatSec, inSec)));
+    const sound = await openFile(await render(inSec + 0.1, (c) => clicks(c, beats, beatSec, inSec)));
     // Joined where it has got to since, so drawing it doesn't make the clicks late.
     await sound.start((performance.now() - asked) / 1000 + START_SEC);
     return () => sound.stop();

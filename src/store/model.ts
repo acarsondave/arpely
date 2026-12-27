@@ -169,8 +169,8 @@ export type Meta = {
   quiz: Partial<Record<'chordtype' | 'nextchord', { at: number; pips: number; missed: string[] }>>;
   /** Where bringing Daily Fret practice across last stopped: the old document's `updatedAt`, its latest day,
       that day's ticks and whether it had a note, and all days (absent in older records) and routines seen;
-      and whether strums an earlier conversion dropped were looked for in its archive. */
-  legacy: { at: number; day: string; ids: string[]; note?: boolean; days?: string[]; routines?: string[]; strums?: boolean };
+      and whether the strums and the scores earlier conversions dropped have been looked for. */
+  legacy: { at: number; day: string; ids: string[]; note?: boolean; days?: string[]; routines?: string[]; strums?: boolean; scores?: boolean };
 };
 
 export const TASK_LIMIT = 100;

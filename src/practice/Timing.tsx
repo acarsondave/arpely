@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowDown, MicrophoneSlash } from '../ui/icons';
+import { ArrowDown, ArrowUp, MicrophoneSlash } from '../ui/icons';
 import { micSentence } from '../app/mic';
 import { useShortcuts } from '../app/shortcuts';
 import { useInputState } from '../audio/browser';
-import { IN_TIME_MS } from '../audio/groove';
+import { IN_TIME_MS, PICK_IN_TIME_MS } from '../audio/groove';
 import { BAR, grooveOf, useStrumTiming } from '../audio/strumTiming';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
@@ -17,6 +17,8 @@ import { DeskDrill, mmss, Page, ResultTop, RunLog, SideCard, Top, counted } from
 import { GrooveRail } from './GrooveRail';
 import { MetronomeView, useHeardClicks } from './metronome';
 import { AUTO_NEXT, Result, ResultActions, SaveNote, useAutoNext, useOnEnd } from './result';
+import { angledFrom, doneOf, HALVES, halfAt, halvesOf } from './picking';
+import { PickTilt, Tilt } from './PickTilt';
 import { useTimingTempo } from './tempoKeys';
 
 /** The click a hit was met on: the view builds the two lists together, so a gap is a bug. */
@@ -45,11 +47,18 @@ type TimingProps = {
 
 type Phase = 'running' | 'paused' | 'ended';
 
-/** Strum timing: one down strum on every click, scored by how many land in time. */
+/**
+ * One strum or pick on every click, scored by how many land in time. Strum timing is a down strum each; alternate
+ * picking goes down then up, the pick flat for the first half and angled for the second (picking.ts).
+ */
 export function StrumTiming({ task, coached, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note }: TimingProps) {
   const desk = useDesktop();
   const wide = useDeskStep() >= 2;
   const mic = useInputState();
+  const picks = task.drill === 'picking';
+  const asked = picks ? 'One pick on every click, down then up' : 'One down strum on every click';
+  const none = picks ? 'No picks heard' : 'No strums heard';
+  const inTimeMs = picks ? PICK_IN_TIME_MS : IN_TIME_MS;
   const tempo = useTimingTempo(task);
   const { bpm, on: clickOn } = tempo;
 
@@ -63,7 +72,10 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
   // The take keeps the tempo it ran at: the tempo settle picks for the next run would otherwise reset the take under its result.
   const [takeBpm, setTakeBpm] = useState(bpm);
   if (phase !== 'ended' && takeBpm !== bpm) setTakeBpm(bpm);
-  const view = useStrumTiming(takeBpm, { running: phase === 'running' && micLive && tempo.ready, clickOn, epoch, over: phase === 'ended' });
+  const view = useStrumTiming(takeBpm, { running: phase === 'running' && micLive && tempo.ready, clickOn, epoch, over: phase === 'ended', picks });
+  const angled = angledFrom(total, takeBpm);
+  const half = halfAt(view.at, angled);
+  const tilt = (big: boolean) => <PickTilt now={half} done={doneOf(view.at, angled, Math.ceil((total * takeBpm) / 60))} big={big} />;
 
   // A take the mic dropped part-way, or that was mostly silence, is shown but not kept: the best stays honest.
   const [dropped, setDropped] = useState(false);
@@ -105,12 +117,13 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
   const { mean, spread } = grooveOf(view.hits);
 
   if (over) {
-    const sr = result === 'withheld' ? 'Too few beats to measure.' : result === 'zero' ? 'No strums heard.' : result === 'best' ? `${value} percent in time. New best, up from ${best}.` : `${value} percent in time, ${counted(Math.abs(Math.round(mean)), 'millisecond')} ${mean < 0 ? 'ahead' : 'behind'}, spread ${Math.round(spread)}.`;
-    const fig = (n: string, label: string, tip?: ReactNode) => (
-      <div className="flex flex-1 flex-col items-center gap-0.5 rounded-card bg-cell py-3 sideways:justify-center flat-phone:py-1.5">
+    const sr = result === 'withheld' ? 'Too few beats to measure.' : result === 'zero' ? `${none}.` : result === 'best' ? `${value} percent in time. New best, up from ${best}.` : `${value} percent in time, ${counted(Math.abs(Math.round(mean)), 'millisecond')} ${mean < 0 ? 'ahead' : 'behind'}, spread ${Math.round(spread)}.`;
+    const halves = picks ? halvesOf(view, angled, Math.max(view.at, ...view.clicks), 60 / takeBpm) : null;
+    const fig = (n: string, unit: string, label: string, tip?: ReactNode) => (
+      <div key={label} className="flex flex-1 flex-col items-center gap-0.5 rounded-card bg-cell py-3 sideways:justify-center flat-phone:py-1.5">
         <span className="num text-title2 font-bold">
           {n}
-          <span className="ml-0.5 text-callout text-label2">ms</span>
+          <span className="ml-0.5 text-callout text-label2">{unit}</span>
         </span>
         <span className="flex items-center text-subhead text-label2">
           {label}
@@ -121,17 +134,23 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
     const extra =
       result === 'withheld' || result === 'zero' ? undefined : (
         <div className="flex w-full flex-col gap-3 sideways:flex-row sideways:gap-2 sideways:*:min-w-0 sideways:*:flex-1">
-          <GrooveRail hits={view.hits} big={desk} />
+          <GrooveRail hits={view.hits} big={desk} picks={picks} />
           <div className="flex gap-2">
-            {fig(signed(mean), 'Average')}
-            {fig(`±${Math.round(spread)}`, 'Spread', <InfoTip text="How far your strums wander from each other. Smaller is steadier." />)}
+            {halves ? (
+              HALVES.map((h) => fig(halves[h] === null ? '–' : `${halves[h]}`, halves[h] === null ? '' : '%', h, <span className="ml-1.5"><Tilt half={h} size={20} /></span>))
+            ) : (
+              <>
+                {fig(signed(mean), 'ms', 'Average')}
+                {fig(`±${Math.round(spread)}`, 'ms', 'Spread', <InfoTip text="How far your strums wander from each other. Smaller is steadier." />)}
+              </>
+            )}
           </div>
         </div>
       );
     return (
       <Page>
         {session ? session.top : <ResultTop title={task.title} onClose={onEnd} />}
-        <Result kind={result} value={result === 'withheld' ? '–' : value} unit={result === 'withheld' ? undefined : TIMING_UNIT} last={last} best={best} sr={sr} zeroLine="No strums heard" extra={extra} />
+        <Result kind={result} value={result === 'withheld' ? '–' : value} unit={result === 'withheld' ? undefined : TIMING_UNIT} last={last} best={best} sr={sr} zeroLine={none} extra={extra} />
         <SaveNote note={note} />
         {coached && nextLabel !== undefined ? <ResultActions coached next={nextLabel ?? 'Finish'} left={auto} of={AUTO_NEXT} onAgain={again} onNext={onNext} onSkip={onSkipNext} /> : <ResultActions onAgain={again} onDone={onNext} />}
       </Page>
@@ -143,7 +162,7 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
   const blocked = !clickOn || deaf;
   const waiting = !blocked && view.hits.length === 0;
   const fx = blocked ? 'listening' : view.fx;
-  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : deaf ? 'The microphone cannot hear the click.' : waiting ? 'Listening for the click.' : `${value} percent in time.`;
+  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : deaf ? 'The microphone cannot hear the click.' : waiting ? 'Listening for the click.' : `${picks ? `${half} pick. ` : ''}${value} percent in time.`;
   const newBest = best !== undefined && value > best;
   const dash = (
     <span aria-hidden className="num leading-[0.9] font-bold text-label3" style={{ fontSize: 'var(--count-drill)' }}>
@@ -166,9 +185,11 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
     </div>
   );
   const fix = blocked && <ClickFix clickOn={clickOn} onTurnOn={metronome} onRetry={again} />;
+  // A pick goes down on the odd clicks of the bar and up on the even ones.
+  const Arrow = picks && view.at % 2 === 1 ? ArrowUp : ArrowDown;
   const arrow = (size: string, icon: number) => (
-    <span role="img" aria-label="One down strum on every click" className={`grid place-items-center rounded-full ${size} ${blocked ? 'bg-cell2 text-label3-graphic' : 'bg-tint text-on-tint'}`}>
-      <ArrowDown size={icon} weight="bold" aria-hidden />
+    <span role="img" aria-label={asked} className={`grid place-items-center rounded-full ${size} ${blocked ? 'bg-cell2 text-label3-graphic' : 'bg-tint text-on-tint'}`}>
+      <Arrow size={icon} weight="bold" aria-hidden />
     </span>
   );
   const status = !micLive ? (
@@ -183,12 +204,12 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
   );
 
   if (desk) {
-    const log = wide && <RunLog rows={blocked ? [] : view.hits.map((h, i) => ({ left: Math.max(0, total - Math.floor((clickOf(view.clicks, i) * 60) / bpm)), chord: signed(h), unit: 'ms', ok: Math.abs(h) <= IN_TIME_MS })).reverse()} />;
+    const log = wide && <RunLog rows={blocked ? [] : view.hits.map((h, i) => ({ left: Math.max(0, total - Math.floor((clickOf(view.clicks, i) * 60) / bpm)), chord: signed(h), unit: 'ms', ok: Math.abs(h) <= inTimeMs })).reverse()} />;
     return (
       <Page sr={sr}>
         <Top title={task.title} clock={mmss(left)} clockLabel={`${counted(left, 'second')} left`} rail={session?.rail(total ? played / total : 0)} />
         <DeskDrill
-          label="One down strum on every click"
+          label={asked}
           fx={fx}
           log={log}
           stage={
@@ -199,10 +220,11 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
                   <Verdict fx={fx} beat={view.beat} big />
                 </div>
               </div>
+              {picks && <div className="w-full max-w-(--rail-desk)">{tilt(true)}</div>}
               {/* On a short window the card would hang past the stage's clipped edge, so it covers the rail it empties.
                   With the mic off there is no rail to cover and the mic sentence is the one thing to fix, so no card. */}
               <FixSlot fix={micLive && fix && <div className="mx-auto max-w-(--fix-desk)">{fix}</div>} at="top-full mt-6 short-desk:top-1/2 short-desk:mt-0 short-desk:-translate-y-1/2" className="w-full max-w-(--rail-desk)">
-                {micLive && <div className={fix ? 'short-desk:invisible' : undefined}><GrooveRail hits={blocked ? [] : view.hits} big /></div>}
+                {micLive && <div className={fix ? 'short-desk:invisible' : undefined}><GrooveRail hits={blocked ? [] : view.hits} big picks={picks} /></div>}
               </FixSlot>
             </>
           }
@@ -248,7 +270,14 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
             </div>
           )}
         </div>
-        {micLive && <GrooveRail hits={blocked ? [] : view.hits} />}
+        {picks ? (
+          <div className="flex flex-col gap-4 flat-phone:gap-2">
+            {tilt(false)}
+            {micLive && <GrooveRail hits={blocked ? [] : view.hits} picks />}
+          </div>
+        ) : (
+          micLive && <GrooveRail hits={blocked ? [] : view.hits} />
+        )}
       </FixSlot>
       {status}
       <Foot above={bar}>{actions}</Foot>

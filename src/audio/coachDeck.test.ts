@@ -10,7 +10,7 @@ vi.mock('./files', () => ({
     await new Promise((done) => setTimeout(done, 50));
     return sec;
   },
-  openFile: (_: unknown, ended?: () => void) => {
+  openFile: async (_: unknown, ended?: () => void) => {
     const s = { start: vi.fn(async () => {}), stop: vi.fn(), ended };
     opened.push(s);
     return s;
@@ -51,6 +51,16 @@ test('a line stopped while it is drawn never starts', async () => {
   const ended = vi.fn();
   playClips(deck, [{ buffer, at: deck.currentTime }], ended)();
   await vi.advanceTimersByTimeAsync(60);
-  expect(opened).toHaveLength(0);
+  for (const s of opened) expect(s.start).not.toHaveBeenCalled();
+  expect(ended).toHaveBeenCalledOnce();
+});
+
+test('the end of a line is told once, whoever ends it', async () => {
+  const deck = new FileDeck();
+  const ended = vi.fn();
+  const stop = playClips(deck, [{ buffer, at: deck.currentTime }], ended);
+  await vi.advanceTimersByTimeAsync(60);
+  opened[0]?.ended?.();
+  stop();
   expect(ended).toHaveBeenCalledOnce();
 });

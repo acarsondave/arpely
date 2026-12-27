@@ -37,7 +37,7 @@ export function tempoAhead(task: Task, take = false): string[] {
 
 /** Where a task keeps its tempo, if it's a click-led drill; null when it isn't. */
 async function tempoOf(task: Task): Promise<TempoAt | null> {
-  if (task.drill === 'timing') return timingTempo(task);
+  if (task.drill === 'timing' || task.drill === 'picking') return timingTempo(task);
   // The same patterns the drill reads, so the same fallback for a name not found among them.
   return task.drill === 'pattern' ? patternTempo(task, patternOf(task, await savedPatterns())) : null;
 }

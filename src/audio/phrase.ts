@@ -1,6 +1,6 @@
 /* A short sound with its length known: ear questions, chords and strum patterns, on the guitar in hand. Output only: it never touches the mic. */
 import { guitarKind } from '../app/guitar';
-import { openFile, playsFiles, render } from './files';
+import { LEAD_SEC as FILE_LEAD_SEC, openFile, playsFiles, render } from './files';
 import { loadGuitar, startGuitar, warmGuitar, type Guitar } from './guitar';
 
 /** Stopping fades the notes out over this, rather than cutting them: a cut mid-wave clicks. */
@@ -24,7 +24,7 @@ export async function playPhrase(sec: number, level: number, draw: (guitar: Guit
     const kind = await guitarKind.ready();
     // Loaded before the render, whose own failure would say nothing about the connection.
     await loadGuitar(new OfflineAudioContext(1, 1, 48_000), kind);
-    const sound = openFile(await render(sec + REST_SEC, async (c) => draw(await loadGuitar(c, kind), to(c), 0)));
+    const sound = await openFile(await render(FILE_LEAD_SEC + sec + REST_SEC, async (c) => draw(await loadGuitar(c, kind), to(c), FILE_LEAD_SEC)));
     await sound.start();
     return { stop: () => sound.stop(STOP_FADE_SEC) };
   }

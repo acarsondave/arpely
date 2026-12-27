@@ -7,11 +7,25 @@ class FakeAudio {
   allowed = false;
   paused = true;
   ended = false;
-  src = '';
+  private url = '';
+  error: string | null = null;
   volume = 1;
   playbackRate = 1;
   currentTime = 0;
   onended: (() => void) | null = null;
+  onpause: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onloadedmetadata: (() => void) | null = null;
+  get src() {
+    return this.url;
+  }
+  set src(url: string) {
+    this.url = url;
+    this.currentTime = 0;
+    const bad = failures > 0 && failures--;
+    this.error = bad ? 'DECODE' : null;
+    queueMicrotask(() => (bad ? this.onerror : this.onloadedmetadata)?.());
+  }
   constructor() {
     FakeAudio.made.push(this);
   }
@@ -26,13 +40,16 @@ class FakeAudio {
   }
   pause() {
     this.paused = true;
+    this.onpause?.();
   }
   removeAttribute() {
-    this.src = '';
+    this.url = '';
   }
 }
 const activation = { isActive: false };
 let moves: boolean;
+/** How many loads fail before one works. */
+let failures: number;
 let files: typeof import('./files');
 const browser = (vendor: string, maxTouchPoints: number) => vi.stubGlobal('navigator', { vendor, maxTouchPoints, userActivation: activation });
 
@@ -40,6 +57,7 @@ beforeEach(async () => {
   FakeAudio.made = [];
   activation.isActive = false;
   moves = true;
+  failures = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'performance'] });
   vi.stubGlobal('Audio', FakeAudio);
   browser('Apple Computer, Inc.', 0);
@@ -69,14 +87,14 @@ test('only Safari on a Mac plays files: iPhones, iPads and other browsers keep t
 test('a sound that starts by itself later plays on an element the first press readied', async () => {
   press();
   const made = FakeAudio.made.length;
-  await files.openFile(file).start();
+  await (await files.openFile(file)).start();
   expect(FakeAudio.made).toHaveLength(made);
 });
 
 test('an element is used again once its sound is over', async () => {
   press();
   for (let i = 0; i < 20; i++) {
-    const s = files.openFile(file);
+    const s = await files.openFile(file);
     await s.start();
     s.stop();
     expect(s.over()).toBe(true);
@@ -87,28 +105,25 @@ test('an element is used again once its sound is over', async () => {
 
 test('notes tapped fast over each other all sound', async () => {
   press();
-  for (let i = 0; i < 12; i++) await files.openFile(file).start();
+  for (let i = 0; i < 12; i++) await (await files.openFile(file)).start();
 });
 
 test('a refused sound, or one whose clock stands still, is reported and says what helps', async () => {
-  const refused = expect(files.openFile(file).start()).rejects.toThrow('try another browser');
+  const refused = expect((await files.openFile(file)).start()).rejects.toThrow('try another browser');
   await vi.advanceTimersByTimeAsync(10);
   await refused;
   press();
   moves = false;
-  const still = expect(files.openFile(file).start()).rejects.toThrow('try another browser');
+  const still = expect((await files.openFile(file)).start()).rejects.toThrow('try another browser');
   await vi.advanceTimersByTimeAsync(3000);
   await still;
 });
 
-test('a stop fades out, and a pause from the Mac is told from one of ours', async () => {
+test('a stop fades out', async () => {
   press();
-  const s = files.openFile(file);
+  const s = await files.openFile(file);
   await s.start();
-  expect(s.halted()).toBe(false);
-  s.el.pause();
-  expect(s.halted()).toBe(true);
-  void s.el.play();
+  s.el.currentTime = 1;
   s.stop(0.08);
   await vi.advanceTimersByTimeAsync(40);
   expect(s.over()).toBe(false);
@@ -116,6 +131,39 @@ test('a stop fades out, and a pause from the Mac is told from one of ours', asyn
   await vi.advanceTimersByTimeAsync(60);
   expect(s.over()).toBe(true);
   expect(s.halted()).toBe(false);
+});
+
+test('a stop before the sound can be heard cuts it there', async () => {
+  press();
+  const early = await files.openFile(file);
+  void early.start();
+  early.stop(0.08);
+  expect(early.over()).toBe(true);
+  const s = await files.openFile(file);
+  await s.start();
+  s.stop(0.08);
+  expect(s.over()).toBe(true);
+});
+
+test('a pause from the Mac ends the sound, says so, and gives the element back', async () => {
+  press();
+  const ended = vi.fn();
+  const s = await files.openFile(file, ended);
+  await s.start();
+  s.el.pause();
+  expect(s.halted()).toBe(true);
+  expect(s.over()).toBe(true);
+  expect(ended).toHaveBeenCalledOnce();
+  expect(FakeAudio.made.filter((el) => el.src)).toHaveLength(0);
+});
+
+test('a file that fails to load is loaded again, and one that never does is reported', async () => {
+  press();
+  failures = 2;
+  await (await files.openFile(file)).start();
+  failures = 3;
+  await expect(files.openFile(file)).rejects.toThrow('try another browser');
+  expect(FakeAudio.made.filter((el) => el.src)).toHaveLength(1);
 });
 
 test('a file holds the samples, clipped rather than wrapped', async () => {

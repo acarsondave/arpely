@@ -15,7 +15,7 @@ import { known } from './known';
 import { drillTuning } from './guitarPitch';
 import { tuningNamed } from '../audio/tunings';
 import { CHORD_CASES } from './chordCases';
-import { CHANGES, CIRCLE_TASK, EAR_TASK, FINDER_LADDER, FINDER_TASK, PLAYBACK_LEVEL, PLAYBACK_TASK, CHORDTYPE_TASK, NEXTCHORD_TASK, SCALES_TASK, SPIDER_TASK, PATTERN_LIVE, PATTERN_RESULTS, TIMING_LIVE, TIMING_RESULTS, chordCase, patternCase, timingCase } from './drillFixtures';
+import { CHANGES, CIRCLE_TASK, EAR_TASK, FINDER_LADDER, FINDER_TASK, PLAYBACK_LEVEL, PLAYBACK_TASK, CHORDTYPE_TASK, NEXTCHORD_TASK, SCALES_TASK, SPIDER_TASK, PATTERN_LIVE, PATTERN_RESULTS, TIMING_LIVE, TIMING_RESULTS, PICKING_LIVE, PICKING_RESULTS, pickingCase, chordCase, patternCase, timingCase } from './drillFixtures';
 
 /**
  * Fixture mode: `?case=<id>&theme=<light|dark>&state=<state>` opens the app on
@@ -214,6 +214,8 @@ const CASES: Record<string, (now: Date, state: string) => Fixture> = {
   ...CHORD_CASES,
   'b1-timing-live': (now, s) => timingCase(now, known(TIMING_LIVE, s)),
   'b1-timing-result': (now, s) => timingCase(now, known(TIMING_RESULTS, s)),
+  'b1-picking-live': (now, s) => pickingCase(now, known(PICKING_LIVE, s)),
+  'b1-picking-result': (now, s) => pickingCase(now, known(PICKING_RESULTS, s)),
   'b1-patterns-live': (now, s) => patternCase(now, known(PATTERN_LIVE, s)),
   'b1-patterns-result': (now, s) => patternCase(now, known(PATTERN_RESULTS, s)),
   // theory.tsx D14: a note-circle minute on its own, answered by tap; the question is drawn at random.
@@ -250,8 +252,8 @@ const CASES: Record<string, (now: Date, state: string) => Fixture> = {
   // r-library: Songs with six riffs above the songs, or none.
   'r-library': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}`, riffs: s === 'empty' ? [] : SHELF(now.getTime()) }),
   // r-toggle: Stand By Me with its tab saved, in Chords or Tab view; r-empty notab: Tab view, no tab yet.
-  'r-toggle': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me${s === 'tab' ? '&tab' : ''}&flags=tabs`, riffs: [SONG_TAB] }),
-  'r-empty': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me&tab&flags=tabs`, riffs: [] }),
+  'r-toggle': (now, s) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me${s === 'tab' ? '&tab' : ''}`, riffs: [SONG_TAB] }),
+  'r-empty': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?song=stand-by-me&tab`, riffs: [] }),
   'r-editor': (now) => ({ ...todayCase(now, MODULE6), path: `${APP_PATHS.songs}?riff=${RIFF.id}&edit`, riffs: [RIFF] }),
   // Camera.tsx B3Film/B3Rec: a filming day opens the session with "Film today?"; error has the camera
   // refused. Rolling is the same session after Film is tapped, the pill in the header.

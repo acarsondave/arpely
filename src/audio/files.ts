@@ -1,8 +1,8 @@
 /*
  * Sound for Safari on a Mac, played as files. While a page holds an AudioContext that has ever run, even a suspended one,
- * Safari asks the Mac's output for 128-frame buffers (WebKit's MediaSessionManagerCocoa; latencyHint changes nothing), and
- * an output that can't keep up plays silence. So what only plays is drawn in an OfflineAudioContext, which doesn't count,
- * and handed to an audio element. Every other browser keeps its AudioContext: it starts sooner and changes tempo at once.
+ * Safari asks the Mac's output for 128-frame buffers (WebKit's MediaSessionManagerCocoa; latencyHint changes nothing). Some
+ * Macs miss that deadline over and over, the likely reason they play silence. So what only plays is drawn in an
+ * OfflineAudioContext, which doesn't count, and handed to an audio element. Every other browser keeps its AudioContext: it starts sooner and changes tempo at once.
  */
 import { SoundProblem } from './speaker';
 
@@ -61,6 +61,13 @@ export function unlockFiles(): boolean {
 }
 if (typeof window !== 'undefined' && playsFiles()) for (const type of TAPS) addEventListener(type, unlockFiles, true);
 
+/** A file longer than this sometimes fails to load in WebKit, though nothing is wrong with it. */
+export const MAX_SEC = 20;
+const LOAD_TRIES = 3;
+/** Silence a file starts with when its sound may be unwanted by the time it starts: a stop within it is never heard. */
+export const LEAD_SEC = 0.01;
+/** Stopped this soon there is nothing to fade. */
+const UNHEARD_SEC = 0.02;
 /** A speaker can take a second or two to wake; past this it isn't coming. */
 const START_MS = 2500;
 const POLL_MS = 4;
@@ -80,19 +87,34 @@ export type FileSound = {
   halted: () => boolean;
 };
 
-/** Puts a file on an element, ready to start. `ended` is called when it has played to its end. */
-export function openFile(file: Blob, ended?: () => void): FileSound {
+/** Loads `url`, again if it fails. */
+async function load(el: HTMLAudioElement, url: string) {
+  for (let tries = LOAD_TRIES; ; tries--) {
+    const failed = await new Promise<unknown>((done) => {
+      el.onloadedmetadata = () => done(null);
+      el.onerror = () => done(el.error ?? true);
+      setTimeout(() => done('It never loaded'), START_MS);
+      el.src = url;
+    });
+    if (!failed) return;
+    if (tries === 1) throw new SoundProblem('stuck', { cause: failed });
+  }
+}
+
+/** Puts a file on an element, ready to start. `ended` is called when it has played to its end or the Mac paused it. */
+export async function openFile(file: Blob, ended?: () => void): Promise<FileSound> {
   unlockFiles();
   const el = idle.pop() ?? new Audio();
   const url = URL.createObjectURL(file);
   let freed = false;
   let started = false;
+  let halted = false;
   let last = 0;
   const free = () => {
     if (freed) return;
     freed = true;
     last = el.currentTime;
-    el.onended = null;
+    el.onended = el.onpause = el.onerror = el.onloadedmetadata = null;
     el.pause();
     el.removeAttribute('src');
     el.load();
@@ -101,8 +123,17 @@ export function openFile(file: Blob, ended?: () => void): FileSound {
   };
   el.volume = 1;
   el.playbackRate = 1;
-  el.src = url;
+  await load(el, url).catch((err: unknown) => {
+    free();
+    throw err;
+  });
   el.onended = () => {
+    free();
+    ended?.();
+  };
+  el.onpause = () => {
+    if (!started || el.ended) return;
+    halted = true;
     free();
     ended?.();
   };
@@ -126,6 +157,7 @@ export function openFile(file: Blob, ended?: () => void): FileSound {
     stop(fade = 0) {
       if (freed) return;
       const from = el.volume;
+      if (!started || el.currentTime < UNHEARD_SEC) return free();
       const steps = Math.round((fade * 1000) / FADE_STEP_MS);
       const step = (k: number) => {
         if (freed) return;
@@ -136,6 +168,6 @@ export function openFile(file: Blob, ended?: () => void): FileSound {
       step(0);
     },
     over: () => freed || (started && el.paused),
-    halted: () => !freed && started && el.paused && !el.ended,
+    halted: () => halted || (!freed && started && el.paused && !el.ended),
   };
 }
