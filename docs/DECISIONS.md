@@ -9,7 +9,7 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **A drill's setup never stands in front of a routine task.** It opens from Any drill and from Edit chords only.
 - **A free drill counts as practice.** It keeps the streak and adds its minutes, but ticks no task and keeps no score.
 - **Today says nothing about missed days.** The coach's spoken welcome back is enough.
-- **Songs never claim to be the record.** Without a saved tab, Tab mode writes out the chart's own chords and labels them as chords. A transcription needs a source we can check and the right to publish it.
+- **Songs never claim to be the record.** Without a saved tab, Tab mode writes out the chart's own chords and labels them as chords. A transcription needs a source we can check and the right to publish it. A song with a chord nobody has drawn offers no Tab until it has a tab of its own: the hole would read as a rest.
 
 ## Listening
 

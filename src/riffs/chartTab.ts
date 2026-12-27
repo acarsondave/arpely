@@ -1,6 +1,8 @@
 import type { UserRiff } from '../store/db';
 import type { Song } from '../plan/songs';
 import { chordsOf } from '../plan/barChords';
+import { NO_CHORD } from '../plan/lessonChart';
+import { shapeOf } from '../ui/Chord';
 import { countsFor, inEighths, strumFor } from '../songs/strum';
 import type { Timeline } from '../songs/timeline';
 import { chordBar, type Hand, type Stroke } from './chordBar';
@@ -36,6 +38,9 @@ export function cut({ notes, marks, strokes }: { notes: readonly Note[]; marks: 
   const here = <T extends { t: number }>(xs: readonly T[]) => xs.filter((x) => x.t >= from && x.t < from + slots).map((x) => ({ ...x, t: x.t - from }));
   return { notes: here(notes), marks: here(marks), strokes: here(strokes) };
 }
+
+/** Whether every chord of the chart can be written as tab. One nobody has drawn would leave a hole that reads as a rest. */
+export const allDrawn = (t: Timeline) => t.bars.every((b) => chordsOf(b).every(({ chord }) => chord === NO_CHORD || shapeOf(chord)));
 
 /** Eighth notes in a bar of the song: a chart in 6/8 is already counted in eighths. */
 const barSlots = (song: Pick<Song, 'beatsPerBar'>) => (inEighths(song.beatsPerBar) ? song.beatsPerBar : song.beatsPerBar * 2);
