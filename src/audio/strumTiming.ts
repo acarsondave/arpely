@@ -47,12 +47,14 @@ export type StrumTimingView = {
   beat: number;
   /** The click being heard from the speaker now, counted from the take's first; -1 before it. */
   at: number;
+  /** The last click `percent` counts: a little behind `at`, as its strum may still be on its way. */
+  last: number;
   /** Whether the mic hears the click: heard, still listening for it, or given up. */
   click: ClickState;
   quietMs: number;
 };
 
-const freshTiming = (): StrumTimingView => ({ percent: null, hits: [], clicks: [], offsets: [], fx: 'listening', beat: 0, at: -1, click: 'waiting', quietMs: 0 });
+const freshTiming = (): StrumTimingView => ({ percent: null, hits: [], clicks: [], offsets: [], fx: 'listening', beat: 0, at: -1, last: -1, click: 'waiting', quietMs: 0 });
 
 /** The tally's offsets in click order, with the click each was met on. */
 function byClick(tally: TimingTally): Pick<StrumTimingView, 'hits' | 'clicks' | 'offsets'> {
@@ -94,7 +96,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
           setTimeout(() => {
             tally.hits.set(i, ms);
             const hits = script.hits.slice(0, i + 1);
-            setView((v) => ({ ...v, hits, clicks: hits.map((_, k) => k), percent: inTimePercent(tally, i, beat, inTimeMs), fx: Math.abs(ms) <= inTimeMs ? 'heard' : 'listening', beat: v.beat + 1, at: i }));
+            setView((v) => ({ ...v, hits, clicks: hits.map((_, k) => k), percent: inTimePercent(tally, i, beat, inTimeMs), fx: Math.abs(ms) <= inTimeMs ? 'heard' : 'listening', beat: v.beat + 1, at: i, last: i }));
           }, (i + 1) * SCRIPT_STEP_MS),
         ),
       ];
@@ -108,11 +110,12 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
     const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1 }, {
       tick: (now, latency, click, quiet) => {
         // The last click whose strum, late but in time, would have been reported by now.
-        const percent = inTimePercent(tally, Math.floor((now - latency - grid.start - inTimeMs / 1000 - REPORT_SEC) / beat), beat, inTimeMs);
+        const last = Math.floor((now - latency - grid.start - inTimeMs / 1000 - REPORT_SEC) / beat);
+        const percent = inTimePercent(tally, last, beat, inTimeMs);
         // The beat dots follow the click as it's heard from the speaker, like the pattern's cursor.
         const heardAt = now - (graph.latency() ?? 0) - grid.start;
         const at = heardAt < 0 ? -1 : Math.floor(heardAt / beat);
-        setView((v) => (v.percent === percent && v.click === click && v.at === at && !quiet ? v : { ...v, percent, click, at, quietMs: v.quietMs + quiet }));
+        setView((v) => (v.percent === percent && v.last === last && v.click === click && v.at === at && !quiet ? v : { ...v, percent, last, click, at, quietMs: v.quietMs + quiet }));
       },
       replace: (heard) => {
         tally.hits.clear();
