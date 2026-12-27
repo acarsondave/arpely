@@ -42,7 +42,7 @@ export class SoundProblem extends Error {
 }
 const SAYS = {
   unsupported: 'This browser can’t play sound.',
-  stuck: 'Sound didn’t start. Check your speaker or headphones, then try again.',
+  stuck: 'Sound didn’t start. Check your speaker or headphones, or try another browser.',
   load: 'The guitar didn’t load. Check your connection, then try again.',
   mic: 'Turn the mic off to hear this.',
 };

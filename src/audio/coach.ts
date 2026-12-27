@@ -1,6 +1,7 @@
 /*
  * The coach's voice: recorded takes of scripts/coach/lines.json. Clips are fetched (the service worker keeps them for
- * offline) and decoded into this module's own context, which a touch unlocks for Safari. It never opens the mic nor
+ * offline) and decoded into this module's own context, which a touch unlocks for Safari (on a Mac, a deck of files
+ * stands in for it: coachDeck.ts). It never opens the mic nor
  * plays during a drill: callers speak on the intro, rest and summary, and call stopCoach() when a drill starts.
  */
 
@@ -8,22 +9,24 @@ import { coachVoice } from '../app/coachVoice';
 import { activeVoice, isChecked, onVoiceChange } from '../app/coachVoices';
 import { readClip, readManifest, type Manifest, type Take } from './coachFiles';
 import { BETWEEN_MS, FADE_SEC, GRACE_MS, KEEP, LATE_MS, LEAD_MS, RECENT, WAIT_MS } from './coachTiming';
-import { claimSpeaker, freeSpeaker } from './speaker';
+import { FileDeck, playClips, type Deck } from './coachDeck';
+import { playsFiles } from './files';
+import { claimSpeaker, freeSpeaker, SoundProblem } from './speaker';
 import { cutShort } from './tail';
 
 /** The folder of the voice in use (src/app/coachVoices.ts): the chosen one once saved, else the app's. */
 let voice = '';
 let manifest: Manifest | null = null;
 let loading: Promise<void> | null = null;
-let ctx: AudioContext | null = null;
+let ctx: Deck | null = null;
 /** The context once a tap has made it: clips fetched before then wait for it to be decoded. */
-let begin: (c: AudioContext) => void;
-const begun = new Promise<AudioContext>((ok) => (begin = ok));
+let begin: (c: Deck) => void;
+const begun = new Promise<Deck>((ok) => (begin = ok));
 /** A resume() still settling: Safari starts the context a beat after the touch that asked, over a second on a busy device. */
 let resuming = false;
 let givingUp: ReturnType<typeof setTimeout> | undefined;
 /** What's playing, from and until when on the context's clock (no start before it is scheduled, no end for a sample). */
-let playing: { gain: GainNode; sources: AudioBufferSourceNode[]; from: number; until: number } | null = null;
+let playing: { stop?: () => void; from: number; until: number } | null = null;
 /** A voice change that landed mid-line: applied once the line is over, so it never cuts one off. */
 let held = false;
 const recent = new Map<string, number[]>();
@@ -43,7 +46,7 @@ const unlock = () => wakeCoach(false);
 /** Starts (or restarts) the coach's audio from inside a tap: `force` for a sample, or the tap turning the voice on. */
 export function wakeCoach(force = true) {
   if (!force && !coachVoice.get()) return;
-  if (!ctx) begin((ctx = new AudioContext()));
+  if (!ctx) begin((ctx = playsFiles() ? new FileDeck() : new AudioContext()));
   if (asked) prepare(asked);
   const c = ctx;
   c.onstatechange ??= () => {
@@ -181,25 +184,24 @@ export function prepare(lines: () => string[]) {
 const RESUME_MS = 1000;
 
 /**
- * Plays a voice's sample line (Settings), voice on or off; calls `done` when it ends, is stopped or fails. A voice
+ * Plays a voice's sample line (Settings), voice on or off; calls `done` when it ends, is stopped or fails, with the
+ * problem when the browser gave no sound. A voice
  * not on this device is streamed with a query on the address, so the service worker doesn't keep what was only
  * listened to; a stored one plays its own file, offline too.
  */
-export function previewVoice(dir: string, name: string, stored: boolean, done: () => void) {
+export function previewVoice(dir: string, name: string, stored: boolean, done: (problem?: SoundProblem) => void) {
   stopCoach();
   claimSpeaker();
   wakeCoach();
   const c = ctx;
   if (!c) return done();
-  const gain = c.createGain();
-  gain.connect(c.destination);
-  const mine = { gain, sources: [] as AudioBufferSourceNode[], from: Infinity, until: Infinity };
+  const mine: NonNullable<typeof playing> = { from: Infinity, until: Infinity };
   playing = mine;
   // A sample that ends by itself rests the audio (Settings has no session to end it); one stopped is rested by
   // whoever stopped it, so a late end never suspends what came after.
-  const end = () => {
+  const end = (problem?: SoundProblem) => {
     if (playing === mine) sleepCoach();
-    done();
+    done(problem);
   };
   fetch(`/coach/${dir}/${name}.m4a${stored ? '' : '?preview'}`)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${name}: ${r.status}`))))
@@ -207,13 +209,9 @@ export function previewVoice(dir: string, name: string, stored: boolean, done: (
     .then(async (buffer) => {
       // A source started on a suspended context never plays or ends, which would leave the button on Stop.
       if (c.state !== 'running') await Promise.race([c.resume(), new Promise((r) => setTimeout(r, RESUME_MS))]);
-      if (playing !== mine || c.state !== 'running') return end();
-      const src = c.createBufferSource();
-      src.buffer = buffer;
-      src.connect(gain);
-      src.onended = end;
-      src.start((mine.from = c.currentTime));
-      mine.sources.push(src);
+      if (playing !== mine) return end();
+      if (c.state !== 'running') return end(new SoundProblem('stuck'));
+      mine.stop = playClips(c, [{ buffer, at: (mine.from = c.currentTime) }], end);
     })
     .catch((err: unknown) => {
       console.warn('Coach voice: the sample did not play.', err);
@@ -240,10 +238,9 @@ export function sleepCoach() {
 export function stopCoach() {
   if (!playing || !ctx) return;
   if (speaking() && ctx.currentTime >= playing.from) cutShort(ctx.outputLatency);
-  const { gain, sources } = playing;
+  const { stop } = playing;
   playing = null;
-  gain.gain.setTargetAtTime(0, ctx.currentTime, FADE_SEC / 3);
-  for (const s of sources) s.stop(ctx.currentTime + FADE_SEC);
+  stop?.();
 }
 
 /**
@@ -269,11 +266,9 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
   if (!lines.length) return quiet();
   claimSpeaker();
   const total = LEAD_MS + lines.reduce((sum, l) => sum + l.ms + BETWEEN_MS, 0);
-  const gain = c.createGain();
-  gain.connect(c.destination);
   const grace = Math.max(GRACE_MS, Math.min(LATE_MS, room - total), late ? Math.min(WAIT_MS, total - LEAD_MS - BETWEEN_MS) : 0);
   // Until it loads, counts how late it may be (the pause after it covers the usual grace), so a voice change can't cut a line still on its way.
-  const mine = { gain, sources: [] as AudioBufferSourceNode[], from: Infinity, until: c.currentTime + (total + grace - GRACE_MS) / 1000 };
+  const mine: NonNullable<typeof playing> = { from: Infinity, until: c.currentTime + (total + grace - GRACE_MS) / 1000 };
   playing = mine;
   // A change held through what this line cut short waits for this line too: following it now would mean silence
   // while the new voice's line list loads. A sample had no end to wait for, so the wait is set again here.
@@ -297,16 +292,13 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
     mine.until = (mine.from = at) + (total - LEAD_MS) / 1000;
     if (held) hold(); // Its end is known now: don't wait out the longer guess.
     if (over > 0) late?.(over);
+    const clips: { buffer: AudioBuffer; at: number }[] = [];
     loaded.forEach((r, i) => {
-      if (r.status === 'fulfilled') {
-        const src = c.createBufferSource();
-        src.buffer = r.value;
-        src.connect(gain);
-        src.start(at);
-        mine.sources.push(src);
-      } else console.warn('Coach voice: a line did not load, so the coach skipped it.', r.reason);
+      if (r.status === 'fulfilled') clips.push({ buffer: r.value, at });
+      else console.warn('Coach voice: a line did not load, so the coach skipped it.', r.reason);
       at += ((lines[i]?.ms ?? 0) + BETWEEN_MS) / 1000;
     });
+    mine.stop = playClips(c, clips);
   });
   return total;
 }

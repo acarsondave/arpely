@@ -1,8 +1,8 @@
 /* Plays a strum pattern so you can hear it before you drill it: an open G chord strummed on each down and up
-   of the guitar in hand, silent on a rest, on an output-only context that never touches the mic. */
-import { guitarKind } from '../app/guitar';
-import { startGuitar, strum, type Voice } from './guitar';
+   of the guitar in hand, silent on a rest. It never touches the mic. */
+import { strum, type Voice } from './guitar';
 import type { StrumPattern } from './pattern';
+import { playPhrase } from './phrase';
 
 /** Open G, low string to high, as MIDI notes. An up stroke catches only the top four. */
 const G_CHORD = [43, 47, 50, 55, 59, 67];
@@ -21,28 +21,18 @@ const BARS = 2;
  * and a `stop`; rejects with a SoundProblem, so the button can say so.
  */
 export async function playPattern(pattern: StrumPattern, bpm = HEAR_BPM): Promise<{ seconds: number; stop: () => void }> {
-  const { c, guitar } = await startGuitar(guitarKind.ready());
-  const out = new GainNode(c, { gain: 1 });
-  out.connect(c.destination);
   const slot = 60 / bpm / pattern.perClick;
-  const t0 = c.currentTime + 0.05;
   const n = pattern.strokes.length * BARS;
-  let ringing: (Voice | undefined)[] = [];
-  for (let i = 0; i < n; i++) {
-    const stroke = pattern.strokes[i % pattern.strokes.length];
-    if (stroke === undefined || stroke === 'rest') continue;
-    const down = stroke === 'down';
-    ringing = strum(guitar, out, down ? G_CHORD : UP_CHORD, t0 + i * slot, stroke, down ? DOWN_GAIN : UP_GAIN, ringing);
-  }
   const seconds = n * slot + RING_SEC;
-  for (const v of ringing) v?.release(t0 + seconds);
-  const done = setTimeout(() => out.disconnect(), (seconds + 0.3) * 1000);
-  return {
-    seconds,
-    stop() {
-      clearTimeout(done);
-      out.gain.setTargetAtTime(0, c.currentTime, 0.02);
-      setTimeout(() => out.disconnect(), 150);
-    },
-  };
+  const { stop } = await playPhrase(seconds, 1, (guitar, out, t0) => {
+    let ringing: (Voice | undefined)[] = [];
+    for (let i = 0; i < n; i++) {
+      const stroke = pattern.strokes[i % pattern.strokes.length];
+      if (stroke === undefined || stroke === 'rest') continue;
+      const down = stroke === 'down';
+      ringing = strum(guitar, out, down ? G_CHORD : UP_CHORD, t0 + i * slot, stroke, down ? DOWN_GAIN : UP_GAIN, ringing);
+    }
+    for (const v of ringing) v?.release(t0 + seconds);
+  });
+  return { seconds, stop };
 }

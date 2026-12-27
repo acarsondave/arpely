@@ -38,8 +38,13 @@ export function VoicePicker({ desk, asked, setAsked, note, setNote }: { desk: bo
       return sleepCoach();
     }
     setHearing(v.id);
+    setNote(null);
     const s = states[v.id]?.status;
-    previewVoice(sampleDir(v), v.preview, s === 'app' || s === 'saved', () => turn.current === mine && setHearing(null));
+    previewVoice(sampleDir(v), v.preview, s === 'app' || s === 'saved', (problem) => {
+      if (turn.current !== mine) return;
+      setHearing(null);
+      if (problem) setNote(problem.message);
+    });
   };
   const done = [() => setNote(null), (err: unknown) => setNote(storageSentence(err))] as const;
   const removedAt = useRef({ id: '', at: 0 });
