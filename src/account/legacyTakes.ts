@@ -9,7 +9,7 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** A Daily Fret routine as it stood until it was edited or deleted; Infinity for one still there. */
 export type Stood = { routine: unknown; until: number };
-/** One of its tasks that files by tempo, and when it stood so. No patterns: Daily Fret chose them. */
+/** One of its tasks that files by tempo, and when it stood so. No patterns: Daily Fret chose them. A song is strummed at its own tempo, which its task doesn't have. */
 type Shape = { id: string; drill: string; song: boolean; bpm: number; patterns: string[]; from: number; until: number };
 /** A score as filed, with its moment where Daily Fret kept one. */
 type Take = { drill: string; pattern: string; tempo: number; value: number; at?: number };
@@ -100,8 +100,10 @@ export function takeFinder(stood: readonly Stood[]) {
       const there = new Set(stoodThen.map((s) => s.id));
       return [...stoodThen, ...shapes.filter((s) => !there.has(s.id) && ticked.has(s.id))];
     };
-    const othersAt = (t: Take) => thereAt(t).filter((s) => s.id !== id && drills(s, t) && (!s.song || ticked.has(s.id)));
-    const isSure = (t: Take) => takenWith(t, id) || (!stranger && othersAt(t).length === 0);
+    // Ticked or not: clearing a task leaves its takes behind.
+    const othersAt = (t: Take) => thereAt(t).filter((s) => s.id !== id && drills(s, t));
+    const claimed = (t: Take) => Object.keys(records).some((task) => task !== id && takenWith(t, task));
+    const isSure = (t: Take) => takenWith(t, id) || (!stranger && !claimed(t) && othersAt(t).length === 0);
     /** Whether a task is known to have been played off its own tempo, at this take's or at one it can't be told from. */
     const strayed = (s: Shape, t: Take) => {
       if (recordOf(s.id)?.evidence !== 'measured') return false;
@@ -109,7 +111,7 @@ export function takeFinder(stood: readonly Stood[]) {
       return last.length ? last.some((o) => o.tempo === t.tempo && o.pattern === t.pattern) : !takes.some((o) => fits(s, o));
     };
     const byTempo = (t: Take) =>
-      !stranger && !Object.keys(records).some((task) => takenWith(t, task)) && thereAt(t).some((s) => s.id === id && fits(s, t)) && !othersAt(t).some((s) => fits(s, t) || strayed(s, t));
+      !stranger && !claimed(t) && thereAt(t).some((s) => s.id === id && fits(s, t)) && !othersAt(t).some((s) => s.song || fits(s, t) || strayed(s, t));
 
     const could = takes.filter((t) => t.drill === drill && (drill !== 'pattern' || isPattern(t.pattern)));
     const sure = could.filter(isSure);

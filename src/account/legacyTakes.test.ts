@@ -67,3 +67,16 @@ it('leaves a score out when a ticked task nobody knows any more could have playe
   const pick = { pick: { kind: 'alternate-picking', bpm: 60 } };
   expect(scores(pick, { drillResults: { 'pick:60': 41 }, completedTaskIds: ['pick', 'gone'] })).toMatchObject({ pick: undefined });
 });
+
+it('gives a strum task its own take, not a better one a song could have left before it was cleared', () => {
+  const tasks = { strum: { kind: 'strum-pattern', bpm: 80, patterns: ['D-DU-UDU'] }, song: { kind: 'song' } };
+  const key = 'pattern:D-DU-UDU~80';
+  const log = { completedTaskIds: ['strum'], drillResults: { [key]: 83 }, drillRuns: { [key]: [{ value: 83, at: at(9) }, { value: 18, at: at(10) }] } };
+  expect(scores(tasks, { ...log, taskRecords: { strum: measured(10) } })).toEqual({ strum: 18 });
+  expect(scores(tasks, log)).toEqual({ strum: undefined });
+});
+
+it('never gives away a take another task’s record was written with, though that task is another drill now', () => {
+  const log = { drillResults: { 'pick:90': 48, 'pick:60': 6 }, drillRuns: { 'pick:90': [{ value: 48, at: at(9) }], 'pick:60': [{ value: 6, at: at(10) }] }, taskRecords: { one: measured(9), two: measured(10) } };
+  expect(scores({ one: { kind: 'song' }, two: { kind: 'alternate-picking', bpm: 60 } }, log)).toMatchObject({ two: 6 });
+});
