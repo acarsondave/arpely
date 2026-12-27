@@ -27,7 +27,9 @@ import { rowsOf, titleOf, type Place, type Row } from './rows';
 import { ChangeAi } from './ChangeAi';
 import { Setup } from './Setup';
 import { SignInFirst } from './SignIn';
+import { signInWords } from './signInWords';
 import { ASK_CLAUDE, heldBy, troubleOf, type Fix, type Trouble } from './words';
+import { YouTubeSignIn } from './YouTubeSignIn';
 
 /** The rows of this device's list, with what the helper says of them. Null until the list and the songs are read. */
 export function useRows(): Row[] | null {
@@ -234,6 +236,7 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
   const state = helper.said?.state;
   const held = heldBy(helper);
   const trouble = !phone && connected() ? troubleOf(helper, opening.state === 'missing') : null;
+  const signIn = phone ? null : signInWords(helper, browserName());
   const fix = (f: Fix) => {
     if (f === 'open') opening.open();
     else if (f === 'get') openDialog('setup');
@@ -270,7 +273,7 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
   const groups: { title: string; rows: ReactNode[] | null; action?: ReactNode }[] = [
     { title: 'Ready to check', rows: shown('ready', (r) => <ToCheck key={r.id} row={r} acts={acts} />) },
     { title: 'Needs you', rows: shown('needs', (r) => <NeedsYou key={r.id} row={r} acts={acts} />) },
-    { title: 'Looking up', rows: shown('looking', (r) => <Plain key={r.id} row={r} acts={acts} note={held === 'net' ? 'Looked up when you are back online' : held === 'all' ? 'Looked up when the helper goes on' : 'Asking YouTube about it'} />) },
+    { title: 'Looking up', rows: shown('looking', (r) => <Plain key={r.id} row={r} acts={acts} note={held === 'net' ? 'Looked up when you are back online' : held === 'all' ? 'Looked up when the helper goes on' : held === 'fetch' ? 'Waiting for YouTube' : 'Asking YouTube about it'} />) },
     { title: held === 'all' ? 'On hold' : 'Now', action: pause, rows: shown('now', (r) => (r.job?.state === 'ready' ? <Plain key={r.id} row={r} acts={acts} note="Finished. Bringing it into Arpely" /> : <Running key={r.id} row={r} acts={acts} held={held} last={state?.last ?? null} />)) },
     { title: 'Waiting for the AI', rows: shown('waiting', (r) => <Plain key={r.id} row={r} acts={acts} note="Seen and heard. Only the AI part is left" />) },
     { title: 'Next', action: !busy && pause, rows: shown('next', (r, i, all) => <Queued key={r.id} row={r} place={i} end={i === all.length - 1} behind={i === 0 && reach === 'ready' && !!state?.busyForOther} move={move(i)} acts={acts} />, line) },
@@ -285,7 +288,8 @@ export function Imports({ dialog }: { dialog: ImportsDialog | null }) {
   const body = (
     <>
       <p role="status" className="sr-only">{said}</p>
-      {trouble && <Banner trouble={opening.state === 'opening' && reach === 'absent' ? { text: 'Opening the helper.', tone: 'calm' } : trouble} onFix={fix} />}
+      {signIn && <YouTubeSignIn words={signIn} tell={tell} />}
+      {trouble && !signIn && <Banner trouble={opening.state === 'opening' && reach === 'absent' ? { text: 'Opening the helper.', tone: 'calm' } : trouble} onFix={fix} />}
       {note && <ErrLine className="mb-5">{note}</ErrLine>}
       {unread && <ErrLine className="mb-5" action={<Button size="desk" kind="plain" className="shrink-0" onClick={() => location.reload()}>Reload</Button>}>This browser could not read your list of lessons.</ErrLine>}
       {at('waiting').length > 0 && (state?.ai.state === 'ask' || state?.ai.state === 'asked') && <AskClaude asked={state.ai.state === 'asked'} tell={tell} />}

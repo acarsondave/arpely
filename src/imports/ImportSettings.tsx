@@ -3,9 +3,8 @@ import { Button } from '../ui/Button';
 import { ErrLine } from '../ui/ErrLine';
 import { Overlay } from '../ui/parts';
 import { Switch } from '../ui/Switch';
-import { changeSettings } from './actions';
+import { changeSettings, stopYouTube } from './actions';
 import { useHelper } from './helper';
-import type { HelperState } from './helperTypes';
 import { aiName } from './words';
 
 const Setting = ({ title, note, children }: { title: string; note: string; children?: ReactNode }) => (
@@ -25,9 +24,10 @@ export function ImportSettings({ open, onClose, onChangeAi }: { open: boolean; o
   const away = reach !== 'ready' || !said;
   const settings = said?.state.settings;
   const choice = said?.state.ai.choice;
-  const change = (c: Partial<HelperState['settings']>) => {
+  const youtube = said?.state.youtube?.browser;
+  const change = (told: Promise<unknown>) => {
     setFailed(false);
-    changeSettings(c).catch((err: unknown) => {
+    told.catch((err: unknown) => {
       console.error('Imports: a setting could not be changed', err);
       setFailed(true);
     });
@@ -40,11 +40,16 @@ export function ImportSettings({ open, onClose, onChangeAi }: { open: boolean; o
           <Setting title="Your AI" note={choice ? aiName(choice) : 'None chosen yet'}>
             <Button size="desk" kind="tonal" disabled={away} onClick={onChangeAi}>{choice ? 'Change' : 'Choose'}</Button>
           </Setting>
+          {youtube && (
+            <Setting title="YouTube sign-in" note={`From ${youtube.name}, only when YouTube asks`}>
+              <Button size="desk" kind="tonal" disabled={away} onClick={() => change(stopYouTube())}>Stop using</Button>
+            </Setting>
+          )}
           <Setting title="Start with the computer" note="So a list left halfway goes on by itself">
-            <Switch label="Start with the computer" disabled={away} on={!!settings?.startWithComputer} onChange={(on) => change({ startWithComputer: on })} />
+            <Switch label="Start with the computer" disabled={away} on={!!settings?.startWithComputer} onChange={(on) => change(changeSettings({ startWithComputer: on }))} />
           </Setting>
           <Setting title="Say when a song is ready" note="Even when Arpely is closed">
-            <Switch label="Say when a song is ready" disabled={away} on={!!settings?.tellWhenReady} onChange={(on) => change({ tellWhenReady: on })} />
+            <Switch label="Say when a song is ready" disabled={away} on={!!settings?.tellWhenReady} onChange={(on) => change(changeSettings({ tellWhenReady: on }))} />
           </Setting>
           <Setting title="Remove the helper" note="Uninstall Arpely Helper like any other app. Your songs stay in Arpely." />
         </ul>
