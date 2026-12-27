@@ -370,6 +370,7 @@
     "src/imports/way.ts": 86,
     "src/imports/wayIn.test.tsx": 118,
     "src/imports/where.ts": 10,
+    "src/imports/words.test.ts": 10,
     "src/imports/words.ts": 104,
     "src/onboard/ChordGrid.tsx": 31,
     "src/onboard/ModulePicker.tsx": 47,
