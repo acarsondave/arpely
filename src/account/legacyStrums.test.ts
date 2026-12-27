@@ -110,6 +110,29 @@ it('repairs again a routine gone from Daily Fret that an older build has put bac
   expect([after.name, ...after.tasks.map((t) => t.strum)]).toEqual(['Mine', '68.DDDDDD', '68.D--UD-D--UD-']);
 });
 
+it('looks once for the pattern of a renamed task whose routine is gone, and again for one put back without its own', async () => {
+  await moved((tasks) => tasks.map((t, i) => (i === 1 ? { ...t, title: 'Push' } : t)));
+  const bare = await read();
+  old.data = { ...doc, routines: [], updatedAt: moduleSix.updatedAt + 5 };
+  old.archive = [{ id: 'a', data: { routineId: 'r1', archivedAt: 1, reason: 'deleted', snapshot: moduleSix.routines[0] } }];
+  old.archiveReads = 0;
+  for (let i = 0; i < 4; i++) await run();
+  expect(old.archiveReads).toBe(1);
+  expect((await read()).tasks.map((t) => t.strum ?? t.drill)).toEqual(['68.DDDDDD', 'pattern', '68.D--UD-D--UDU', 'none']);
+  // As an older build leaves it: caught up, its cursor without the names.
+  const { bare: names, ...cursor } = (await db.get('meta', 'legacy')) as Meta['legacy'];
+  expect(names).toEqual(['r1/six:2/Push']);
+  await db.update(['meta'], async () => ({ ops: [{ store: 'meta', key: 'legacy', value: cursor }], result: undefined }));
+  for (let i = 0; i < 3; i++) await run();
+  expect(old.archiveReads).toBe(2);
+  const tasks = bare.tasks.map((t) => (t.id === 'six:1' ? { ...t, strum: undefined } : t));
+  await db.update(['routines'], async () => ({ ops: [{ store: 'routines', key: 'r1', value: { ...(bare as Routine), tasks, updatedAt: bare.updatedAt + 60_000 } }], result: undefined }));
+  await run();
+  await run();
+  expect(old.archiveReads).toBe(3);
+  expect((await read()).tasks[0]?.strum).toBe('68.DDDDDD');
+});
+
 it('copes with a saved pattern that cannot be read', async () => {
   await moved(undefined, [null, { strum: 'D-D-D-D-' }, { name: 4, strum: 'D-D-D-D-' }] as never);
   expect((await read()).tasks[1]?.strum).toBe('68.D--UD-D--UD-');

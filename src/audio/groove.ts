@@ -259,14 +259,14 @@ export function tallyStrum(tally: TimingTally, t: number, start: number, beat: n
 export const MIN_STRUMS = 8;
 
 /**
- * Percent of clicks met in time, from the first strum heard to the last click: a skipped click is not
+ * Percent of clicks met in time, from `firstClick` (the first strum heard) to the last click: a skipped click is not
  * in time. Null when too few strums were heard to say. `beat` is a click in seconds.
  */
-export function inTimePercent(tally: TimingTally, lastClick: number, beat: number, inTimeMs = IN_TIME_MS): number | null {
+export function inTimePercent(tally: TimingTally, lastClick: number, beat: number, inTimeMs = IN_TIME_MS, firstClick = Math.min(...tally.hits.keys())): number | null {
   if (tally.hits.size < MIN_STRUMS) return null;
   const heard = [...tally.hits.keys()];
   // A strum counts as soon as it is heard, which can be before its click is `lastClick`: its click counts with it.
-  const clicks = Math.max(lastClick, ...heard) - Math.min(...heard) + 1;
+  const clicks = Math.max(lastClick, ...heard) - firstClick + 1;
   let ok = 0;
   for (const ms of tally.hits.values()) if (Math.abs(ms) <= inTimeMs) ok++;
   return Math.round((100 * ok * beyondLuck(tally.offsets, beat, inTimeMs)) / clicks);

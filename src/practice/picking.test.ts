@@ -43,4 +43,18 @@ describe('alternate picking', () => {
     const { Flat, Angled } = halvesOf(view, 30, 59, BEAT) as Record<'Flat' | 'Angled', number>;
     expect(Math.abs((Flat + Angled) / 2 - whole)).toBeLessThanOrEqual(2);
   });
+
+  it.each([[18, 50], [24, 36], [30, 50], [40, 45]])('agrees with the whole take after a stop from click %i to %i', (from, to) => {
+    const clicks = upTo(60).filter((k) => k < from || k >= to);
+    const hits = clicks.map((k) => (k % 10 ? 5 : 90));
+    const whole = inTimePercent({ hits: new Map(clicks.map((k, i) => [k, hits[i] as number])), offsets: hits }, 59, BEAT, PICK_IN_TIME_MS) as number;
+    const { Flat, Angled } = halvesOf({ clicks, hits, offsets: hits }, 30, 59, BEAT) as Record<'Flat' | 'Angled', number>;
+    expect(whole).toBeGreaterThanOrEqual(Math.min(Flat, Angled));
+    expect(whole).toBeLessThanOrEqual(Math.max(Flat, Angled));
+  });
+
+  it('starts counting at the first pick, so a late start costs nothing', () => {
+    const clicks = upTo(60).filter((k) => k >= 40);
+    expect(halvesOf({ clicks, hits: clicks.map(() => 0), offsets: clicks.map(() => 0) }, 30, 59, BEAT)).toEqual({ Flat: null, Angled: 100 });
+  });
 });

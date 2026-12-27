@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { DayLog, Mark } from '../store/model';
 import { mergeDay } from './mergeDay';
 
@@ -43,4 +43,25 @@ it('is no day at all once both sides are cleared', () => {
 
 it('keeps everything when there is no base to tell a clear by', () => {
   expect(both(day({ s: scored }), day({ u: other }, 'buzzy F'))).toEqual(day({ s: scored, u: other }, 'buzzy F'));
+});
+
+describe('an old score added on one device', () => {
+  const ticked: Mark = { at: 1, seconds: 60 };
+  const added: Mark = { ...ticked, score: { text: '41%', fill: 1, value: 41, unit: '%' } };
+
+  it('stays off a tick cleared on the other', () => {
+    expect(both(day({ s: added, u: other }), day({ u: other }), day({ s: ticked, u: other }))).toEqual(day({ u: other }));
+    expect(both(day({ s: added }), undefined, day({ s: ticked }))).toBeUndefined();
+  });
+
+  it('stays off a run made on the other, scored or not', () => {
+    const again: Mark = { at: 3, seconds: 60 };
+    const lower: Mark = { ...again, score: { text: '30%', fill: 0.7, value: 30, unit: '%' } };
+    expect(both(day({ s: added }), day({ s: again }), day({ s: ticked }))).toEqual(day({ s: again }));
+    expect(both(day({ s: added }), day({ s: lower }), day({ s: ticked }))).toEqual(day({ s: lower }));
+  });
+
+  it('is kept when the other changed something else that day', () => {
+    expect(both(day({ s: added }), day({ s: ticked, u: other }), day({ s: ticked }))).toEqual(day({ s: added, u: other }));
+  });
 });

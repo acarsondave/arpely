@@ -80,7 +80,7 @@ it('leaves a task played again in Arpely alone', async () => {
   expect((await marks()).faith?.score?.value).toBe(66);
 });
 
-it('finds a pattern Arpely writes shorter, scores every part of a split task by its own, and one mark per take', () => {
+it('finds a pattern Arpely writes shorter, scores every part of a split task by its own, and neither of two tasks that could both have played a take', () => {
   const six = ['68.D-D-D-D-D-D-', '68.D--UD-D--UD-'];
   const tasks = [
     { id: 'six', title: '6/8', drill: { kind: 'strum-pattern', bpm: 110, durationSec: 120, patterns: six } },
@@ -90,5 +90,5 @@ it('finds a pattern Arpely writes shorter, scores every part of a split task by 
   const log = { date: DAY, completedTaskIds: ['six', 'warm', 'pick'], drillResults: { [`pattern:${six[0]}~110`]: 81, [`pattern:${six[1]}~110`]: 64, 'pick:70': 90 } };
   const { file } = fromLegacy({ ...doc, routines: [{ id: 'r1', name: 'Module 6', tasks }], dailyLogs: { [DAY]: log } }, []);
   const day = (file.stores.days as Record<string, DayLog>)[DAY] as DayLog;
-  expect(Object.fromEntries(Object.entries(day.marks).map(([id, m]) => [id, m.score?.value]))).toEqual({ 'six:1': 81, 'six:2': 64, warm: 90, pick: undefined });
+  expect(Object.fromEntries(Object.entries(day.marks).map(([id, m]) => [id, m.score?.value]))).toEqual({ 'six:1': 81, 'six:2': 64, warm: undefined, pick: undefined });
 });

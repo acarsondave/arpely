@@ -44,6 +44,7 @@ export function mergeCursor(one: Cursor, other: Cursor): Cursor {
     ...(a.days && b.days && { days: union(a.days, b.days) }),
     ...((a.strums || b.strums) && { strums: true }),
     ...((a.scores || b.scores) && { scores: true }),
+    ...((a.bare || b.bare) && { bare: union(a.bare ?? [], b.bare ?? []) }),
     ...((a.routines || b.routines) && { routines: union(a.routines ?? [], b.routines ?? []) }),
   };
 }
