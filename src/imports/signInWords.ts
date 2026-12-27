@@ -17,15 +17,15 @@ export function signInWords({ reach, said }: HelperView, here: string): SignInWo
   const youtube = state?.youtube;
   if (reach !== 'ready' || !youtube?.need || said?.unsaved || state?.parts || (state?.hold && state.hold.why !== 'youtube')) return null;
   const { browser, browsers } = youtube;
-  const again = state?.hold?.tryAt ? `at ${sayWhen(state.hold.tryAt).replaceAll(' ', '\u00a0')}` : 'by themselves';
+  const again = state?.hold?.tryAt ? sayWhen(state.hold.tryAt).replace(/^(?=\d)/, 'at ').replace(/^(?=\D)(?!at )/, 'on ').replaceAll(' ', '\u00a0') : 'by themselves';
   const name = browser?.name ?? 'the browser';
   const usable = browsers.filter((b) => b.can);
   if (youtube.state === 'ask') return askWords(youtube, usable, here, again);
   if (youtube.state === 'waiting')
-    return { title: `Sign in to YouTube in ${name}`, text: 'Your lessons go on by themselves after that.', tip: `Already signed in there? Sign out of YouTube and in again. Closing ${name} once can also help Arpely see it.`, buttons: [{ label: `Open ${name}`, do: 'use', browser: browser?.id }, { label: 'Cancel', do: 'stop' }] };
+    return { title: `Sign in to YouTube in ${name}`, text: browsers.some((b) => b.id === browser?.id && b.asks) ? 'Then your computer asks for its password, and your lessons go on.' : 'Your lessons go on by themselves after that.', tip: `Already signed in there? Sign out of YouTube and in again. Closing ${name} once can also help Arpely see it.`, buttons: [{ label: `Open ${name}`, do: 'use', browser: browser?.id }, { label: 'Cancel', do: 'stop' }] };
   if (youtube.state === 'reading') return { title: 'Your computer is asking you', text: `Type your computer’s password there and choose Allow, so Arpely can use ${name}.`, buttons: [{ label: 'Cancel', do: 'stop' }] };
   if (youtube.state === 'refused')
-    return { title: 'YouTube still says no', text: `Your sign-in did not help this time. Lessons are kept and tried again ${again}.`, buttons: [{ label: 'Try now', do: 'try-now' }, { label: `Stop using ${name}`, do: 'stop' }] };
+    return { title: 'YouTube still says no', text: `Your sign-in did not help. Lessons are tried again ${again}.`, buttons: [{ label: 'Try now', do: 'try-now' }, { label: 'Stop using my sign-in', do: 'stop' }] };
   if (youtube.state === 'locked') {
     const cancel: SignInFix = { label: 'Cancel', do: 'stop' };
     const others = usable.filter((b) => b.id !== browser?.id && !b.asks).slice(0, 1).map((b) => ({ label: `Use ${b.name} sign-in`, do: 'use' as const, browser: b.id }));

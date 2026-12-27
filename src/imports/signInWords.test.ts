@@ -58,6 +58,18 @@ describe('when YouTube wants a sign-in', () => {
     expect(labels({ state: 'locked', browser: CHROME, browsers: [browser('Chrome')] })).toEqual(['Get Firefox', 'Cancel']);
   });
 
+  it('says beforehand that signing in brings up the computer’s password question', () => {
+    const waiting = { state: 'waiting' as const, browser: CHROME };
+    expect(say({ ...waiting, browsers: [browser('Chrome', { asks: true, signedIn: false })] })?.text).toMatch(/asks for its password/);
+    expect(say({ ...waiting, browsers: [browser('Chrome', { signedIn: false })] })?.text).not.toMatch(/password/);
+  });
+
+  it('says when it is tried again, today or on another day', () => {
+    const refused = (tryAt: number) => signInWords(view({ state: 'refused', browser: FIREFOX }, { hold: { why: 'youtube', tryAt } }), 'Chrome')?.text;
+    expect(refused(new Date().setHours(23, 58, 0, 0))).toMatch(/ again at\s\d/);
+    expect(refused(Date.now() + 2 * 86_400_000)).toMatch(/ again on\s\w+day\sat\s\d/);
+  });
+
   it('is short, ends in something to press, warns before the first use, and uses no words a learner has to look up', () => {
     const kinds = [[], [browser('Chrome', { can: false })], [browser('Chrome', { asks: true }), browser('Firefox', { asks: true })], [browser('Firefox', { signedIn: false }), browser('Chrome', { signedIn: false })]];
     for (const browsers of kinds) expect(say({ browsers })?.text).toContain('YouTube can restrict an account used for downloads.');
