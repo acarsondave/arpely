@@ -7,7 +7,7 @@ type Refusal = NonNullable<Job['refusal']>;
 const REFUSED: Record<Refusal, { title: string; note: string; again?: boolean }> = {
   private: { title: 'This video is private', note: 'Only people its owner invited can watch it. Try another lesson for the song.' },
   gone: { title: 'This video is not on YouTube any more', note: 'Check the link, or try another lesson for the song.' },
-  age: { title: 'This video is age-restricted', note: 'It only opens for someone signed in, and importing never uses your YouTube account. Try another lesson for the song.' },
+  age: { title: 'This video is age-restricted', note: 'YouTube only shows it to adults who are signed in. Try another lesson for the song.' },
   members: { title: 'This video is for channel members', note: 'Importing only works with lessons anyone can watch. Try another lesson for the song.' },
   live: { title: 'This video is still live', note: 'Try again when the stream has ended.', again: true },
   region: { title: 'This video is blocked in your country', note: 'Try another lesson for the song.' },
@@ -63,7 +63,7 @@ export type Fix = 'open' | 'get' | 'check' | 'connect' | 'reload' | 'try-now' | 
 export type Trouble = { text: string; tip?: string; action?: { label: string; fix: Fix }; tone: 'bad' | 'warn' | 'calm'; /** 0 to 1, when it is something being counted. */ done?: number };
 
 /** A time as its owner would say it: the day only when it isn't today. */
-function sayWhen(at: number, now = Date.now()): string {
+export function sayWhen(at: number, now = Date.now()): string {
   const [then, today] = [new Date(at), new Date(now)];
   const time = then.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return then.toDateString() === today.toDateString() ? time : `${then.toLocaleDateString([], { weekday: 'long' })} at ${time}`;

@@ -28,6 +28,9 @@ export async function chooseAi(choice: AiChoice, key?: string) {
   if (!ai?.state) throw new HelperSaid('broken');
   return ai;
 }
+/** Uses the YouTube sign-in of this browser on the computer, or opens YouTube there when nobody is signed in. */
+export const pickYouTube = (browser: string) => tell('POST', 'youtube', { do: 'use', browser });
+export const stopYouTube = () => tell('POST', 'youtube', { do: 'stop' });
 export const tryAi = () => tell('POST', 'ai/try-now');
 /** The words for Claude were copied, so the lessons now wait for Claude rather than for the person. */
 export const askedClaude = () => tell('POST', 'ai/asked');
