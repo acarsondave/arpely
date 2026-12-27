@@ -1,11 +1,18 @@
 /* Gives strum tasks an earlier conversion brought from Daily Fret without their pattern the pattern they had there. Pure; legacySync.ts writes. */
 import type { Op } from '../store/db';
-import { patternName, type Routine, type RoutineVersion, type Task } from '../store/model';
+import { patternName, type Meta, type Routine, type RoutineVersion, type Task } from '../store/model';
 import { isUncounted } from './legacy';
 import type { PracticeFile } from './practiceFile';
 
 /** What the conversion made of a strum task: its strum, or the note that says why it is a timer. */
 const strumFrom = (t: Task) => (t.drill === 'pattern' ? t.strum : isUncounted(t.note) ? t.note.split('\n')[0] : undefined);
+
+/**
+ * Whether a routine that came from Daily Fret, and is gone from there, has a strum task with no pattern. A device on an
+ * older build can put one back after the repair, and only the archive still knows its pattern.
+ */
+export const lostStrums = (now: PracticeFile, cursor: Meta['legacy'], routines: Record<string, unknown>) =>
+  (Object.values(routines) as Routine[]).some((r) => !now.stores.routines?.[r.id] && cursor?.routines?.includes(r.id) && r.tasks.some((t) => t.drill === 'pattern' && !t.strum));
 
 /**
  * The routines of this account, and the versions kept of them, whose strum tasks lack the pattern the same task has in the old document. A task
@@ -15,7 +22,8 @@ const strumFrom = (t: Task) => (t.drill === 'pattern' ? t.strum : isUncounted(t.
  */
 export function strumRepairs(file: PracticeFile, here: { routines: Record<string, unknown>; history: Record<string, unknown> }, saved: readonly { name: string; strum: string }[]): Op[] {
   const current = Object.values(file.stores.routines ?? {}) as Routine[];
-  const past = (Object.values(file.stores.history ?? {}) as { routine: Routine }[]).map((v) => v.routine);
+  // The newest version first, where several hold the task.
+  const past = (Object.values(file.stores.history ?? {}) as RoutineVersion[]).sort((a, b) => b.at - a.at).map((v) => v.routine);
   const theirs = [...current, ...past].flatMap((r) =>
     r.tasks.flatMap((task) => {
       const strum = strumFrom(task);

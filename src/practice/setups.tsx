@@ -20,7 +20,8 @@ import type { SpiderConfig } from '../drills/spider';
 import { SpiderSetup } from './spiderSetup';
 import { BpmStepper } from './bpmStepper';
 import { StrumRow } from '../drills/strumRow';
-import { PATTERN_BPM, TIMING_BPM } from './tempoKeys';
+import { PATTERN_BPM, TIMED_BPM, TIMING_BPM } from './tempoKeys';
+import { PickTilt } from './PickTilt';
 import { GrooveRail } from './GrooveRail';
 import { TwoNotes } from './Ear';
 import { patternOf } from '../audio/pattern';
@@ -110,6 +111,7 @@ export function DrillSetup(p: Props) {
     case 'rotation':
       return <RotationSetup {...p} />;
     case 'timing':
+    case 'picking':
     case 'pattern':
       return <TempoSetup {...p} />;
     case 'circle':
@@ -128,7 +130,7 @@ export function DrillSetup(p: Props) {
 }
 
 /** Whether a drill has a setup to show. */
-export const hasSetup = (drill: Task['drill']) => ['changes', 'trainer', 'reinforce', 'rotation', 'timing', 'pattern', 'circle', 'finder', 'ear', 'scales', 'spider'].includes(drill);
+export const hasSetup = (drill: Task['drill']) => ['changes', 'trainer', 'reinforce', 'rotation', 'timing', 'picking', 'pattern', 'circle', 'finder', 'ear', 'scales', 'spider'].includes(drill);
 
 const usable = (pool: string[]) => pool.filter(hasChord);
 
@@ -287,10 +289,11 @@ function RotationSetup({ task, pool, save, failed, onStart, onClose }: Props) {
 /** Strum timing and patterns: the tempo, as the stepper's big number. */
 function TempoSetup({ task, onStart, onClose }: Props) {
   const desk = useDesktop();
-  const [bpm, setBpm] = useState(task.tempo ?? (task.drill === 'pattern' ? PATTERN_BPM : TIMING_BPM));
+  const [bpm, setBpm] = useState(task.tempo ?? (task.drill === 'pattern' ? PATTERN_BPM : task.drill === 'picking' ? TIMED_BPM : TIMING_BPM));
   const tempo = <BpmStepper bpm={bpm} onChange={setBpm} />;
   const saved = useSavedPatterns();
   const pattern = task.drill === 'pattern' ? patternOf(task, saved) : null;
+  const picks = task.drill === 'picking';
   // The stepper over what the drill
   // plays, and on desktop a still of the drill: one strum per click over its empty groove rail, or the
   // pattern at stage size.
@@ -306,7 +309,10 @@ function TempoSetup({ task, onStart, onClose }: Props) {
           <StrumRow pattern={pattern} now={-1} small />
         </div>
       ) : (
-        <ClickPulse />
+        <>
+          <ClickPulse picks={picks} />
+          {picks && !desk && <PickTilt now={null} />}
+        </>
       )}
     </>
   );
@@ -319,17 +325,18 @@ function TempoSetup({ task, onStart, onClose }: Props) {
     </>
   ) : (
     <>
-      <span className="grid size-40 place-items-center rounded-full bg-tint text-on-tint" role="img" aria-label="One down strum on every click">
-        <ArrowDown size={84} weight="bold" aria-hidden />
+      <span className="grid size-40 place-items-center rounded-full bg-tint text-on-tint" role="img" aria-label={picks ? 'One pick on every click, down then up' : 'One down strum on every click'}>
+        {picks ? <ArrowsDownUp size={84} weight="bold" aria-hidden /> : <ArrowDown size={84} weight="bold" aria-hidden />}
       </span>
-      <div className="w-full max-w-(--setup-preview-w)">
-        <GrooveRail hits={[]} big />
+      <div className="flex w-full max-w-(--setup-preview-w) flex-col gap-4">
+        {picks && <PickTilt now={null} big />}
+        <GrooveRail hits={[]} big picks={picks} />
       </div>
     </>
   );
   return (
     <Setup
-      title={pattern ? 'Strum pattern' : 'Strum timing'}
+      title={pattern ? 'Strum pattern' : picks ? 'Alternate picking' : 'Strum timing'}
       seconds={task.seconds}
       onClose={onClose}
       onStart={() => onStart({ task: { ...task, tempo: bpm } })}
@@ -339,14 +346,14 @@ function TempoSetup({ task, onStart, onClose }: Props) {
   );
 }
 
-/** The clicks as a row of down strums, one per click: what Strum timing asks for. */
-function ClickPulse() {
+/** The clicks as a row of strokes, one per click: down strums for Strum timing, down and up for picking. */
+function ClickPulse({ picks }: { picks: boolean }) {
   return (
     // The phone has no preview, so the row carries what the desktop still says.
-    <div className="flex items-center justify-center gap-2.5" role="img" aria-label="One down strum on every click">
+    <div className="flex items-center justify-center gap-2.5" role="img" aria-label={picks ? 'One pick on every click, down then up' : 'One down strum on every click'}>
       {Array.from({ length: 8 }, (_, i) => (
         <span key={i} className="grid aspect-square w-9 min-w-0 place-items-center rounded-full bg-cell text-label3-graphic shadow-[inset_0_0_0_1px_var(--sep)]">
-          <ArrowDown size={16} weight="bold" aria-hidden />
+          {picks && i % 2 === 1 ? <ArrowUp size={16} weight="bold" aria-hidden /> : <ArrowDown size={16} weight="bold" aria-hidden />}
         </span>
       ))}
     </div>

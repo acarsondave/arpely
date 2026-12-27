@@ -21,7 +21,7 @@ const MARK_CAP = 500;
 /** A session is written at most this long after a change, at each drill's end and when the page hides. */
 const SAVE_MS = 15_000;
 
-type DrillKind = 'chords' | 'strum-timing' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider';
+type DrillKind = 'chords' | 'strum-timing' | 'picking' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider';
 export type DrillSpec = {
   kind: DrillKind;
   mode?: 'changes' | 'clean';

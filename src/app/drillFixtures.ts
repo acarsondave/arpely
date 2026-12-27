@@ -11,7 +11,7 @@ export const ROTATION = task('rotation', 'Anchor rotation', 'rotation', MIN, { c
 export const TRAINER = task('trainer', 'G Chord Perfect', 'trainer', 2 * MIN, { chords: ['G', 'D', 'C'] });
 
 /** The drill's earlier runs (chords.tsx): last 26, best 31 for changes; 30 and 36 for rotation; 38 and 41 clean for the trainer. */
-const CHORD_HISTORY: Record<string, [number, number, string]> = { changes: [26, 31, '/min'], rotation: [30, 36, '/min'], trainer: [38, 41, 'clean'], timing: [79, 86, '%'], pattern: [80, 92, '%'], circle: [15, 18, 'right'], finder: [12, 14, 'found'], ear: [7, 13, 'right'], playback: [5, 8, 'phrases'], chordtype: [9, 12, 'right'], nextchord: [6, 9, 'right'], scales: [9, 12, 'notes'], spider: [80, 84, 'bpm'] };
+const CHORD_HISTORY: Record<string, [number, number, string]> = { changes: [26, 31, '/min'], rotation: [30, 36, '/min'], trainer: [38, 41, 'clean'], timing: [79, 86, '%'], picking: [71, 82, '%'], pattern: [80, 92, '%'], circle: [15, 18, 'right'], finder: [12, 14, 'found'], ear: [7, 13, 'right'], playback: [5, 8, 'phrases'], chordtype: [9, 12, 'right'], nextchord: [6, 9, 'right'], scales: [9, 12, 'notes'], spider: [80, 84, 'bpm'] };
 export const CIRCLE_TASK = task('circle', 'Note circle', 'circle', MIN);
 export const EAR_TASK = task('ear', 'Interval ear', 'ear', MIN);
 export const FINDER_TASK = task('finder', 'Note finder', 'finder', MIN);
@@ -69,10 +69,22 @@ export const TIMING_RESULTS: Record<string, TimingRun> = {
   withheld: { hits: take(5, 0), click: 'heard', history: true },
   zero: { hits: [], click: 'heard', history: true },
 };
-export const timingCase = (now: Date, run: TimingRun): Fixture => {
-  const base = chordCase(now, TIMING, { strums: [], history: run.history });
+export const timingCase = (now: Date, run: TimingRun, of = TIMING): Fixture => {
+  const base = chordCase(now, of, { strums: [], history: run.history });
   return { ...base, mic: { ...LIVE_MIC, timing: { hits: run.hits, click: run.click } } };
 };
+
+/** Alternate picking for a minute at 60 bpm: two thirds through, and at the end, the angled half looser than the flat one. */
+export const PICKING = task('picking', 'Alternate picking', 'picking', MIN, { tempo: 60 });
+const PICKED = take(60, 12, -11).map((ms, i) => (i >= 30 && i % 3 === 0 ? 72 : ms));
+export const PICKING_LIVE: Record<string, TimingRun> = {
+  flat: { hits: PICKED.slice(0, 14), click: 'heard', history: true },
+  angled: { hits: PICKED.slice(0, 41), click: 'heard', history: true },
+  waiting: TIMING_LIVE.waiting as TimingRun,
+  deaf: TIMING_LIVE.deaf as TimingRun,
+};
+export const PICKING_RESULTS: Record<string, TimingRun> = { normal: { hits: PICKED, click: 'heard', history: true }, zero: TIMING_RESULTS.zero as TimingRun };
+export const pickingCase = (now: Date, run: TimingRun): Fixture => timingCase(now, run, PICKING);
 
 /** rhythm.tsx D11: old faithful at 90 bpm for two minutes, started on its own. */
 export const PATTERN = task('pattern', 'Old faithful', 'pattern', 2 * MIN, { tempo: 90 });

@@ -6,6 +6,7 @@ import type { DayLog, Meta, Routine, RoutineVersion, Task } from '../store/model
 import { doc } from './legacy.fixture';
 import { fromLegacy } from './legacy';
 import { cursorOf } from './legacyCursor';
+import { mergeSince } from './mergeRecord';
 import { catchUpLegacy } from './legacySync';
 import { importPractice } from './practiceFile';
 
@@ -91,4 +92,36 @@ it('repairs a routine deleted over there since, and the versions kept here, from
   expect(((await db.get('meta', 'legacy')) as Meta['legacy']).strums).toBe(true);
   expect(await run()).toEqual({ marks: 0, changed: 0 });
   expect(old.archiveReads).toBe(1);
+});
+
+it('repairs again a routine gone from Daily Fret that an older build has put back without its strums', async () => {
+  await moved();
+  const bare = await read();
+  old.data = { ...doc, routines: [], updatedAt: moduleSix.updatedAt + 5 };
+  old.archive = [
+    { id: 'a', data: { routineId: 'r1', archivedAt: 1, reason: 'edited', snapshot: { ...moduleSix.routines[0], tasks: [{ id: 'six', title: '6/8 Strumming', drill: { ...six, patterns: [six.patterns[2], six.patterns[1]] } }] } } },
+    { id: 'b', data: { routineId: 'r1', archivedAt: 2, reason: 'deleted', snapshot: moduleSix.routines[0] } },
+  ];
+  await run();
+  const tasks = bare.tasks.slice(0, 2).map((t) => ({ ...t, strum: undefined }));
+  await db.update(['routines'], async () => ({ ops: [{ store: 'routines', key: 'r1', value: { ...bare, name: 'Mine', tasks, updatedAt: bare.updatedAt + 60_000 } }], result: undefined }));
+  await run();
+  const after = await read();
+  expect([after.name, ...after.tasks.map((t) => t.strum)]).toEqual(['Mine', '68.DDDDDD', '68.D--UD-D--UD-']);
+});
+
+it('copes with a saved pattern that cannot be read', async () => {
+  await moved(undefined, [null, { strum: 'D-D-D-D-' }, { name: 4, strum: 'D-D-D-D-' }] as never);
+  expect((await read()).tasks[1]?.strum).toBe('68.D--UD-D--UD-');
+});
+
+it('never lets the repair win over a deletion or an edit made on another device', () => {
+  const base = { id: 'r1', name: 'Module 6', updatedAt: 9_000 };
+  const repaired = { ...base, tasks: ['strum'], updatedAt: 9_001 };
+  const edited = { ...base, name: 'Mine', updatedAt: 5_000 }; // the other clock runs behind the stamp
+  const was = JSON.stringify(base);
+  expect(mergeSince('routines', repaired, undefined, was, true)).toBeUndefined();
+  expect(mergeSince('routines', undefined, repaired, was, true)).toBeUndefined();
+  expect(mergeSince('routines', repaired, edited, was, true)).toBe(edited);
+  expect(mergeSince('routines', edited, repaired, was, true)).toBe(edited);
 });

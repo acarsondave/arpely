@@ -444,7 +444,7 @@ function Session({ plan }: { plan: SessionPlan }) {
       />
     );
   }
-  if (byEar && task.drill === 'timing') {
+  if (byEar && (task.drill === 'timing' || task.drill === 'picking')) {
     const kept = scoreHistory(lib, task.id, TIMING_UNIT);
     return (
       <StrumTiming

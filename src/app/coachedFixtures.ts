@@ -2,7 +2,7 @@ import { APP_PATHS } from './paths';
 import type { SessionPlan } from '../plan/session';
 import type { Run } from '../plan/run';
 import type { Task } from '../store/model';
-import { CHANGES, CHORDTYPE_TASK, CIRCLE_TASK, EAR_TASK, FINDER_TASK, NEXTCHORD_TASK, PATTERN, PLAYBACK_TASK, ROTATION, SCALES_TASK, SPIDER_TASK, TIMING, TRAINER } from './drillFixtures';
+import { CHANGES, CHORDTYPE_TASK, CIRCLE_TASK, EAR_TASK, FINDER_TASK, NEXTCHORD_TASK, PATTERN, PICKING, PLAYBACK_TASK, ROTATION, SCALES_TASK, SPIDER_TASK, TIMING, TRAINER } from './drillFixtures';
 import { LIVE_MIC, MIN, MODULE6, MODULE6_TASKS, task, todayCase, type Fixture } from './fixtureDays';
 
 /** Practice's ROUTINE names three of the same tasks a little differently (frame.tsx), and its summary draws the pairs with ⇄: its cases draw those names. */
@@ -29,6 +29,7 @@ export const COACHED_TASKS: Record<string, Task> = {
   rotation: ROTATION,
   trainer: TRAINER,
   timing: TIMING,
+  picking: PICKING,
   pattern: PATTERN,
   circle: CIRCLE_TASK,
   finder: FINDER_TASK,
