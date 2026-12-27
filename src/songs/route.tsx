@@ -103,8 +103,7 @@ export function songsPage(search: string): Page {
   const own = { full: true, bare: true, immersive: true } as const;
   const params = new URLSearchParams(search);
   const forSong = params.get(SONG_TAB_PARAM);
-  // A song's tab opens in the same editor as a riff, but ships with the Tab view.
-  const riff = !forSong || flagOn('tabs') ? params.get(RIFF_PARAM) : null;
+  const riff = params.get(RIFF_PARAM);
   // The riff editor keeps the Songs sidebar on desktop; the drill takes the rail.
   const editor = { full: true, bare: true } as const;
   if (riff && forSong) return { body: <SongTabEditor key={`${riff}-${forSong}`} id={forSong} riff={riff} tap={params.has('tap')} />, ...editor };

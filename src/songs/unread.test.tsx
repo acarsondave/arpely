@@ -121,7 +121,6 @@ it('keeps the draft of an editor that only opened once a readable song synced in
 });
 
 it('keeps a tab being written open when an edit it can’t read syncs in over its song', async () => {
-  localStorage.setItem('arpely.flags', 'tabs');
   const { editable, saveSong } = { ...(await import('./mine')), ...(await import('./saveSong')) };
   const song = songById('stand-by-me');
   if (!song) throw new Error('no such song');
@@ -133,7 +132,6 @@ it('keeps a tab being written open when an edit it can’t read syncs in over it
   const { savedSongs } = await import('../plan/savedSongs');
   await vi.waitFor(() => expect(savedSongs().has('my-1')).toBe(false));
   expect(box.querySelector('textarea')?.value).toBe('e|--0--|');
-  localStorage.removeItem('arpely.flags');
 });
 
 it('says why, not “Try again”, when Save finds an edit this tab hasn’t caught up with', async () => {
@@ -161,7 +159,6 @@ it.each(['stand-by-me', 'my-1'])('refuses to delete or restore %s over an edit i
 });
 
 it('says a chart is the original, and still opens its tab editor', async () => {
-  localStorage.setItem('arpely.flags', 'tabs');
   await storeNewer();
   await open('?song=stand-by-me');
   await vi.waitFor(() => expect(box.textContent).toContain('The original. Your edit can’t be read.'));
@@ -169,5 +166,4 @@ it('says a chart is the original, and still opens its tab editor', async () => {
   await vi.waitFor(() => expect(box.textContent).toContain('Stand By Me tab'));
   await open('?riff=new&song=my-1');
   await vi.waitFor(() => expect(box.textContent).toContain('This song can’t be read'));
-  localStorage.removeItem('arpely.flags');
 });

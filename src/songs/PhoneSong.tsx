@@ -13,7 +13,6 @@ import { follows } from './anchors';
 import { Scrub, type SongState } from './songState';
 import { editPath } from './search';
 import { chartLines, lineOf } from './timeline';
-import { flagOn } from '../app/flags';
 import { TabChart, ViewSwitch } from '../riffs/Chart';
 import { useRotatePause } from '../riffs/rotate';
 import { SidewaysTab } from './SidewaysTab';
@@ -56,7 +55,7 @@ export function PhoneSong({ song, s }: { song: Song; s: SongState }) {
   const untimed = video && !follows(song);
   const cue = untimed ? <NotTimed songId={song.id} /> : !(video && short) && s.view === 'chords' ? <NowNext now={s.now} next={s.next} /> : null;
   const strum = s.view === 'chords' && s.strum.strokes.length > 0 && <Strum bar={s.strum} now={s.slot} frozen={!s.clock.playing} />;
-  const views = flagOn('tabs') && <ViewSwitch s={s} />;
+  const views = s.hasTab && <ViewSwitch s={s} />;
   // Four lines at PhoneLine's 3rem floor: sideways the chart keeps that height and its column scrolls instead.
   const chart = (
     <div className={`flex flex-1 flex-col overflow-hidden mask-b-from-70% ${sideways ? 'min-h-48' : 'mx-4 mt-2 min-h-0'}`}>

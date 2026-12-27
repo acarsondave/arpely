@@ -1,11 +1,11 @@
 /*
- * Features that ship hidden until they are proven. `?flags=tabs` in the address turns one on for this
- * browser and `?flags=-tabs` turns it off; the choice is kept, so the link only needs opening once.
+ * Features that ship hidden until they are proven. `?flags=import` in the address turns one on for this
+ * browser and `?flags=-import` turns it off; the choice is kept, so the link only needs opening once.
  * Read once at start: a flag changes which screens exist, not something to flip mid-session.
  */
 
-/** `tabs`: a song's Chords/Tab switch and its tab editor. `import`: songs from a lesson video, through the helper on the reader's computer. */
-const FLAGS = ['tabs', 'import'] as const;
+/** `import`: songs from a lesson video, through the helper on the reader's computer. */
+const FLAGS = ['import'] as const;
 export type Flag = (typeof FLAGS)[number];
 
 const KEY = 'arpely.flags';

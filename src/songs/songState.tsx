@@ -13,11 +13,12 @@ import { useChartClock } from './useChartClock';
 import type { Follow } from './useFollow';
 import { useSongGuitar } from './useSongGuitar';
 import { songSound } from '../app/songSound';
-import { flagOn } from '../app/flags';
 import { editPath } from './search';
 import type { ChartView } from '../riffs/Chart';
 import { useOnline } from '../ui/media';
-import { TAB_VIEW } from '../riffs/songTab';
+import { allDrawn } from '../riffs/chartTab';
+import { useMyRiffs } from '../riffs/mine';
+import { TAB_VIEW, tabFor } from '../riffs/songTab';
 
 /* What the phone and desktop song screens share: the clock state, the scrubber and the song keys. */
 
@@ -27,8 +28,11 @@ export function useSongState(song: Song) {
   const [mode, setMode] = useState<Mode>('chart');
   const [pace, setPace] = useState<PaceValue>('1');
   const [loop, setLoop] = useState(false);
-  // Chords or tab (behind the tabs flag); the tab editor hands back with `&tab` so a saved tab shows.
-  const [view, setView] = useState<ChartView>(() => (flagOn('tabs') && new URLSearchParams(location.search).has(TAB_VIEW) ? 'tab' : 'chords'));
+  // The tab editor hands back with `&tab` so a saved tab shows.
+  const [asked, setView] = useState<ChartView>(() => (new URLSearchParams(location.search).has(TAB_VIEW) ? 'tab' : 'chords'));
+  const { riffs } = useMyRiffs();
+  const hasTab = useMemo(() => allDrawn(t) || !!tabFor(riffs, song.id), [t, riffs, song.id]);
+  const view = hasTab ? asked : 'chords';
   const { video, status } = useVideo();
   const online = useOnline();
   // The chart follows the recording only in Play along, once the player answers, with every section tapped.
@@ -78,7 +82,7 @@ export function useSongState(song: Song) {
   const section = cur?.section ?? 0;
   const label = song.sections[section]?.label ?? '';
   const sound = { on: soundOn, toggle: toggleSound, starting: plays && guitar.starting, problem: plays ? guitar.problem : undefined };
-  return { t, view, setView, mode, setMode: changeMode, pace, setPace, loop, setLoop, clock, sound, video, status, online, waits: !!follow || beside, bar, part, now, next: nextChord(t.bars, bar, part), strum, slot, section, label };
+  return { t, hasTab, view, setView, mode, setMode: changeMode, pace, setPace, loop, setLoop, clock, sound, video, status, online, waits: !!follow || beside, bar, part, now, next: nextChord(t.bars, bar, part), strum, slot, section, label };
 }
 export type SongState = ReturnType<typeof useSongState>;
 
@@ -144,7 +148,7 @@ export function useSongKeys(s: SongState, songId: string, onTheater?: () => void
     m: s.mode === 'chart' ? s.sound.toggle : undefined,
     f: onTheater,
     e: () => navigate(editPath(songId)),
-    t: flagOn('tabs') ? () => s.setView(s.view === 'tab' ? 'chords' : 'tab') : undefined,
+    t: s.hasTab ? () => s.setView(s.view === 'tab' ? 'chords' : 'tab') : undefined,
     Escape: () => navigate(ROUTES.songs.path),
   });
 }
