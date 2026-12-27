@@ -40,9 +40,14 @@ export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: nu
   };
 }
 
+/** The latest click to want the speaker: an older one that starts late must not let go of it. */
+let newest = 0;
+
 /** The click through the speaker alone. When the browser wants a press first, or the phone took the sound (a call, a lock), `onProblem` is told and the next press starts it. */
 export function playOnSpeaker(pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void, onProblem: (problem: boolean) => void): () => void {
   let over = false;
+  const me = ++newest;
+  const letGo = () => void (me === newest && freeSpeaker());
   let turn = 0;
   let stop: (() => void) | undefined;
   const presses = (on: boolean) => PRESSES.forEach((e) => (on ? addEventListener : removeEventListener)(e, begin, true));
@@ -85,8 +90,8 @@ export function playOnSpeaker(pace: () => { bpm: number; beats: number }, tone: 
     presses(true);
     speakerClock().then(
       // Stopped meanwhile: starting claimed the speaker, so it is let go again.
-      (clock) => (over ? freeSpeaker() : mine === turn && run(clock)),
-      (err: unknown) => mine === turn && refused(err),
+      (clock) => (over ? letGo() : mine === turn && run(clock)),
+      (err: unknown) => (over ? letGo() : mine === turn && refused(err)),
     );
   }
   begin();

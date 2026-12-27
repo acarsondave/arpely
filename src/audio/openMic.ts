@@ -49,14 +49,14 @@ export async function betterMic(env: AudioEnv, stream: MediaStream, picked: stri
   if (!track) return null;
   const { handheld } = env.devices;
   const microphones = await list(env.devices, silent, picked);
+  // The headphones went, so the next pair starts a new count.
+  if (handheld && microphones.length === 1) tries.moves = 0;
   const held = pickHolds(microphones, picked, handheld);
   // A picked mic that is gone opened as the default, so what opened is no longer the player's choice.
   if (held && (deviceId ?? held) === held) return null;
   // Headphones can take over a running picked mic, which is then still there to go back to.
   const back = held && microphones.some((m) => m.deviceId === held) ? held : undefined;
   const move = micInstead(microphones, { deviceId, label: track.label, sampleRate }, handheld) ?? (handheld && back ? { id: back, insteadOf: track.label } : undefined);
-  // The headphones went, so the next pair starts a new count.
-  if (handheld && microphones.length === 1) tries.moves = 0;
   if (!move || !live() || ++tries.moves > MOVES) return null;
   const id = back ?? move.id;
   try {

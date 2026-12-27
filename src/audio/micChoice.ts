@@ -12,7 +12,7 @@ function connected(list: Microphone[]): string | undefined {
   return heard.length === 1 && list.some((m) => isOwn(m.label, true)) ? heard[0]?.deviceId : undefined;
 }
 
-/** The player's pick, while it holds. On a phone its own microphone gives way to headphones: it would take the sound out of them. */
+/** The player's pick, while it holds. On a phone its own microphone gives way to whatever is connected: it would take the sound out of that. */
 export function pickHolds(list: Microphone[], picked: string | undefined, handheld: boolean): string | undefined {
   const label = list.find((m) => m.deviceId === picked)?.label;
   return label && onPhone(list, handheld) && isOwn(label, true) && connected(list) ? undefined : picked;

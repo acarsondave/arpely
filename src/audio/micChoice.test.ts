@@ -62,6 +62,32 @@ describe('headphones on a phone', () => {
     }
   });
 
+  it('goes on with the phone’s mic when headphones that took over its track are switched off', async () => {
+    const { input, tracks, present } = phone(['iPhone Microphone']);
+    await input.start();
+    const track = tracks[0] as FakeTrack;
+    track.label = 'AirPods';
+    // Safari's track carries the headphones' id, which is gone once they are.
+    track.getSettings = () => ({ deviceId: 'AirPods' });
+    expect(present).toEqual(['iPhone Microphone']);
+    track.end();
+    await vi.waitFor(() => expect(tracks).toHaveLength(2));
+    await vi.waitFor(() => expect(input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' }));
+  });
+
+  it('follows headphones that keep reconnecting when the phone’s mic was picked', async () => {
+    const { input, tracks, present, microphonesChanged } = phone(['iPhone Microphone']);
+    await input.start('iPhone Microphone');
+    for (let i = 0; i < 7; i++) {
+      present.push('AirPods');
+      microphonesChanged();
+      await vi.waitFor(() => expect(input.getState()).toEqual({ status: 'live', device: 'AirPods' }));
+      present.pop();
+      tracks.at(-1)?.end();
+      await vi.waitFor(() => expect(input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' }));
+    }
+  });
+
   it('picks the headphones when an interface is connected too', async () => {
     const { input } = phone(['iPhone Microphone', 'Scarlett 2i2 USB', 'AirPods']);
     await input.start();

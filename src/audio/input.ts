@@ -319,12 +319,12 @@ export class AudioInput {
     const live = () => this.session === session && this.state.status === 'live';
     if (!live() || session.reacquiring || session.retrying) return;
     session.reacquiring = true;
-    // `exact`: an unplugged device must stay lost rather than quietly switch to the built-in mic, unless Arpely chose it.
+    // `exact`: an unplugged device must stay lost rather than quietly switch to the built-in mic, unless the player didn't choose it.
     const deviceId = idOf(session.stream?.getAudioTracks()[0]);
     let stream: MediaStream | null = null;
     let error: unknown = null;
     try {
-      stream = await askMic(this.env, deviceId).catch((err: unknown) => (session.ours && GONE.has((err as Error)?.name) && live() ? askMic(this.env) : Promise.reject(err as Error)));
+      stream = await askMic(this.env, deviceId).catch((err: unknown) => ((session.ours || (this.env.devices.handheld && !session.picked)) && GONE.has((err as Error)?.name) && live() ? askMic(this.env) : Promise.reject(err as Error)));
     } catch (err) {
       error = err;
     }
