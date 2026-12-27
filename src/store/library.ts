@@ -19,6 +19,9 @@ import {
   QUICK_MINUTES,
 } from './model';
 import { hasUnkept, movedPick } from './editTask';
+import { addRuns, type EarLog, type EarRun } from '../ear/path';
+import { earKey } from './earLog';
+import { snapshot } from './snapshot';
 
 /** How long a delete can be undone. The undo row drains over exactly this. */
 export const UNDO_MS = 8000;
@@ -59,6 +62,8 @@ export type LibraryState = {
   playback: { at: number; pips: number } | null;
   /** Null until an ear quiz round has moved it; read per kind with chordQuiz asQuizStanding. */
   quiz: Record<string, unknown> | null;
+  /** Every part of ear training done, on any device: where the player stands is worked out from it (src/ear/path.ts). */
+  earLog: EarLog;
 };
 
 const EMPTY: LibraryState = {
@@ -79,6 +84,7 @@ const EMPTY: LibraryState = {
   finder: null,
   playback: null,
   quiz: null,
+  earLog: {},
 };
 
 /** Every store the library reads or writes: a change plans from all of them. Clips stay out of the snapshot
@@ -537,57 +543,19 @@ export class Library {
     });
   }
 
+  /** Adds to the ear training log, never over it: a run kept twice is one run. */
+  addEarRuns(runs: readonly EarRun[]) {
+    return this.change(async (s, r) => {
+      const months = [...new Set(runs.map((x) => earKey(x.at)))];
+      const ops = await Promise.all(months.map(async (key) => meta(key, addRuns((await r.get('meta', key)) as EarLog | undefined, runs.filter((x) => earKey(x.at) === key)))));
+      return { ops, next: { ...s, earLog: addRuns(s.earLog, runs) } };
+    });
+  }
+
   setOnboarding(onboarding: Onboarding) {
     return this.change((s) => ({ ops: [meta('onboarding', onboarding)], next: { ...s, onboarding } }));
   }
 }
-
-/** The library as stored, read through one transaction. */
-async function snapshot(r: Reader): Promise<LibraryState> {
-  const [routines, days, history, active, undo, onboarding, quick, quickMinutes, takes, known, jotter, film, finder, playback, quiz] = await Promise.all([
-    r.getAll('routines'),
-    r.getAll('days'),
-    r.getAll('history'),
-    r.get('meta', 'active'),
-    r.get('meta', 'undo'),
-    r.get('meta', 'onboarding'),
-    r.get('meta', 'quick'),
-    r.get('meta', 'quickMinutes'),
-    // Counted from the clips themselves: a stored number could drift from them and never correct.
-    r.count('clips'),
-    r.get('meta', 'knownChords'),
-    r.get('meta', 'jotterOffered'),
-    r.get('meta', 'film'),
-    r.get('meta', 'finder'),
-    r.get('meta', 'playback'),
-    r.get('meta', 'quiz'),
-  ]);
-  routines.sort((a, b) => a.createdAt - b.createdAt);
-  history.sort((a, b) => b.at - a.at);
-  return {
-    status: 'ready',
-    error: null,
-    routines,
-    active: typeof active === 'string' && routines.some((x) => x.id === active) ? active : (routines[0]?.id ?? null),
-    days: new Map(days.map((d) => [d.date, d])),
-    history,
-    undo: (undo as Undo | undefined) ?? null,
-    onboarding: (onboarding as Onboarding | undefined) ?? null,
-    quick: (quick as Record<string, string[]> | undefined) ?? {},
-    quickMinutes: typeof quickMinutes === 'number' ? quickMinutes : QUICK_MINUTES,
-    footageTakes: takes,
-    knownChords: Array.isArray(known) && known.every((c) => typeof c === 'string') ? known : null,
-    jotterOffered: typeof jotter === 'string' ? jotter : null,
-    film: film === 'on' || film === 'off' ? film : null,
-    // The shape is checked here; the rung's range is checked where it is used (finderQuiz asLadder), which knows the ladder's length.
-    finder: isStanding(finder) ? finder : null,
-    playback: isStanding(playback) ? playback : null,
-    quiz: quiz && typeof quiz === 'object' && !Array.isArray(quiz) ? (quiz as Record<string, unknown>) : null,
-  };
-}
-
-const isStanding = (v: unknown): v is { at: number; pips: number } =>
-  typeof v === 'object' && v !== null && Number.isInteger((v as { at?: unknown }).at) && Number.isInteger((v as { pips?: unknown }).pips);
 
 /** The user's chord vocabulary: the saved list, else what onboarding's chord question gathered. */
 export const knownChordsOf = (s: Pick<LibraryState, 'knownChords' | 'onboarding'>) =>

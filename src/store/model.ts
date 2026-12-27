@@ -1,8 +1,7 @@
-/**
- * What Arpely keeps about practice, and the rules over it that don't need a database:
- * the streak, missed days, Quick Paths' selection and the routine JSON format.
- */
+/* What Arpely keeps about practice, and the rules over it that don't need a database:
+   the streak, missed days, Quick Paths' selection and the routine JSON format. */
 
+import type { EarMeta } from './earLog';
 import type { Matching } from './prefTypes';
 import { lineAt, taskLines, type ImportResult } from './routineImport';
 
@@ -143,7 +142,7 @@ export type Undo =
 /** Quick-add's minutes before one has been chosen. */
 export const QUICK_MINUTES = 2;
 
-export type Meta = {
+export type Meta = EarMeta & {
   active: string;
   onboarding: Onboarding;
   undo: Undo;

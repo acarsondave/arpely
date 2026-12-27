@@ -23,7 +23,7 @@ const state = (tasks: Task[], days: [string, string[]][], extra: Partial<Library
   film: null,
   finder: null,
   playback: null,
-  quiz: null,
+  quiz: null, earLog: {},
   ...extra,
 });
 

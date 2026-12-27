@@ -1,6 +1,7 @@
 /* Export and import practice as JSON (Settings → Account → Your data). Works signed out: the file is the
    way to move practice between devices without an account, and a copy the person holds themselves. */
 import type { Db, Op, Prefs } from '../store/db';
+import { isEarKey } from '../store/earLog';
 import type { Meta } from '../store/model';
 import { DEVICE_PREFS } from '../store/prefs';
 import { mergeRecord, timesOf } from './mergeRecord';
@@ -49,7 +50,7 @@ export function validRecord(store: Store, key: string, v: unknown): boolean {
     case 'prefs':
       return PREF[key]?.(v) ?? false;
     case 'meta':
-      return META[key]?.(v) ?? false;
+      return isEarKey(key) ? isObj(v) && Object.values(v).every(isObj) : (META[key]?.(v) ?? false);
     case 'days':
       return isObj(v) && v.date === key && /^\d{4}-\d\d-\d\d$/.test(key) && isObj(v.marks) && Object.values(v.marks).every((m) => isObj(m) && num(m.at) && graded(m.score)) && (v.note === undefined || str(v.note));
     case 'routines':
@@ -163,9 +164,7 @@ export function parsePractice(text: string): PracticeFile {
 
 /** Adds a file's practice to this device in one atomic write. Nothing here is deleted. A record in both
  * keeps the newer edit where either side carries a time; a day merges its marks, so practice logged on
- * either side survives, and tempo runs join. App records already set here win, the Daily Fret cursor too: they describe this device. Counts new
- * days (`added`) and every record written (`changed`).
- */
+ * either side survives, and tempo runs join. App records already set here win, the Daily Fret cursor too: they describe this device. Counts new days (`added`) and every record written (`changed`). */
 export function importPractice(db: Db, f: PracticeFile): Promise<{ added: number; changed: number }> {
   return db.update([...STORES], async (r) => {
     const ops: Op[] = [];
