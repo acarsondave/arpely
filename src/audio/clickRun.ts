@@ -1,0 +1,69 @@
+/* Runs a metronome's clicks: booked ahead on a clock, or through the speaker alone when no mic is on. */
+import type { ClickTone } from './click';
+import { clicksAsFiles, fileClicks, speakerClock, type ClickClock } from './clickTrack';
+import { freeSpeaker } from './speaker';
+
+/** How far ahead clicks are booked on the context clock: covers a timer that fires late (as riffClock). */
+const LOOKAHEAD_SEC = 0.12;
+const TICK_MS = 25;
+const PRESSES = ['pointerup', 'click', 'keydown'] as const;
+
+/** Books clicks on `graph` until the returned function is called; `show` is told the beat being heard, or -1. */
+export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void): () => void {
+  let next = graph.now() + LOOKAHEAD_SEC;
+  let index = 0;
+  let shown = -1;
+  const booked: { at: number; beat: number; stop: () => void }[] = [];
+  const tick = () => {
+    const now = graph.now();
+    while (next < now + LOOKAHEAD_SEC) {
+      const b = index % pace().beats;
+      // A stalled timer (a background tab) would book the missed clicks as one burst: they're skipped.
+      if (next >= now) booked.push({ at: next, beat: b, stop: graph.click(next, b === 0, tone) });
+      index++;
+      next += 60 / pace().bpm;
+    }
+    const heard = now - (graph.latency() ?? 0);
+    while (booked.length > 1 && (booked[1]?.at ?? Infinity) <= heard) booked.shift();
+    const first = booked[0];
+    const b = first && first.at <= heard ? first.beat : -1;
+    if (b !== shown) show((shown = b));
+  };
+  const timer = setInterval(tick, TICK_MS);
+  tick();
+  return () => {
+    clearInterval(timer);
+    const now = graph.now();
+    for (const c of booked) if (c.at > now) c.stop();
+  };
+}
+
+/** The click through the speaker alone. When the browser wants a press first, `onProblem` is told and the next press starts it. */
+export function playOnSpeaker(pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void, onProblem: (problem: boolean) => void): () => void {
+  let over = false;
+  let stop: (() => void) | undefined;
+  const unhook = () => PRESSES.forEach((e) => removeEventListener(e, begin, true));
+  const refused = (err: unknown) => {
+    if (over) return;
+    console.warn('Metronome: the click did not start.', err);
+    show(-1);
+    onProblem(true);
+    PRESSES.forEach((e) => addEventListener(e, begin, true));
+  };
+  function begin() {
+    unhook();
+    const heard = (b: number) => {
+      onProblem(false);
+      show(b);
+    };
+    if (clicksAsFiles()) stop = fileClicks(pace, tone, heard, refused);
+    else speakerClock().then((clock) => void (over || (stop = schedule(clock, pace, tone, heard))), refused);
+  }
+  begin();
+  return () => {
+    over = true;
+    unhook();
+    stop?.();
+    freeSpeaker();
+  };
+}

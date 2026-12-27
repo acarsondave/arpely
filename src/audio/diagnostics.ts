@@ -5,7 +5,7 @@
  */
 import type { Heard } from './chordHearer';
 import { MAX_BYTES, saveSession, type StoredSession } from './diagnosticsStore';
-import type { MicInfo } from './input';
+import type { MicInfo } from './micInfo';
 import { folds, type StrumRow } from './strumLog';
 
 /** A session is a practice sitting: drills less than this apart. */

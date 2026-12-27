@@ -1,8 +1,7 @@
 /*
  * The coach's voice: recorded takes of scripts/coach/lines.json. Clips are fetched (the service worker keeps them for
  * offline) and decoded into this module's own context, which a touch unlocks for Safari (on a Mac, a deck of files
- * stands in for it: coachDeck.ts). It never opens the mic nor
- * plays during a drill: callers speak on the intro, rest and summary, and call stopCoach() when a drill starts.
+ * stands in for it: coachDeck.ts). It never opens the mic nor plays during a drill: callers speak on the intro, rest and summary, and call stopCoach() when a drill starts.
  */
 
 import { coachVoice } from '../app/coachVoice';
@@ -13,6 +12,7 @@ import { FileDeck, playClips, type Deck } from './coachDeck';
 import { playsFiles } from './files';
 import { claimSpeaker, freeSpeaker, SoundProblem } from './speaker';
 import { cutShort } from './tail';
+import { UNLOCK } from './unlock';
 
 /** The folder of the voice in use (src/app/coachVoices.ts): the chosen one once saved, else the app's. */
 let voice = '';
@@ -36,11 +36,6 @@ const chosen = new Map<string, Take>();
 let asked: (() => string[]) | null = null;
 const decoded = new Map<string, Promise<AudioBuffer>>();
 
-/**
- * Safari starts an AudioContext only inside a user activation, and WebKit has honoured some touch events and not others,
- * so every kind of tap tries. The listeners stay until the context runs, and come back when iOS suspends or interrupts it.
- */
-const UNLOCK = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 /** A tap only starts audio when the coach can speak, so someone with the voice off never runs it for the coach. */
 const unlock = () => wakeCoach(false);
 /** Starts (or restarts) the coach's audio from inside a tap: `force` for a sample, or the tap turning the voice on. */
@@ -67,6 +62,9 @@ export function wakeCoach(force = true) {
 function listen(on: boolean) {
   for (const type of UNLOCK) (on ? addEventListener : removeEventListener)(type, unlock, true);
 }
+
+/** The coach's speaker while it runs, for a click that starts without a press (clickTrack.ts). Not Safari's deck of files. */
+export const coachSpeaker = (): AudioContext | null => (ctx && !(ctx instanceof FileDeck) && ctx.state === 'running' ? ctx : null);
 
 /** Reads the voice's manifest once. Until it has, the coach is quiet and callers time on their stand-in. */
 export function loadCoach(): Promise<void> {

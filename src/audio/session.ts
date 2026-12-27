@@ -8,9 +8,11 @@ export interface Session {
   readonly graph: AudioGraph;
   /** The microphone the player chose, if any. */
   readonly picked: string | undefined;
-  /** The wireless headset left for the device's own mic. */
+  /** The mic left for the one in use. */
   insteadOf: string | undefined;
-  /** Requests for the device's own mic, refused ones too. */
+  /** Arpely chose this mic, so when it goes the browser's choice takes over. */
+  ours: boolean;
+  /** Requests for a better mic, refused ones too. */
   moves: number;
   /** Runs until a mic Arpely chose has given a sound; null once it has, and for every other mic. */
   check: SilenceCheck | null;
@@ -31,6 +33,7 @@ export const newSession = (generation: number, graph: AudioGraph, picked: string
   graph,
   picked,
   insteadOf: undefined,
+  ours: false,
   moves: 0,
   check: null,
   look: false,
@@ -40,11 +43,3 @@ export const newSession = (generation: number, graph: AudioGraph, picked: string
   reacquiring: false,
   retrying: false,
 });
-
-export type MicInfo = { sampleRate: number; device: string; insteadOf?: string; settings: Record<string, unknown> };
-
-export function describeMic(track: MediaStreamTrack, sampleRate: number, insteadOf: string | undefined): MicInfo {
-  const s: MediaTrackSettings & { latency?: number } = track.getSettings?.() ?? {};
-  const { echoCancellation, noiseSuppression, autoGainControl, channelCount, latency } = s;
-  return { sampleRate, device: track.label || 'Microphone', insteadOf, settings: { echoCancellation, noiseSuppression, autoGainControl, sampleRate: s.sampleRate, channelCount, latency } };
-}
