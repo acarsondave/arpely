@@ -12,7 +12,7 @@ vi.mock('../audio/strumTiming', async (orig) => ({
   ...(await orig<typeof import('../audio/strumTiming')>()),
   useStrumTiming: (bpm: number, { running, picks }: { running: boolean; picks?: boolean }) => {
     io.asked.push({ bpm, running, ...(picks && { picks }) });
-    return { percent: io.at < 0 ? null : 90, hits: [], clicks: [], fx: 'listening', beat: 0, at: io.at, click: 'heard', quietMs: 0 };
+    return { percent: io.at < 0 ? null : 90, hits: [], clicks: [], offsets: [], fx: 'listening', beat: 0, at: io.at, click: 'heard', quietMs: 0 };
   },
 }));
 vi.mock('../store/prefs', async (orig) => ({

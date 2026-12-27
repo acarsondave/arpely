@@ -1,6 +1,7 @@
 /* Alternate picking: one pick on every click, down then up, the pick held flat for the first half and angled for the
  * second. The mic hears when a pick lands, never its direction or angle, so both are asked for and only time is scored. */
 import { inTimePercent, PICK_IN_TIME_MS } from '../audio/groove';
+import type { StrumTimingView } from '../audio/strumTiming';
 
 export const HALVES = ['Flat', 'Angled'] as const;
 export type Half = (typeof HALVES)[number];
@@ -16,14 +17,17 @@ export function doneOf(click: number, angled: number, clicks: number): Record<Ha
   return { Flat: share(click + 1, angled), Angled: share(click + 1 - angled, clicks - angled) };
 }
 
-/** Percent in time of each half on its own; null where too few picks were heard to say. `last` is the last click played. */
-export function halvesOf(hits: readonly number[], clicks: readonly number[], angled: number, last: number, beat: number): Record<Half, number | null> {
+/**
+ * Percent in time of each half on its own; null where too few picks were heard to say. `last` is the last click played.
+ * `offsets` is every pick of the take: whether it was more than luck is judged on all of it, as its own percent is, so the three agree.
+ */
+export function halvesOf({ hits, clicks, offsets }: Pick<StrumTimingView, 'hits' | 'clicks' | 'offsets'>, angled: number, last: number, beat: number): Record<Half, number | null> {
   const of = (half: Half, end: number) => {
     const mine = hits.flatMap((ms, i) => {
       const k = clicks[i];
       return k !== undefined && halfAt(k, angled) === half ? [[k, ms] as const] : [];
     });
-    return inTimePercent({ hits: new Map(mine), offsets: mine.map(([, ms]) => ms) }, end, beat, PICK_IN_TIME_MS);
+    return inTimePercent({ hits: new Map(mine), offsets }, end, beat, PICK_IN_TIME_MS);
   };
   return { Flat: of('Flat', Math.min(last, angled - 1)), Angled: of('Angled', last) };
 }

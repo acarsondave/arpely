@@ -118,7 +118,7 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
 
   if (over) {
     const sr = result === 'withheld' ? 'Too few beats to measure.' : result === 'zero' ? `${none}.` : result === 'best' ? `${value} percent in time. New best, up from ${best}.` : `${value} percent in time, ${counted(Math.abs(Math.round(mean)), 'millisecond')} ${mean < 0 ? 'ahead' : 'behind'}, spread ${Math.round(spread)}.`;
-    const halves = picks ? halvesOf(view.hits, view.clicks, angled, Math.max(view.at, ...view.clicks), 60 / takeBpm) : null;
+    const halves = picks ? halvesOf(view, angled, Math.max(view.at, ...view.clicks), 60 / takeBpm) : null;
     const fig = (n: string, unit: string, label: string, tip?: ReactNode) => (
       <div key={label} className="flex flex-1 flex-col items-center gap-0.5 rounded-card bg-cell py-3 sideways:justify-center flat-phone:py-1.5">
         <span className="num text-title2 font-bold">

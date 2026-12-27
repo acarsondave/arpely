@@ -40,6 +40,8 @@ export type StrumTimingView = {
   hits: number[];
   /** The click each of `hits` was met on, counted from the take's first click (a pause skips none). */
   clicks: number[];
+  /** Every strum's offset from its click in ms, those a nearer one beat included. */
+  offsets: number[];
   fx: 'listening' | 'heard';
   /** Bumped by every strum, so the verdict replays. */
   beat: number;
@@ -50,12 +52,12 @@ export type StrumTimingView = {
   quietMs: number;
 };
 
-const freshTiming = (): StrumTimingView => ({ percent: null, hits: [], clicks: [], fx: 'listening', beat: 0, at: -1, click: 'waiting', quietMs: 0 });
+const freshTiming = (): StrumTimingView => ({ percent: null, hits: [], clicks: [], offsets: [], fx: 'listening', beat: 0, at: -1, click: 'waiting', quietMs: 0 });
 
 /** The tally's offsets in click order, with the click each was met on. */
-function byClick(tally: TimingTally): Pick<StrumTimingView, 'hits' | 'clicks'> {
+function byClick(tally: TimingTally): Pick<StrumTimingView, 'hits' | 'clicks' | 'offsets'> {
   const rows = [...tally.hits.entries()].sort((a, b) => a[0] - b[0]);
-  return { hits: rows.map(([, m]) => m), clicks: rows.map(([k]) => k) };
+  return { hits: rows.map(([, m]) => m), clicks: rows.map(([k]) => k), offsets: [...tally.offsets] };
 }
 
 /** Where the strums sit against the click: the mean offset and the spread (standard deviation), in ms. */
