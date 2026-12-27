@@ -8,11 +8,13 @@ import type { PracticeFile } from './practiceFile';
 const strumFrom = (t: Task) => (t.drill === 'pattern' ? t.strum : isUncounted(t.note) ? t.note.split('\n')[0] : undefined);
 
 /**
- * Whether a routine that came from Daily Fret, and is gone from there, has a strum task with no pattern. A device on an
- * older build can put one back after the repair, and only the archive still knows its pattern.
+ * The strum tasks with no pattern in routines that came from Daily Fret and are gone from there, each by what the repair
+ * looks for it by. Only the archive still knows their patterns, and a device on an older build can put one back after the repair.
  */
-export const lostStrums = (now: PracticeFile, cursor: Meta['legacy'], routines: Record<string, unknown>) =>
-  (Object.values(routines) as Routine[]).some((r) => !now.stores.routines?.[r.id] && cursor?.routines?.includes(r.id) && r.tasks.some((t) => t.drill === 'pattern' && !t.strum));
+export const lostStrums = (now: PracticeFile, cursor: Meta['legacy'], routines: Record<string, unknown>): string[] =>
+  (Object.values(routines) as Routine[])
+    .filter((r) => !now.stores.routines?.[r.id] && cursor.routines?.includes(r.id))
+    .flatMap((r) => r.tasks.filter((t) => t.drill === 'pattern' && !t.strum).map((t) => `${r.id}/${t.id}/${t.title}`));
 
 /**
  * The routines of this account, and the versions kept of them, whose strum tasks lack the pattern the same task has in the old document. A task

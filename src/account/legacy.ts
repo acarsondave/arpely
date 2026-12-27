@@ -6,6 +6,7 @@
    document is only ever read, so the old site keeps working. */
 import { KNOWN_CHORDS } from '../store/chords';
 import { dayOfKey, type DayLog, type DrillKind, type Mark, type Meta, type Routine, type RoutineVersion, type Task } from '../store/model';
+import { takeFinder, type Stood } from './legacyTakes';
 import type { PracticeFile } from './practiceFile';
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -125,27 +126,20 @@ function routineOf(raw: unknown, at: number, patterns: Pattern[], skipped: strin
   };
 }
 
-const BY_TEMPO: Partial<Record<DrillKind, string>> = { timing: 'timing:', picking: 'pick:' };
+/** Whether a task's score was filed by tempo: legacyTakes.ts finds those. */
+const byTempo = (task: Task) => task.drill === 'timing' || task.drill === 'picking' || task.drill === 'pattern';
 
 /**
  * A completed task's drill reading, by the keys Daily Fret stored it under (newest scheme first). `first` is false
- * for the later parts of a split task, which its own id says nothing about. `used` holds the day's keys by tempo
- * that a task has taken: two tasks can't both have played them.
+ * for the later parts of a split task, which its own id says nothing about.
  */
-function readingOf(day: Record<string, unknown>, task: Task | undefined, id: string, aliases: Record<string, unknown>, first: boolean, used: Set<string>): number | undefined {
+function readingOf(day: Record<string, unknown>, task: Task, id: string, aliases: Record<string, unknown>, first: boolean): number | undefined {
   const results = isObj(day.drillResults) ? day.drillResults : {};
   const keys = first ? [id, str(aliases[id])] : [];
-  if (task?.chords?.length === 2 && task.drill === 'changes') keys.push(`pair:${[...task.chords].sort().join('|')}`);
-  if (task?.chords?.length && task.drill !== 'changes') keys.push(`pool:${[...new Set(task.chords)].sort().join('|')}`);
+  if (task.chords?.length === 2 && task.drill === 'changes') keys.push(`pair:${[...task.chords].sort().join('|')}`);
+  if (task.chords?.length && task.drill !== 'changes') keys.push(`pool:${[...new Set(task.chords)].sort().join('|')}`);
   for (const k of keys) if (k && num(results[k]) !== undefined) return num(results[k]);
-  // The click-led drills are filed by tempo, which the task may have left since: the day's best at any. A 0 there is a
-  // take that couldn't be measured.
-  const start = task && BY_TEMPO[task.drill];
-  // A pattern is filed as Daily Fret wrote it, which strumOf may have shortened.
-  const played = (k: string) => (start ? k.startsWith(start) : !!task?.strum && k.startsWith('pattern:') && strumOf(k.slice(8).split('~')[0] ?? '') === task.strum);
-  const taken = Object.keys(results).filter((k) => !used.has(k) && played(k) && num(results[k]));
-  for (const k of taken) used.add(k);
-  return taken.length ? Math.max(...taken.map((k) => num(results[k]) as number)) : undefined;
+  return undefined;
 }
 
 /** The unit Arpely's drill scores in (src/practice: Chords unitOf, the theory drills, strum timing). */
@@ -191,8 +185,10 @@ export function fromLegacy(doc: Record<string, unknown>, archive: { id: string; 
   const routines = (Array.isArray(doc.routines) ? doc.routines : []).flatMap((r) => routineOf(r, at, patterns, skipped, splits) ?? []);
 
   const versions: RoutineVersion[] = [];
+  const stood: Stood[] = (Array.isArray(doc.routines) ? doc.routines : []).map((routine: unknown) => ({ routine, until: Infinity }));
   const version = (id: string, when: number | undefined, snapshot: unknown, routineId: unknown, reason: unknown) => {
     const routine = routineOf(snapshot, when ?? at, [], [], splits);
+    stood.push({ routine: snapshot, until: when ?? at });
     if (routine) versions.push({ id, routineId: str(routineId, routine.id), reason: reason === 'deleted' ? 'delete' : 'edit', at: when ?? at, routine });
   };
   for (const a of archive) version(a.id, num(a.data.archivedAt), a.data.snapshot, a.data.routineId, a.data.reason);
@@ -205,6 +201,7 @@ export function fromLegacy(doc: Record<string, unknown>, archive: { id: string; 
   for (const r of routines) for (const t of r.tasks) taskById.set(t.id, t);
 
   const aliases = isObj(doc.drillKeyAliases) ? doc.drillKeyAliases : {};
+  const takeOf = takeFinder(stood);
   const best = new Map<string, number>();
   const days: Record<string, DayLog> = {};
   let marks = 0;
@@ -216,18 +213,20 @@ export function fromLegacy(doc: Record<string, unknown>, archive: { id: string; 
     const records = isObj(day.taskRecords) ? day.taskRecords : {};
     const noon = dayOfKey(date).setHours(12);
     const out: Record<string, Mark> = {};
-    const used = new Set<string>();
     // A ticked task that is now split counts as all its parts done (the one-exercise-per-task rule).
     const ticked = [...new Set(strs(day.completedTaskIds))].flatMap((id) => (splits.get(id) ?? [{ id }]).map((t) => [t.id, id] as const));
     for (const [id, oldId] of ticked) {
       const rec = isObj(records[oldId]) ? records[oldId] : {};
       const task = taskById.get(id);
       const mark: Mark = { at: num(rec.at) ?? noon };
-      const parts = splits.get(oldId)?.length ?? 1;
+      const split = splits.get(oldId);
+      const parts = split?.length ?? 1;
       const seconds = num(rec.seconds) !== undefined ? (num(rec.seconds) as number) / parts : task?.seconds;
       if (seconds !== undefined) mark.seconds = Math.round(seconds);
       const unit = task && unitOf(task);
-      const value = unit ? readingOf(day, task, oldId, aliases, parts === 1 || id.endsWith(':1'), used) : undefined;
+      // A pattern is filed as Daily Fret wrote it, which strumOf may have shortened. Of two parts it makes the same, the first has the score.
+      const twin = split?.find((p) => p.strum === task?.strum) ?? task;
+      const value = !task || !unit ? undefined : !byTempo(task) ? readingOf(day, task, oldId, aliases, parts === 1 || id.endsWith(':1')) : twin?.id === id ? takeOf(date, day, oldId, task.drill, (written) => !!task.strum && strumOf(written) === task.strum) : undefined;
       if (unit && value !== undefined) {
         // The bar fills against the best before it, as a drill's own mark does (library.ts scoreMark).
         const top = Math.max(value, best.get(`${id} ${unit}`) ?? 0);

@@ -52,6 +52,7 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **A riff stores its tempo twice.** `bpm` counts slots a minute, so older versions still play it right, and `tempo` is the beats a minute you see.
 - **Practice from Daily Fret keeps arriving.** Both apps share a Firebase project. Arpely reads the old record after sign-in and later on return, and never writes to it. A day already brought across is not taken again, so something you cleared stays cleared.
 - **A strum task from Daily Fret carries its own pattern.** Picking a pattern by the task's name alone played another one whenever the name wasn't known. A pattern Arpely can't count makes the task a timer, and its note says which pattern it was.
+- **An old score nobody can place is left out.** Daily Fret filed strum and picking scores by tempo, not by task. A score goes to the task whose record it was written with, or the only one that could have played it (`src/account/legacyTakes.ts`). A missing score is incomplete; one on the wrong task is wrong.
 - **The theme choice is in localStorage.** It has to be read before the first paint, or the wrong theme flashes.
 
 ## Interface

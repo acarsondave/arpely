@@ -26,6 +26,12 @@ const showsMoved = (id: string, value: string) => id !== CURSOR || !sawNothing(r
 
 /** What this conversion leaves nothing of to repair. */
 const REPAIRED = { strums: true, scores: true } as const;
+/** The cursor once the archive was searched and `ops` are written, naming the strums it didn't have: they aren't looked for again. */
+const searched = (file: PracticeFile, cursor: Meta['legacy'], routines: Record<string, unknown>, ops: Op[]): Op => {
+  const after = Object.fromEntries(ops.flatMap((o) => (o.store === 'routines' && 'value' in o ? [[o.key, o.value]] : [])));
+  const bare = lostStrums(file, cursor, { ...routines, ...after });
+  return { store: 'meta', key: 'legacy', value: { ...cursor, ...REPAIRED, ...(bare.length && { bare }) } } as Op;
+};
 
 /**
  * On sign-in, before sync starts: an account with Arpely records has already moved (or never had Daily
@@ -105,17 +111,17 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
     // A routine deleted over there since is only in the archive, which is read for its strums once, and again when one
     // has lost them. Scores are looked for once, so one cleared here stays cleared.
     const once = !before.strums || !before.scores;
-    const lost = await d.view(['routines'], async (r) => lostStrums(now, before, await r.entries('routines')));
-    const from = once || lost ? await whole() : now;
+    const search = once || (await d.view(['routines'], async (r) => lostStrums(now, before, await r.entries('routines')))).some((t) => !before.bare?.includes(t));
+    const from = search ? await whole() : now;
     const repairs = async (r: Pick<Reader, 'entries'>) =>
       strumRepairs(from, { routines: await r.entries('routines'), history: await r.entries('history') }, patternsIn(await r.entries('prefs')));
     // Most starts have nothing to repair, and those must not open a write.
-    if (!once && (await d.view(['routines', 'history', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
+    if (!search && (await d.view(['routines', 'history', 'prefs'], repairs)).length === 0) return { marks: 0, changed: 0 };
     const changed = await d.update(['days', 'routines', 'history', 'prefs', 'meta'], async (r) => {
       const cursor = (await r.entries('meta')).legacy as Meta['legacy'] | undefined;
       if (!live() || !cursor) return { ops: [], result: 0 };
       const ops = [...(await repairs(r)), ...(cursor.scores ? [] : scoreRepairs(from, await r.entries('days')))];
-      return { ops: once ? [...ops, { store: 'meta', key: 'legacy', value: { ...cursor, ...REPAIRED } } as Op] : ops, result: ops.length };
+      return { ops: search ? [...ops, searched(from, cursor, await r.entries('routines'), ops)] : ops, result: ops.length };
     });
     return { marks: 0, changed };
   }
@@ -137,6 +143,6 @@ export async function catchUpLegacy(fs: Firestore, uid: string, db: () => Promis
     // The scores go on the days as the catch-up leaves them: a later write of the same day replaces the whole of it.
     const days = { ...here.days, ...Object.fromEntries(out.ops.flatMap((o) => (o.store === 'days' && 'value' in o ? [[o.key, o.value]] : []))) };
     const repaired = [...strumRepairs(file, here, patternsIn(await r.entries('prefs'))), ...(cursor?.scores ? [] : scoreRepairs(file, days))];
-    return { ops: [...out.ops, ...repaired, { store: 'meta', key: 'legacy', value: { ...out.cursor, ...REPAIRED } } as Op], result: { marks: out.marks, changed: out.ops.length + repaired.length } };
+    return { ops: [...out.ops, ...repaired, searched(file, out.cursor, here.routines, [...out.ops, ...repaired])], result: { marks: out.marks, changed: out.ops.length + repaired.length } };
   });
 }
