@@ -48,11 +48,11 @@ let unlocked = false;
 
 /**
  * Safari lets an element play by itself once it was loaded inside a press, and a sound is drawn after its press is over.
- * So the first press readies them all. False outside a press.
+ * So the first press readies them all. False outside a press, which Safari before 16.4 can only tell by the `press` event.
  */
-export function unlockFiles(): boolean {
+export function unlockFiles(press?: Event): boolean {
   if (unlocked) return true;
-  if (!navigator.userActivation?.isActive) return false;
+  if (!(navigator.userActivation?.isActive ?? press)) return false;
   unlocked = true;
   idle = Array.from({ length: POOL }, () => new Audio());
   for (const el of idle) el.load();
@@ -162,7 +162,8 @@ export async function openFile(file: Blob, ended?: () => void): Promise<FileSoun
     stop(fade = 0) {
       if (freed) return;
       const from = el.volume;
-      if (!started || performance.now() - noticed < UNWANTED_MS) return free();
+      // A hidden page's timers run once a second, too slow for a fade.
+      if (!started || document.hidden || performance.now() - noticed < UNWANTED_MS) return free();
       const steps = Math.round((fade * 1000) / FADE_STEP_MS);
       const step = (k: number) => {
         if (freed) return;

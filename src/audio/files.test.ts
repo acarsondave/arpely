@@ -91,6 +91,14 @@ test('a sound that starts by itself later plays on an element the first press re
   expect(FakeAudio.made).toHaveLength(made);
 });
 
+test('Safari before 16.4, which can’t say it is in a press, readies them in the press too', async () => {
+  vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.', maxTouchPoints: 0 });
+  expect(files.unlockFiles()).toBe(false);
+  press();
+  expect(files.unlockFiles()).toBe(true);
+  await (await files.openFile(file)).start();
+});
+
 test('an element is used again once its sound is over', async () => {
   press();
   for (let i = 0; i < 20; i++) {
@@ -131,6 +139,17 @@ test('a stop fades out', async () => {
   await vi.advanceTimersByTimeAsync(60);
   expect(s.over()).toBe(true);
   expect(s.halted()).toBe(false);
+});
+
+test('a stop on a hidden page is at once: its timers run once a second, too slow for a fade', async () => {
+  press();
+  const s = await files.openFile(file);
+  await s.start();
+  await vi.advanceTimersByTimeAsync(20);
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  s.stop(0.08);
+  expect(s.over()).toBe(true);
+  vi.restoreAllMocks();
 });
 
 test('a stop before the sound can be heard cuts it there', async () => {
