@@ -10,6 +10,7 @@ import { Chord } from '../ui/Chord';
 import { useDesktop } from '../ui/media';
 import { PaneHeader } from '../ui/panes';
 import { DrillTile } from '../ui/parts';
+import { openDrill } from './openDrill';
 import { nextPair, openingPair, pairPlan, roomChords, type Pair } from './room';
 
 type Group = { title: string; drills: readonly DrillKind[] };
@@ -18,11 +19,11 @@ type Group = { title: string; drills: readonly DrillKind[] };
 const COLUMNS: readonly (readonly Group[])[] = [
   [
     { title: 'Chords', drills: ['changes', 'trainer', 'rotation', 'reinforce'] },
-    { title: 'Fingers', drills: ['scales', 'spider'] },
+    { title: 'Fingers', drills: ['picking', 'scales', 'spider'] },
   ],
   [
-    { title: 'Rhythm', drills: ['timing', 'pattern', 'picking'] },
-    { title: 'Notes and ear', drills: ['finder', 'circle', 'ear'] },
+    { title: 'Rhythm', drills: ['timing', 'pattern'] },
+    { title: 'Notes and ear', drills: ['finder', 'circle', 'ear', 'chordtype', 'nextchord', 'playback'] },
   ],
 ];
 
@@ -31,9 +32,6 @@ function start(pair: Pair) {
   setSessionPlan(pairPlan(pair, Date.now()));
   navigate(ROUTES.practice.path);
 }
-
-// Any drill's own mark for a setup opened from a list: its close button steps back here.
-const open = (kind: DrillKind) => navigate(`${ROUTES.drills.path}?d=${kind}`, { state: { fromPicker: true } });
 
 function hintOf(lib: LibraryState, slowest?: number): string {
   if (lib.status === 'failed') return "Couldn't read your chords. Showing all.";
@@ -111,7 +109,7 @@ function DrillGroup({ title, drills }: Group) {
       <ul className="-mx-3.5">
         {drills.map((kind) => (
           <li key={kind} className="border-b border-sep last:border-b-0">
-            <button type="button" onClick={() => open(kind)} className="hover-fill press flex min-h-13 w-full items-center gap-3 px-3.5 py-2 text-left focus-visible:-outline-offset-2!">
+            <button type="button" onClick={() => openDrill(kind)} className="hover-fill press flex min-h-13 w-full items-center gap-3 px-3.5 py-2 text-left focus-visible:-outline-offset-2!">
               <DrillTile drill={kind} size={30} />
               <span className="min-w-0 flex-1 text-callout font-semibold">{drillOf(kind).label}</span>
               <CaretRight size={16} weight="bold" className="text-label3" aria-hidden />
@@ -125,7 +123,7 @@ function DrillGroup({ title, drills }: Group) {
 
 /**
  * Practice with no session: play something now, outside the routine. Today is the plan; this is the instrument.
- * A pair of chords starts in one tap, every other drill opens its setup, and nothing here ticks the routine.
+ * A pair of chords starts in one tap, every other drill opens its setup if it has one, and nothing here ticks the routine.
  */
 export function Room() {
   const lib = useLibrary();

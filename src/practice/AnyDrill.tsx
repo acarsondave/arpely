@@ -15,12 +15,13 @@ import { SPIDER_START } from '../drills/spider';
 import { keepSpiderPref, useSpiderPref } from './spiderSetup';
 import { asLadder } from '../drills/finderQuiz';
 import { CloseButton, Page, Top } from './frame';
+import { openDrill } from './openDrill';
 import { DrillSetup, hasSetup, type SetupDone } from './setups';
 
 /** Free drills run for a minute, the trainer, reinforce, scales and spider two. */
 const SECONDS: Partial<Record<DrillKind, number>> = { trainer: 120, reinforce: 120, scales: 120, spider: 120 };
 
-const PICKABLE = DRILLS.filter((d) => hasSetup(d.kind));
+const PICKABLE = DRILLS.filter((d) => d.kind !== 'none' && d.kind !== 'song');
 
 // Replace, so Back from Today doesn't reopen a setup that's done with.
 const home = () => navigate(ROUTES.today.path, { replace: true });
@@ -44,13 +45,12 @@ export function AnyDrill() {
   // the way the close button does, rather than leaving Any drill.
   const search = useSearch();
   const asked = new URLSearchParams(search).get('d');
-  const drill = PICKABLE.find((d) => d.kind === asked)?.kind ?? null;
+  const drill = PICKABLE.find((d) => d.kind === asked && hasSetup(d.kind))?.kind ?? null;
   // The setup's history entry remembers how it was reached and what was last started from it. History
   // state outlives this component: a drill session unmounts it, and Back from the session remounts it.
   const entry = (history.state ?? {}) as { fromPicker?: boolean; last?: Task };
   // Opened from the picker, close steps back to it, so the setup's history entry doesn't linger as a
   // second picker under Back. Landed on directly (a reload, a link), there's no picker entry to return to.
-  const pick = (kind: DrillKind) => navigate(`${ROUTES.drills.path}?d=${kind}`, { state: { fromPicker: true } });
   const toPicker = () => {
     if (entry.fromPicker) history.back();
     else navigate(ROUTES.drills.path, { replace: true });
@@ -130,7 +130,7 @@ export function AnyDrill() {
         <ul className="thin-scroll fade-more flex min-h-0 scroll-pb-12 flex-col overflow-y-auto overscroll-contain" aria-label="Drills">
           {PICKABLE.map((d) => (
             <li key={d.kind} className="border-b border-sep first:rounded-t-card last:rounded-b-card last:border-b-0">
-              <button type="button" onClick={() => pick(d.kind)} className="hover-fill press flex min-h-14 w-full items-center gap-3.5 px-4 py-2.5 rounded-[inherit] text-left focus-visible:-outline-offset-2!">
+              <button type="button" onClick={() => openDrill(d.kind)} className="hover-fill press flex min-h-14 w-full items-center gap-3.5 px-4 py-2.5 rounded-[inherit] text-left focus-visible:-outline-offset-2!">
                 <DrillTile drill={d.kind} size={30} />
                 <span className="min-w-0 flex-1 truncate text-body font-semibold">{d.label}</span>
                 <CaretRight size={18} weight="bold" className="text-label3" aria-hidden />
