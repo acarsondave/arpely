@@ -9,7 +9,7 @@ import { drillChordsOf, library, useLibrary } from '../store/library';
 import { CHORD_DRILLS, DRILLS, type DrillKind, type Task } from '../store/model';
 import { withChords } from '../store/editTask';
 import { DrillTile } from '../ui/parts';
-import { asEarConfig, EAR_START, type EarConfig } from '../drills/earQuiz';
+import { EAR_SECONDS } from '../drills/earPlan';
 import { asScaleConfig, SCALE_START, type ScaleConfig } from '../drills/scales';
 import { SPIDER_START } from '../drills/spider';
 import { keepSpiderPref, useSpiderPref } from './spiderSetup';
@@ -18,8 +18,8 @@ import { CloseButton, Page, Top } from './frame';
 import { openDrill } from './openDrill';
 import { DrillSetup, hasSetup, type SetupDone } from './setups';
 
-/** Free drills run for a minute, the trainer, reinforce, scales and spider two. */
-const SECONDS: Partial<Record<DrillKind, number>> = { trainer: 120, reinforce: 120, scales: 120, spider: 120 };
+/** Free drills run for a minute, the trainer, reinforce, scales and spider two, ear training five. */
+const SECONDS: Partial<Record<DrillKind, number>> = { trainer: 120, reinforce: 120, scales: 120, spider: 120, ear: EAR_SECONDS };
 
 const PICKABLE = DRILLS.filter((d) => d.kind !== 'none' && d.kind !== 'song');
 
@@ -55,7 +55,6 @@ export function AnyDrill() {
     if (entry.fromPicker) history.back();
     else navigate(ROUTES.drills.path, { replace: true });
   };
-  const [ear, setEar] = useState<EarConfig | null>(null);
   const [scales, setScales] = useState<ScaleConfig | null>(null);
   const spider = useSpiderPref();
   const [saveError, setSaveError] = useState(false);
@@ -70,13 +69,6 @@ export function AnyDrill() {
   useEffect(() => {
     void library.load();
     // An unreadable preference opens on the starting set, which is what a fresh install has.
-    getPref('earConfig').then(
-      (v) => setEar(v === undefined ? EAR_START : asEarConfig(v)),
-      (err: unknown) => {
-        console.warn('The last interval ear setup could not be read; opening on the start.', err);
-        setEar(EAR_START);
-      },
-    );
     getPref('scalesConfig').then(
       (v) => setScales(asScaleConfig(v)),
       (err: unknown) => {
@@ -97,11 +89,11 @@ export function AnyDrill() {
     };
     // The task's own chords stay pickable even when they're outside the known set the pool comes from.
     const pool = [...new Set([...(task.chords ?? []), ...drillChordsOf(lib, routine)])];
-    return <DrillSetup task={task} pool={pool} ear={ear ?? EAR_START} scales={scales ?? SCALE_START} spider={spider ?? SPIDER_START} ladder={asLadder(lib.finder)} save failed={saveError ? 'Chords not saved. Try again.' : undefined} onStart={save} onClose={home} />;
+    return <DrillSetup task={task} pool={pool} scales={scales ?? SCALE_START} spider={spider ?? SPIDER_START} ladder={asLadder(lib.finder)} save failed={saveError ? 'Chords not saved. Try again.' : undefined} onStart={save} onClose={home} />;
   }
 
-  // The ear setup opens on the last one kept, so it waits for that read.
-  if ((drill === 'ear' && !ear) || (drill === 'scales' && !scales) || (drill === 'spider' && !spider)) return null;
+  // A setup opens on the last one kept, and ear training on its log, so each waits for that read.
+  if ((drill === 'ear' && lib0) || (drill === 'scales' && !scales) || (drill === 'spider' && !spider)) return null;
   if (drill) {
     const active = lib.routines.find((r) => r.id === lib.active) ?? { chords: [] };
     const label = DRILLS.find((d) => d.kind === drill)?.label ?? 'Drill';
@@ -110,16 +102,15 @@ export function AnyDrill() {
     const last = entry.last;
     const kept = last && last.drill === drill && typeof last.id === 'string' && (last.chords === undefined || Array.isArray(last.chords));
     const free: Task = last && kept ? last : { id: freeTaskId(drill), title: label, drill, seconds: SECONDS[drill] ?? 60, note: '' };
-    const start = ({ task: t, ear: e, scales: sc, spider: sp }: SetupDone) => {
-      if (e) setPref('earConfig', e).catch((err: unknown) => console.warn('The interval ear setup could not be kept for next time.', err));
+    const start = ({ task: t, scales: sc, spider: sp }: SetupDone) => {
       if (sc) setPref('scalesConfig', sc).catch((err: unknown) => console.warn('The scales setup could not be kept for next time.', err));
       if (sp) void keepSpiderPref(sp);
       history.replaceState({ ...entry, last: t }, '');
       clearRun();
-      setSessionPlan({ mode: 'task', routineId: '', routineName: 'Any drill', tasks: [t], free: true, ...(e && { ear: e }), ...(sc && { scales: sc }), ...(sp && { spider: sp }), createdAt: Date.now() });
+      setSessionPlan({ mode: 'task', routineId: '', routineName: 'Any drill', tasks: [t], free: true, ...(sc && { scales: sc }), ...(sp && { spider: sp }), createdAt: Date.now() });
       navigate(ROUTES.practice.path);
     };
-    return <DrillSetup task={free} pool={drillChordsOf(lib, active)} ear={ear ?? EAR_START} scales={scales ?? SCALE_START} spider={spider ?? SPIDER_START} ladder={asLadder(lib.finder)} onStart={start} onClose={toPicker} />;
+    return <DrillSetup task={free} pool={drillChordsOf(lib, active)} scales={scales ?? SCALE_START} spider={spider ?? SPIDER_START} ladder={asLadder(lib.finder)} onStart={start} onClose={toPicker} />;
   }
 
   return (

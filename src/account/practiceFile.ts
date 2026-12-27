@@ -12,7 +12,7 @@ export type SyncedStore = (typeof STORES)[number];
 type Store = SyncedStore;
 
 /** Records that describe this device, not the practice: the mic and camera picked here, this device's
-    reminder (its notifications are per device), the one-time mic tip, and an undo that lasts 8 seconds. */
+    reminder (its notifications are per device), the one-time mic tip, whether ear training uses the mic here, and an undo that lasts 8 seconds. */
 const DEVICE_ONLY: Partial<Record<Store, readonly string[]>> = {
   prefs: DEVICE_PREFS,
   meta: ['undo'],

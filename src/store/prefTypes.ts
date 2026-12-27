@@ -49,11 +49,11 @@ export type Prefs = TempoPrefs & {
   tunerPrecise: boolean;
   /** The tuner's headstock drawing: '3+3' or 'inline'; '3+3' when unset. */
   tunerHeadstock: string;
-  /** Interval ear's last setup (answer by, intervals, ways); read back through asEarConfig. */
+  earQuiet: boolean; // Ear training without the mic on this device: the player says how it went. Off when unset.
+  /** The setup of the interval quiz that ear training replaced. Nothing reads it; accounts still hold it. */
   earConfig: { answer: string; intervals: string[]; ways: string[] };
-  /** Scales' last setup; read back through asScaleConfig. */
+  /** Scales' and Spider's last setups; read back through asScaleConfig and asSpiderConfig. */
   scalesConfig: { scale: string; key: string; position: number; up: boolean; down: boolean; click: boolean };
-  /** Spider's last setup; read back through asSpiderConfig. */
   spiderConfig: { fret: number; bpm: number; click: boolean; ramp: boolean };
   /** The course module whose padlock has lifted on Today, so the lift plays once per unlock. */
   liftedModule: number;

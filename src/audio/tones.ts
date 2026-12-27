@@ -1,5 +1,5 @@
 /**
- * Notes the app plays to the player (the interval ear's questions, a riff's preview) on the guitar in hand
+ * Notes the app plays to the player (the ear quiz's questions, a riff's preview) on the guitar in hand
  * (Quick Setup). It never touches the mic, so naming an interval works with the mic off; the sung answer is
  * heard through the app's one microphone (notes.ts).
  */

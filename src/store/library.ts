@@ -602,6 +602,6 @@ export function scoreHistory(s: LibraryState, id: string, unit: string): { last?
 function scoreMark(s: LibraryState, id: string, { value, unit, ...grades }: { value: number; unit: string } & RunGrades) {
   const best = Math.max(value, scoreHistory(s, id, unit).best ?? 0);
   const word = unitWord(unit, grades.reps);
-  const text = unit.startsWith('/') || unit === '%' ? `${value}${unit}` : `${value} ${word}`;
+  const text = /^[/%]/.test(unit) ? `${value}${unit}` : `${value} ${word}`;
   return { text, fill: best ? value / best : 0, value, unit, ...gradesOf(grades) };
 }

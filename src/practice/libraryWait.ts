@@ -4,7 +4,7 @@ import type { library } from '../store/library';
 type Status = ReturnType<typeof library.get>['status'];
 
 /** Drills that start on a stored level, or keep a best over it. With `byEar` false the last three run as plain timers. */
-const STORED = new Set(['chordtype', 'nextchord', 'finder']);
+const STORED = new Set(['chordtype', 'nextchord', 'finder', 'ear']);
 const STORED_BY_EAR = new Set(['scales', 'spider', 'playback']);
 
 /**

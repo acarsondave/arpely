@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSavedPatterns } from '../app/strumPatterns';
 import { patternOf, type StrumPattern } from '../audio/pattern';
 import { asQuizStanding, levelOf, typeOf, type QuizKind } from '../drills/chordQuiz';
-import { EAR_START, INTERVALS, type Way } from '../drills/earQuiz';
+import { EAR_SECONDS } from '../drills/earPlan';
+import { EarPartPicture, earCaption, earToday } from '../drills/earToday';
 import { asLadder, noteName, positions, RUNGS, type Rung } from '../drills/finderQuiz';
 import { useScalesShown, useSpiderShown } from '../drills/lastSetup';
 import { asStanding, LEVELS, type Level } from '../drills/playbackQuiz';
@@ -61,7 +62,7 @@ export function TaskPicture({ task }: { task: Task }) {
         </Card>
       );
     case 'ear':
-      return <Intervals />;
+      return <EarToday seconds={task.seconds} />;
     case 'playback':
       return <Phrase />;
     case 'quiz':
@@ -192,25 +193,15 @@ function Finder() {
   );
 }
 
-const WAY: Record<Way, string> = { up: 'going up', down: 'going down', together: 'together' };
-
-/** The intervals asked, each as its two notes at their true distance. */
-function Intervals() {
-  const asked = INTERVALS.filter((i) => EAR_START.intervals.includes(i.id));
-  const ways = EAR_START.ways.map((w) => WAY[w]).join(' or ');
+/** Today's part of ear training. */
+function EarToday({ seconds }: { seconds: number }) {
+  const { earLog } = useLibrary();
+  const [now] = useState(() => Date.now());
+  const { part, step } = earToday(earLog, now, seconds || EAR_SECONDS);
   return (
-    <Card caption={`Two notes, ${ways}`}>
-      <div className="grid w-full auto-cols-fr grid-flow-col gap-2" role="img" aria-label={asked.map((i) => i.name).join(', ')}>
-        {asked.map((i) => (
-          <div key={i.id} className="flex flex-col items-center gap-3">
-            <div className="relative h-32 w-6 short-desk:h-24">
-              <span className="absolute bottom-3 left-1/2 w-0.5 -translate-x-1/2 bg-label3-graphic" style={{ height: `calc((100% - 24px) * ${i.semis / 12})` }} />
-              <span className="absolute bottom-0 left-0 size-6 rounded-full border-2 border-tint bg-cell" />
-              <span className="absolute left-0 size-6 rounded-full bg-tint" style={{ bottom: `calc((100% - 24px) * ${i.semis / 12})` }} />
-            </div>
-            <span className="text-footnote text-label2">{i.name}</span>
-          </div>
-        ))}
+    <Card caption={earCaption(part)} tall>
+      <div className="w-full">
+        <EarPartPicture part={part} step={step} />
       </div>
     </Card>
   );

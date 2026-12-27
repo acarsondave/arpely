@@ -43,9 +43,9 @@ export const DRILLS: readonly { kind: DrillKind; label: string; lane: Lane }[] =
   { kind: 'picking', label: 'Alternate picking', lane: 'picking' },
   { kind: 'finder', label: 'Note finder', lane: 'theory' },
   { kind: 'circle', label: 'Note circle', lane: 'theory' },
-  { kind: 'ear', label: 'Interval ear', lane: 'theory' },
+  { kind: 'ear', label: 'Ear training', lane: 'theory' },
   { kind: 'playback', label: 'Play it back', lane: 'theory' },
-  // The ear quiz, one kind per task (one exercise per task); intervals stay the Interval ear above.
+  // The ear quiz, one kind per task (one exercise per task); intervals stay in Ear training above.
   { kind: 'chordtype', label: 'Chord type by ear', lane: 'theory' },
   { kind: 'nextchord', label: 'Next chord by ear', lane: 'theory' },
   { kind: 'scales', label: 'Scales', lane: 'picking' },

@@ -62,6 +62,6 @@ export const needsMic = (kind: Part['kind']) => kind === 'note' || kind === 'lea
 
 /** The intervals a part is about, for its picture: the one in hand, and those met before it. */
 export function intervalsOf(part: Pick<Part, 'kind' | 'on'>, step: number): { id: IntervalId; state: 'now' | 'met' | 'ahead' }[] {
-  const met = step >= 5 ? 3 : step >= 3 ? 2 : 1;
+  const met = step >= 5 ? 3 : step >= 3 ? 2 : step >= 2 ? 1 : 0;
   return ORDER.map((id, i) => ({ id, state: part.kind === 'test' || (part.kind === 'tell' && i < met) || id === (part.on ?? (part.kind === 'about' ? 'P5' : undefined)) ? 'now' : i < met ? 'met' : 'ahead' }));
 }

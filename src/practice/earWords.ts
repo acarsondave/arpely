@@ -3,10 +3,10 @@ import { INTERVALS, PLAYS, shapeWords, type Spot } from '../ear/notes';
 import type { FindState, LearnState, TellState, TuneState } from '../ear/stages';
 import { noteName } from '../drills/earPlan';
 
-export type Words = { say: string; sub?: string; tone?: 'right' | 'wrong' | 'nudge' };
+export type Words = { say: string; sub?: string; tone?: 'right' | 'wrong' | 'nudge'; /** Which way to move, voice or finger. */ go?: 'up' | 'down' };
 
 const frets = (n: number) => `${Math.abs(n)} fret${Math.abs(n) === 1 ? '' : 's'} too ${n > 0 ? 'high' : 'low'}`;
-const place = (at: Spot) => `string ${at.string}, fret ${at.fret}`;
+export const place = (at: Spot) => `string ${at.string}, fret ${at.fret}`;
 
 export function learnWords(s: LearnState): Words {
   const { question: q, hint, verdict: v } = s;
@@ -19,17 +19,17 @@ export function learnWords(s: LearnState): Words {
       return { say: 'Listen', sub: root };
     case 'sing-root':
       if (hint === 'sing-first') return { say: 'Sing it first', sub: 'Then play it', tone: 'nudge' };
-      if (hint === 'higher' || hint === 'lower') return { say: hint === 'higher' ? 'Go higher' : 'Go lower', sub: root, tone: 'nudge' };
+      if (hint === 'higher' || hint === 'lower') return { say: hint === 'higher' ? 'Go higher' : 'Go lower', sub: root, tone: 'nudge', go: hint === 'higher' ? 'up' : 'down' };
       return { say: 'Sing this note', sub: s.quiet ? root : 'Humming is fine, in any octave' };
     case 'sing-next':
       if (hint === 'sing-first') return { say: `Sing the ${it} first`, sub: 'Then play it', tone: 'nudge' };
-      if (hint === 'same-note') return { say: 'Go up from there', sub: `Think of ${s.song.name}`, tone: 'nudge' };
+      if (hint === 'same-note') return { say: 'Go up from there', sub: `Think of ${s.song.name}`, tone: 'nudge', go: 'up' };
       return { say: `Now sing the ${it}`, sub: s.song.name };
     case 'play-root':
-      if (s.fretsOff !== null) return { say: frets(s.fretsOff), sub: root, tone: 'nudge' };
+      if (s.fretsOff !== null) return { say: frets(s.fretsOff), sub: root, tone: 'nudge', go: s.fretsOff > 0 ? 'down' : 'up' };
       return { say: s.quiet ? 'Check it on the guitar' : 'Now play the first note', sub: root };
     case 'play-next':
-      if (s.fretsOff !== null) return { say: frets(s.fretsOff), sub: shapeWords(q.interval, q.root), tone: 'nudge' };
+      if (s.fretsOff !== null) return { say: frets(s.fretsOff), sub: shapeWords(q.interval, q.root), tone: 'nudge', go: s.fretsOff > 0 ? 'down' : 'up' };
       return { say: `Now play the ${it}`, sub: s.shape ? shapeWords(q.interval, q.root) : undefined };
     case 'verdict':
       if (v?.right) return { say: 'That’s it', sub: v.guitar === false ? 'Sung right, with a wrong fret on the way' : undefined, tone: 'right' };
