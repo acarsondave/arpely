@@ -80,3 +80,19 @@ it('never gives away a take another task’s record was written with, though tha
   const log = { drillResults: { 'pick:90': 48, 'pick:60': 6 }, drillRuns: { 'pick:90': [{ value: 48, at: at(9) }], 'pick:60': [{ value: 6, at: at(10) }] }, taskRecords: { one: measured(9), two: measured(10) } };
   expect(scores({ one: { kind: 'song' }, two: { kind: 'alternate-picking', bpm: 60 } }, log)).toMatchObject({ two: 6 });
 });
+
+describe('where the tempo was moved while a drill ran', () => {
+  it('gives a pattern its task never got to nothing', () => {
+    const [one, both] = ['D-DU-UDU', 'D-D-D-D-'];
+    const tasks = { a: { kind: 'strum-pattern', bpm: 80, patterns: [both] }, b: { kind: 'strum-pattern', bpm: 70, patterns: [one, both] } };
+    const [first, moved, own] = [`pattern:${one}~70`, `pattern:${both}~70`, `pattern:${both}~80`];
+    const log = { drillResults: { [first]: 37, [moved]: 72, [own]: 56 }, drillRuns: { [first]: [{ value: 37, at: at(8) }], [moved]: [{ value: 72, at: at(9) }], [own]: [{ value: 56, at: at(10) }] }, taskRecords: { b: measured(8), a: measured(10) } };
+    expect(scores(tasks, log)).toEqual({ a: 56, 'b:1': 37, 'b:2': undefined });
+  });
+
+  it('trusts no tempo on a day with a take at one no task had', () => {
+    const tasks = { slow: { kind: 'strum-timing', bpm: 60 }, fast: { kind: 'strum-timing', bpm: 100 } };
+    const log = { drillResults: { 'timing:80': 30, 'timing:60': 88, 'timing:100': 56 }, drillRuns: { 'timing:80': [{ value: 30, at: at(8) }], 'timing:60': [{ value: 88, at: at(10) }], 'timing:100': [{ value: 56, at: at(11) }] }, taskRecords: { slow: measured(9), fast: measured(11) } };
+    expect(scores(tasks, log)).toEqual({ slow: undefined, fast: 56 });
+  });
+});

@@ -116,6 +116,9 @@ export function takeFinder(stood: readonly Stood[]) {
     const could = takes.filter((t) => t.drill === drill && (drill !== 'pattern' || isPattern(t.pattern)));
     const sure = could.filter(isSure);
     if (sure.length) return Math.max(...sure.map((t) => t.value));
+    // Its record was written with takes of its other patterns, or the tempo was moved that day: a take at a tempo no task had.
+    const alike = takes.filter((t) => t.drill === drill);
+    if (alike.some((t) => takenWith(t, id)) || alike.some((t) => !thereAt(t).some((s) => s.song || fits(s, t)))) return undefined;
     const [only, ...more] = could.filter(byTempo);
     return more.length ? undefined : only?.value;
   };
