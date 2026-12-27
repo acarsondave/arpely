@@ -1,7 +1,7 @@
 {
   "suppressions": 9,
   "lines": {
-    "eslint.config.js": 130,
+    "eslint.config.js": 129,
     "scripts/boot.test.ts": 52,
     "scripts/build-samples.mjs": 243,
     "scripts/changed.mjs": 35,
@@ -346,6 +346,14 @@
     "src/drills/spider.test.ts": 123,
     "src/drills/spider.ts": 157,
     "src/drills/strumRow.tsx": 53,
+    "src/ear/caseKit.ts": 60,
+    "src/ear/cases.ts": 366,
+    "src/ear/ear.test.ts": 6,
+    "src/ear/notes.ts": 275,
+    "src/ear/path.ts": 214,
+    "src/ear/stage.ts": 87,
+    "src/ear/stages.ts": 365,
+    "src/ear/turn.ts": 199,
     "src/imports/AddLessons.tsx": 150,
     "src/imports/ChangeAi.tsx": 13,
     "src/imports/ChooseAi.tsx": 204,

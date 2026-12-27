@@ -8,6 +8,7 @@ export { StringTracker } from './pitch/string.js';
 export { FFT } from './pitch/fft.js';
 export { MonophonicStream } from './pitch/stream.js';
 export { NoteListener } from './pitch/notes.js';
+export { HeldNotes, voiceLogit } from './pitch/held.js';
 export * from './checks.js';
 export { decodeWav, toMono, encodeWav16 } from './audio/wav.js';
 export { resample } from './audio/resample.js';

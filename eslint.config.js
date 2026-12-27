@@ -115,10 +115,9 @@ export default defineConfig([
   { files: ['src/audio/**/*.{ts,tsx}'], rules: { 'no-restricted-imports': ['error', { patterns: ICONS }] } },
   // The camera has one door too: the film offer's video-only stream.
   { files: ['src/app/camera.ts'], rules: { 'no-restricted-properties': 'off' } },
-  {
-    files: ['src/ui/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { paths: [EAR_ENGINE], patterns: [...ICONS, ...SCREENS.map(screenImport)] }] },
-  },
+  { files: ['src/ui/**/*.{ts,tsx}'], rules: { 'no-restricted-imports': ['error', { paths: [EAR_ENGINE], patterns: [...ICONS, ...SCREENS.map(screenImport)] }] } },
+  // Shared word for word with Daily Fret, whose types ask for these where this app would write a check.
+  { files: ['src/ear/**/*.ts'], rules: { '@typescript-eslint/no-non-null-assertion': 'off' } },
   // The door for icons: icons.ts and the topic files split from it (src/ui/*Icons.ts).
   { files: ['src/ui/icons.ts', 'src/ui/*Icons.ts'], rules: { 'no-restricted-imports': ['error', { paths: [EAR_ENGINE], patterns: [...OTHER_ICON_SETS, ...SCREENS.map(screenImport)] }] } },
   ...SCREENS.map((screen) => ({
