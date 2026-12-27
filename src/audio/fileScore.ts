@@ -77,22 +77,40 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
     return { sound: await openFile(file), speed, posAt, join, end, last };
   }
 
-  const first = await draw(from, FIRST_SEC, false);
-  return { drop: () => first.sound.stop(), start: () => play(first) };
+  /** The take that sounds. */
+  let on = await draw(from, FIRST_SEC, false);
+  /** Bumped by everything that makes a take still being drawn the wrong one. */
+  let turn = 0;
+  let drawing: Promise<unknown> = Promise.resolve();
+  const drop = () => {
+    turn++;
+    on.sound.stop();
+  };
 
-  async function play(first: Take): Promise<Sounding> {
-    let on = first;
+  /** Draws a take for the change `mine`, or nothing once another came after it. One at a time: a drag asks for sixty a second. */
+  function drawFor(mine: number, ...take: Parameters<typeof draw>): Promise<Take | null> {
+    const drawn = drawing.then(async () => {
+      if (mine !== turn) return null;
+      const next = await draw(...take);
+      if (mine === turn) return next;
+      next.sound.stop();
+      return null;
+    });
+    drawing = drawn.catch(() => undefined);
+    return drawn;
+  }
+
+  return { drop, start };
+
+  async function start(): Promise<Sounding> {
     /** Silences what sounds: the mic can turn on while the first take starts. */
     const unmic = onMic(() => on.sound.stop());
     await on.sound.start().finally(unmic);
-    /** Bumped by everything that makes a take still being drawn the wrong one. */
-    let turn = 0;
     /** Where a jump is going, until it sounds. */
     let going: number | null = null;
     let failed = false;
     /** The next take is on its way: this one running out is a wait, not the end. */
     let coming = 0;
-    let closed = false;
 
     /**
      * Where the playhead belongs since a change the sounding take doesn't know of: from `pos` at its second `at`, round
@@ -110,8 +128,10 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
     /** How fast the sounding take runs: bent, its pitch kept, from a change of tempo until the take drawn for it is here. */
     const rate = () => want.speed / on.speed;
     const guard = (work: Promise<void>) => {
+      const mine = turn;
       coming++;
       void work.catch((err: unknown) => {
+        if (mine !== turn) return;
         console.warn('The guitar’s next take did not play.', err);
         failed = true;
       }).finally(() => coming--);
@@ -149,7 +169,7 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
           await sleep(SETTLE_MS);
         }
       }
-      if (mine !== turn) return sound.stop(), false;
+      if (mine !== turn || old.sound.halted()) return sound.stop(), false;
       sound.el.volume = 1;
       on = next;
       plan = null;
@@ -171,7 +191,8 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
       while (mine === turn && !on.last) {
         const at = leaveAt();
         const sec = Math.max(FIRST_SEC, Math.min(LONG_SEC, ((at - now()) / 2) * pace - BEFORE_SEC));
-        if (!(await handOver(await draw(on.posAt(at), sec, true), at, BESIDE_SEC, mine))) return;
+        const next = await drawFor(mine, on.posAt(at), sec, true);
+        if (!next || !(await handOver(next, at, BESIDE_SEC, mine))) return;
       }
     }
 
@@ -182,10 +203,15 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
       for (; ; wait *= 2) {
         // No later than the sounding take lasts.
         const at = Math.min(now() + wait * rate(), on.last ? on.end + TAIL_SEC : on.end);
-        // Over before it could change.
-        if (placeAt(at) >= score.length) return;
-        const next = await draw(placeAt(at), FIRST_SEC, true);
-        if (mine !== turn) return next.sound.stop();
+        // Over before it could change. A take that would go round again is stopped at the end.
+        if (placeAt(at) >= score.length) {
+          const left = () => (on.last || on.sound.over() ? 0 : (score.length - placeAt(now())) / want.speed);
+          while (mine === turn && left() > 0) await sleep(Math.max(1, Math.min(ALIGN_MS, left() * 1000)));
+          if (mine === turn && !on.last) on.sound.stop(SWAP_SEC);
+          return;
+        }
+        const next = await drawFor(mine, placeAt(at), FIRST_SEC, true);
+        if (!next) return;
         if (at - now() < startSec * rate() && wait < 1) {
           next.sound.stop();
           continue;
@@ -200,8 +226,8 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
       going = to;
       plan = null;
       on.sound.stop(STOP_SEC);
-      const next = await draw(to, FIRST_SEC, false);
-      if (mine !== turn || closed) return next.sound.stop();
+      const next = await drawFor(mine, to, FIRST_SEC, false);
+      if (!next) return;
       on = next;
       await next.sound.start();
       if (mine !== turn) return;
@@ -213,7 +239,9 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
     const change = (to: Partial<typeof want>) => {
       const pos = placeAt(now());
       want = { ...want, ...to };
-      if (going !== null) return guard(jump(going));
+      if (on.sound.halted()) return;
+      // Changed so often that no take could follow: it goes on from here.
+      if (going !== null || on.sound.over()) return guard(jump(going ?? pos));
       plan = { at: now(), pos, loop: want.loop };
       on.sound.el.playbackRate = rate();
       guard(revise());
@@ -234,16 +262,11 @@ export async function fileScore(kind: Promise<GuitarKind>, wants: readonly Want[
       seek: (to) => guard(jump(to)),
       finish(fade) {
         turn++;
-        closed = true;
         // At the score's own end, the fade is drawn in the file.
         if (!(on.last && fade === TAIL_SEC)) on.sound.stop(fade);
       },
       mute: () => on.sound.stop(),
-      close() {
-        turn++;
-        closed = true;
-        on.sound.stop();
-      },
+      close: drop,
     };
   }
 }

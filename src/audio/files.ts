@@ -66,8 +66,8 @@ export const MAX_SEC = 20;
 const LOAD_TRIES = 3;
 /** Silence a file starts with when its sound may be unwanted by the time it starts: a stop within it is never heard. */
 export const LEAD_SEC = 0.01;
-/** Stopped this soon there is nothing to fade. */
-const UNHEARD_SEC = 0.02;
+/** Stopped this soon after its start was noticed, it was never wanted: a fade would only make it longer. */
+const UNWANTED_MS = 15;
 /** A speaker can take a second or two to wake; past this it isn't coming. */
 const START_MS = 2500;
 const POLL_MS = 4;
@@ -108,6 +108,7 @@ export async function openFile(file: Blob, ended?: () => void): Promise<FileSoun
   const url = URL.createObjectURL(file);
   let freed = false;
   let started = false;
+  let noticed = 0;
   let halted = false;
   let last = 0;
   const free = () => {
@@ -147,7 +148,11 @@ export async function openFile(file: Blob, ended?: () => void): Promise<FileSoun
       let refused: unknown;
       el.play().catch((err: unknown) => (refused = err ?? true));
       for (const until = performance.now() + START_MS; performance.now() < until && !refused; ) {
-        if (freed || el.currentTime > at) return void (started = true);
+        if (freed || el.currentTime > at) {
+          started = true;
+          noticed = performance.now();
+          return;
+        }
         await sleep(POLL_MS);
       }
       if (freed) return;
@@ -157,7 +162,7 @@ export async function openFile(file: Blob, ended?: () => void): Promise<FileSoun
     stop(fade = 0) {
       if (freed) return;
       const from = el.volume;
-      if (!started || el.currentTime < UNHEARD_SEC) return free();
+      if (!started || performance.now() - noticed < UNWANTED_MS) return free();
       const steps = Math.round((fade * 1000) / FADE_STEP_MS);
       const step = (k: number) => {
         if (freed) return;

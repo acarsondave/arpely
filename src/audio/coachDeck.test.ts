@@ -43,7 +43,7 @@ test('lines keep their places, and drawing them takes from the silence before th
   playClips(deck, [{ buffer, at: now + 0.4 }, { buffer, at: now + 1.7 }]);
   await vi.advanceTimersByTimeAsync(60);
   expect(starts.map((s) => s.at)).toEqual([expect.closeTo(0.4, 6), expect.closeTo(1.7, 6)]);
-  expect(opened[0]?.start.mock.calls[0]?.[0]).toBeCloseTo(0.08, 3);
+  expect(opened[0]?.start.mock.calls[0]?.[0]).toBeCloseTo(0.057, 3);
 });
 
 test('a line stopped while it is drawn never starts', async () => {

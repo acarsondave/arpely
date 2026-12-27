@@ -8,6 +8,9 @@ type Drawn = { sec: number; notes: { midi: number; at: number }[] };
 type Fake = FileSound & { take: Drawn; el: { volume: number; playbackRate: number; currentTime: number } };
 let takes: Fake[];
 let drawing: Drawn;
+/** Takes that fail to load, by their order. */
+let bad: number[];
+let opened: number;
 /** How long the element keeps the page waiting, and a render takes. */
 const START_MS = 40;
 const RENDER_MS = 80;
@@ -44,6 +47,7 @@ vi.mock('./files', () => ({
     return take;
   },
   async openFile(take: Drawn) {
+    if (bad.includes(opened++)) throw new Error('It never loaded');
     let base = 0;
     let since: number | null = null;
     let over = false;
@@ -84,6 +88,8 @@ const { micOn } = await import('./speaker');
 
 beforeEach(() => {
   takes = [];
+  bad = [];
+  opened = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearInterval', 'clearTimeout', 'performance'] });
   vi.spyOn(Math, 'random').mockReturnValue(0);
   const Node = class { connect = (to: unknown) => to; disconnect() {} };
@@ -200,6 +206,47 @@ test('a jump lands on its place, and the last of several wins', async () => {
   expect(heard()).toHaveLength(1);
 });
 
+test('a drag through the song draws a few takes, not one for every move, and sounds soon after', async () => {
+  const { p, onEnd } = await press();
+  // The second of these is overtaken: its failure is nobody's.
+  bad = [2];
+  for (let i = 0; i < 150; i++) {
+    p.seek(100 + i);
+    await pass(0.016);
+  }
+  expect(opened).toBeLessThan(35);
+  await pass(0.3);
+  expect(heard()).toHaveLength(1);
+  expect(p.pos()).toBeGreaterThan(249);
+  await pass(3);
+  expect(p.pos()).toBeCloseTo(274, -1);
+  expect(onEnd).not.toHaveBeenCalled();
+});
+
+test('tempo changed over and over keeps playing', async () => {
+  const { p, onEnd } = await press();
+  for (let i = 0; i < 60; i++) {
+    p.setSpeed(i % 2 ? 8 : 7);
+    await pass(0.15);
+  }
+  await pass(1);
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(heard()).toHaveLength(1);
+});
+
+test('a loop let go just before the end of the score ends there, without going round again', async () => {
+  const short: Score = { hits: score.hits.slice(0, 40), length: 40 };
+  const onEnd = vi.fn();
+  const asked = playScore(short, { speed: 4, from: 36, loop: { from: 36, to: 40 }, onEnd });
+  await pass(0.3);
+  const p = await asked;
+  await pass((40 - (p?.pos() ?? 0)) / 4 - 0.15);
+  p?.setLoop(null);
+  await pass(0.3);
+  expect(heard()).toHaveLength(0);
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
 test('it ends at the end of the score, once', async () => {
   const { onEnd } = await press({ from: 760 });
   await pass(4.5);
@@ -222,11 +269,12 @@ test('the mic silences it at once, even while its first take starts', async () =
   await pass(0.3);
   await refused;
   expect(heard()).toHaveLength(0);
+  expect(takes.every((t) => t.over())).toBe(true);
 });
 
-test('a pause from the Mac stops it, and no later take starts by itself', async () => {
+test.each([1, 3.9])('a pause from the Mac at %f s stops it, and no later take starts by itself', async (at) => {
   const { onEnd } = await press();
-  await pass(1);
+  await pass(at);
   (takes[0] as unknown as { halt: () => void }).halt();
   await pass(8);
   expect(onEnd).toHaveBeenCalledExactlyOnceWith(undefined);

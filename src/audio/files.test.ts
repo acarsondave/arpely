@@ -123,7 +123,7 @@ test('a stop fades out', async () => {
   press();
   const s = await files.openFile(file);
   await s.start();
-  s.el.currentTime = 1;
+  await vi.advanceTimersByTimeAsync(20);
   s.stop(0.08);
   await vi.advanceTimersByTimeAsync(40);
   expect(s.over()).toBe(false);

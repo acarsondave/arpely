@@ -99,13 +99,13 @@ export async function playScore(score: Score, { speed, from = 0, loop = null, on
   let sound: Sounding;
   if (playsFiles()) {
     const ready = await fileScore(guitarKind.ready(), wants(score), score, from, speed, loop);
-    if (!stands()) return ready.drop(), null;
-    current?.replace();
-    sound = await ready.start();
     try {
-      if (!stands()) return sound.close(), null;
+      if (!stands()) return ready.drop(), null;
+      current?.replace();
+      sound = await ready.start();
+      if (!stands()) return ready.drop(), null;
     } catch (err) {
-      sound.close();
+      ready.drop();
       throw err;
     }
   } else {
