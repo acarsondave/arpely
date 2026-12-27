@@ -19,7 +19,7 @@ export function YouTubeSignIn({ words, tell }: { words: NonNullable<ReturnType<t
         <h2 className="text-body font-semibold">{title}</h2>
         {tip && <InfoTip text={tip} />}
       </div>
-      <p className="text-subhead leading-snug text-label2">{text}</p>
+      <p className="text-pretty text-subhead leading-snug text-label2">{text}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {buttons.map((b, i) =>
           b.do === 'get-firefox' ? (
