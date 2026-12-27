@@ -1,7 +1,8 @@
 import { InputAnalysis, listen, type BlockListener, type PitchListener } from './analysis';
 import type { AudioEnv, AudioGraph } from './inputEnv';
 import { idle, messageOf, stateForMediaError, type InputState, type Permission } from './inputState';
-import { askMic, betterMic, GONE, idOf, openMic, stopAll, type OpenedMic } from './openMic';
+import { askMic, GONE, idOf, stopAll } from './askMic';
+import { betterMic, openMic, type OpenedMic } from './openMic';
 import { describeMic, type MicInfo } from './micInfo';
 import { newSession, type Session } from './session';
 import { silenceCheck } from './silence';
@@ -19,9 +20,6 @@ const MUTE_GRACE_MS = 1500;
 
 /** Requests for the mic, MUTE_GRACE_MS apart, before a refusal shows: Siri can hold it for several seconds. */
 const REACQUIRE_TRIES = 8;
-
-/** Tries to leave a headset in one session: past this the phone keeps handing the sound back, or its own mic keeps refusing. */
-const MOVES = 4;
 
 /**
  * The microphone as the app sees it: permission, the AudioContext lifecycle, the live level and
@@ -224,7 +222,7 @@ export class AudioInput {
     const live = () => this.session === session && this.state.status === 'live';
     if (session.look || !live() || !session.stream) return;
     session.reacquiring = true;
-    const other = await betterMic(this.env, session.stream, session.picked, this.silent, () => live() && ++session.moves <= MOVES);
+    const other = await betterMic(this.env, session.stream, session.picked, this.silent, live, session);
     session.reacquiring = false;
     if (!live()) return stopAll(other?.stream);
     const moved = other?.stream.getAudioTracks()[0];

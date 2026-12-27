@@ -123,9 +123,9 @@ export function fileClicks(pace: () => Pace, tone: ClickTone, onBeat: (beat: num
       }
       ahead = await next;
       const played = Math.min(n, Math.max(0, told) + 1);
-      // The click just struck rings out before its file goes; the file is silent from there to its next beat.
+      // The click just struck rings out before its file goes, but its next one must not sound beside the new file's first.
       const last = sound;
-      setTimeout(() => (last.stop(), sounding.delete(last)), 110);
+      setTimeout(() => (last.stop(), sounding.delete(last)), Math.max(0, Math.min(110, (due + played * beat - now()) * 1000 - 30)));
       index += played;
       due += (played - 1) * beat + 60 / pace().bpm;
       // Slept through (a hidden page): on from the next beat still to come, the bar kept.

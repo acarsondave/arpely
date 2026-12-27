@@ -1,5 +1,5 @@
 /* Tells a microphone that hears nothing at all (a closed laptop's, an empty jack's) from one in a quiet room. */
-import { idOf } from './openMic';
+import { idOf } from './askMic';
 
 /** How long a mic may give nothing but exact zeros. A working one adds noise of its own, even in a silent room. */
 const SILENT_S = 2;

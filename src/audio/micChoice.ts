@@ -1,16 +1,26 @@
 /* Which microphone to use when the player picked none: headset.ts tells them apart and says why. */
-import { findOwn, isOwn, nothingElse, ownMicInstead, type Microphone, type Opened } from './headset';
+import { findOwn, isHeadset, isOwn, nothingElse, ownMicInstead, type Microphone, type Opened } from './headset';
 import { isAlias } from './trackName';
 
-/** What a phone has connected besides its own microphone, when it is one thing: headphones, or a cable to the guitar. */
+/** A big Android tablet asks for desktop pages and calls itself a Linux computer; the name of its microphone gives it away. */
+const onPhone = (list: Microphone[], handheld: boolean) => handheld || list.some((m) => /^speakerphone$/i.test(m.label));
+
+/** What a phone has connected besides its own microphone: the one other thing (headphones, a cable to the guitar), or the headphones among several. */
 function connected(list: Microphone[]): string | undefined {
   const others = list.filter((m) => !isAlias(m) && m.label && !isOwn(m.label, true));
-  return others.length === 1 && list.some((m) => isOwn(m.label, true)) ? others[0]?.deviceId : undefined;
+  const heard = others.length > 1 ? others.filter((m) => isHeadset(m.label)) : others;
+  return heard.length === 1 && list.some((m) => isOwn(m.label, true)) ? heard[0]?.deviceId : undefined;
+}
+
+/** The player's pick, while it holds. On a phone its own microphone gives way to headphones: it would take the sound out of them. */
+export function pickHolds(list: Microphone[], picked: string | undefined, handheld: boolean): string | undefined {
+  const label = list.find((m) => m.deviceId === picked)?.label;
+  return label && onPhone(list, handheld) && isOwn(label, true) && connected(list) ? undefined : picked;
 }
 
 /** The microphone to use in place of the one that opened, and the name of that one; undefined when what opened should stay. */
 export function micInstead(list: Microphone[], opened: Opened, handheld: boolean): { id: string; insteadOf: string } | undefined {
-  if (!handheld) {
+  if (!onPhone(list, handheld)) {
     const move = ownMicInstead(list, opened);
     return move && { id: move.own, insteadOf: move.headset };
   }
@@ -27,7 +37,7 @@ export function micInstead(list: Microphone[], opened: Opened, handheld: boolean
  */
 export function micAhead(list: Microphone[], handheld: boolean): string | undefined {
   // Android lists stand-ins, and its default already follows the headphones.
-  if (handheld) return list.some(isAlias) ? undefined : connected(list);
+  if (onPhone(list, handheld)) return list.some(isAlias) ? undefined : connected(list);
   return nothingElse(list) ? findOwn(list) : undefined;
 }
 

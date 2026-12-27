@@ -15,7 +15,7 @@ export type Opened = { deviceId?: string; label: string; sampleRate?: number };
 const WIRELESS = /bluetooth|hands-?free|airpods|earbuds|\bbuds\b|\bbeats\b|\bW[HF]-\d/i;
 /** Chrome ends a USB device's name with its ids: "(046d:0825)". */
 const WIRED = /\busb\b|\bwired\b|webcam|camera|\([\da-f]{4}:[\da-f]{4}\)/i;
-const isHeadset = (label: string) => WIRELESS.test(label) && !WIRED.test(label);
+export const isHeadset = (label: string) => WIRELESS.test(label) && !WIRED.test(label);
 /** Call mode never runs faster than this; a wired microphone rarely runs this slow. */
 const CALL_RATE = 24_000;
 
