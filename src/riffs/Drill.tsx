@@ -1,6 +1,7 @@
 import './riffs.css';
 import { useEffect, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, PencilSimple, Repeat, X } from '../ui/icons';
+import { useKeepAwake } from '../app/keepAwake';
 import { useInputState, useMicLease } from '../audio/browser';
 import { useHeardNotes } from '../audio/notes';
 import { useRiffClock } from '../audio/riffClock';
@@ -113,6 +114,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   // hand starts over with it, and the clock's laps count from that pass.
   /** Where the playhead was, in slots since it started, when the mic last named a note. */
   const [namedAt, setNamedAt] = useState(0);
+  useKeepAwake(phase !== 'done', `${phase} ${namedAt}`);
   const [soundRestarted, setSoundRestarted] = useState(false);
   const [began, setBegan] = useState({ start: 0, passes: 0 });
   if (clock && clock.start !== began.start) {

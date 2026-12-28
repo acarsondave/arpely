@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Check, HandTap, Hourglass, Pause, Play, SkipForward } from '../ui/icons';
 import { useShortcuts } from '../app/shortcuts';
 import { useDeskStep, useDesktop, useShortPhone } from '../ui/media';
@@ -13,10 +13,7 @@ import { EndAct, Foot } from './drillFoot';
 import { Act, Actions, mmss, Page, ResultTop, Stage, TaskCue, Top } from './frame';
 import { AUTO_NEXT, ResultActions, useAutoNext } from './result';
 import { useStopwatch } from './clock';
-import { MetronomeControl, READ_TIMEOUT_MS, useDrillTempo } from './metronome';
-import { useInputState, useMicLease } from '../audio/browser';
-import { micSentence } from '../app/mic';
-import { getPref } from '../store/prefs';
+import { MetronomeControl, useDrillTempo } from './metronome';
 import { timedTempo } from './tempoKeys';
 
 /** Desktop running-ring sizes by window step (icon rail, full nav, wide, extra wide). */
@@ -62,63 +59,8 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
   const [take, setTake] = useState(0);
   // Read as each run starts: `kept` also turns true when this run itself counts.
   const [earlier, setEarlier] = useState(kept);
-  // The click runs on the mic's clock: a coached session's lease has it live, a timer on its own may not.
-  const mic = useInputState();
-  const micLive = mic.status === 'live';
-  // A timer doesn't listen, so asking for the click opens the mic for it, as the riff drill's Start
-  // does; this screen's lease turns it off again when the task leaves. A coached session keeps its own
-  // mic, so only a timer on its own wakes one. The saved input is read ahead so the open runs inside the
-  // tap itself, which iOS requires of a new audio graph.
-  const lease = useMicLease();
-  // Null until read: a tap before then would open the default input rather than the saved one.
-  // A read that never answers falls back to the default, as a failed one does, rather than holding the click.
-  const [input, setInput] = useState<{ id: string | undefined } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const settle = (id: string | undefined) => live && setInput({ id });
-    const stall = setTimeout(() => {
-      console.error('Timed: saved input unread', new Error(`no answer in ${READ_TIMEOUT_MS} ms`));
-      settle(undefined);
-    }, READ_TIMEOUT_MS);
-    getPref('inputDeviceId').then(
-      (id) => settle(id),
-      (e: unknown) => {
-        // Without the saved choice the browser's default input still works.
-        console.error('Timed: saved input unreadable', e);
-        settle(undefined);
-      },
-    ).finally(() => clearTimeout(stall));
-    return () => {
-      live = false;
-      clearTimeout(stall);
-    };
-  }, []);
-  // `taps` counts the player's taps; the click starts when the mic a tap opened goes live. `answered` is
-  // the last tap the click answered: a ref, since it's bookkeeping, never something to render.
-  const [taps, setTaps] = useState(0);
-  const asked = taps > 0;
-  const answered = useRef(0);
-  // While an open is under way (or the saved input is still being read) the toggle rests disabled: a
-  // second tap would start a second open.
-  const wake = coached || mic.status === 'starting' || input === null ? undefined : () => {
-    setTaps((n) => n + 1);
-    lease.start(input.id);
-  };
-  // The click is switched on once the mic is live, never before: a refused mic leaves no click on that
-  // the player can't see or turn off, nor a saved "on" to start by itself next time. Read as an event, so
-  // turning the click off later doesn't switch it straight back on. Each tap is answered once: a mic
-  // that drops and comes back live later must not switch on a click the player has since turned off.
-  const startClick = useEffectEvent(() => {
-    if (answered.current === taps) return;
-    answered.current = taps;
-    if (!tempo.on) tempo.toggle();
-  });
-  useEffect(() => {
-    // Before the past runs are read the toggle does nothing, so the tap waits for them too.
-    if (asked && micLive && tempo.ready) startClick();
-  }, [asked, micLive, tempo.ready]);
-  // Said only after a tap asked for the click: a timer has no other use for the mic, so it isn't nagged about.
-  const micNote = asked && !micLive && mic.status !== 'starting' && mic.status !== 'off' && mic.status !== 'prompt' ? micSentence(mic) : null;
+  // Nothing here listens, so the click needs no mic.
+  const [stuck, setStuck] = useState(false);
   const left = Math.max(0, total - played);
   // Running out of time is derived, not set, so the end can't lag a render behind the clock.
   const phase: Phase = held === 'running' && played >= total ? 'ended' : held;
@@ -156,7 +98,7 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
   useShortcuts(
     over
       ? { a: again, Enter: onNext, ...(coached ? { s: skipNext } : {}), Escape: session?.exit ?? onEnd }
-      : { Space: pause, s: skip, a: again, ...(micLive ? { m: tempo.toggle } : wake ? { m: wake } : {}), Escape: onEnd },
+      : { Space: pause, s: skip, a: again, m: tempo.toggle, Escape: onEnd },
     { modal: false },
   );
 
@@ -248,8 +190,8 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
           <TaskCue task={task} big={false} width={task.note && (flatPhone || (shortPhone && task.chords?.length !== 3)) ? 76 : undefined} />
         </div>
       )}
-      {micNote && <p role="alert" className={`px-4 pb-3 text-footnote text-bad ${desk ? '' : 'text-center'}`}>{micNote}</p>}
-      <Foot above={<MetronomeControl tempo={tempo} running={phase === 'running'} live={micLive} wake={wake} run={take} tone="strum" bar />}>
+      {stuck && <p role="alert" className={`px-4 pb-3 text-footnote text-label2 ${desk ? '' : 'text-center'}`}>Tap anywhere to hear the click.</p>}
+      <Foot above={<MetronomeControl tempo={tempo} running={phase === 'running'} live alone={setStuck} run={take} tone="strum" bar />}>
         <Actions>
           <Act kind={paused ? 'primary' : 'neutral'} icon={paused ? <Play size={22} weight="fill" aria-hidden /> : <Pause size={22} weight="fill" aria-hidden />} label={paused ? 'Resume' : 'Pause'} keys="Space" onClick={pause} />
           <Act icon={<SkipForward size={22} weight="fill" aria-hidden />} label="Skip" keys="S" onClick={skip} />

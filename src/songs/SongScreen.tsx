@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useKeepAwake } from '../app/keepAwake';
 import { useDesktop } from '../ui/media';
 import type { Song } from '../plan/songs';
 import { DeskSong } from './DeskSong';
@@ -21,6 +22,8 @@ export function SongScreen({ song: charted }: { song: Song }) {
   const saved = timingFor(useTimings().byId, charted);
   const song = useMemo(() => timedSong(charted, saved), [charted, saved]);
   const s = useSongState(song);
+  // Paused too: people strum from the chart without pressing Play.
+  useKeepAwake(true, s.clock.playing);
   return desktop ? (
     <DeskSong song={song} s={s} />
   ) : (

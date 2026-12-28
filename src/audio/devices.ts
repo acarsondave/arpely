@@ -1,8 +1,6 @@
 import type { Devices } from './inputEnv';
 import type { Permission } from './inputState';
-
-/** Firefox's prompt lets the player choose the microphone, and it would ask again for another one, so its choice stands. */
-const FIREFOX = /Firefox\//;
+import { FIREFOX, isHandheld } from './micChoice';
 
 /** The browser's microphones (inputEnv.ts). */
 export const devices: Devices = {
@@ -14,7 +12,7 @@ export const devices: Devices = {
     navigator.mediaDevices.addEventListener('devicechange', listener);
     return () => navigator.mediaDevices.removeEventListener('devicechange', listener);
   },
-  handheld: typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0,
+  handheld: typeof navigator !== 'undefined' && isHandheld(navigator),
 };
 
 let status: PermissionStatus | null = null;

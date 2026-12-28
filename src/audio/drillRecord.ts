@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput } from './browser';
 import { beginDrill, type DrillLog, type DrillSpec } from './diagnostics';
-import type { MicInfo } from './input';
+import type { MicInfo } from './micInfo';
 
 type Take = { key: string; epoch: number };
 
