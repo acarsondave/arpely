@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { Check, HandTap, Hourglass, Pause, Play, SkipForward } from '../ui/icons';
 import { useShortcuts } from '../app/shortcuts';
 import { useDeskStep, useDesktop, useShortPhone } from '../ui/media';
-import { useFlatPhone, useSidewaysPhone } from '../ui/orientation';
+import { useSidewaysPhone } from '../ui/orientation';
 import { Ring } from '../ui/Ring';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
@@ -10,7 +10,7 @@ import { Uncounted } from './drill';
 import { Button } from '../ui/Button';
 import type { SessionBar } from './coachBar';
 import { EndAct, Foot } from './drillFoot';
-import { Act, Actions, mmss, Page, ResultTop, Stage, TaskCue, Top } from './frame';
+import { Act, Actions, mmss, NoteTip, Page, ResultTop, Stage, TaskCue, Top } from './frame';
 import { AUTO_NEXT, ResultActions, useAutoNext } from './result';
 import { useStopwatch } from './clock';
 import { MetronomeControl, useDrillTempo } from './metronome';
@@ -47,7 +47,7 @@ export type TimedProps = {
  */
 export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSettle, onNext, onSkipNext, onEnd, note }: TimedProps) {
   const desk = useDesktop();
-  const shortPhone = useShortPhone(), flatPhone = useFlatPhone(), sideways = useSidewaysPhone();
+  const shortPhone = useShortPhone(), sideways = useSidewaysPhone();
   const step = useDeskStep();
   const [held, setPhase] = useState<Phase>('running');
   const total = task.seconds;
@@ -103,7 +103,7 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
   );
 
   // The running ring grows with the window; a finished one is a fixed 340.
-  // On the shortest phones it starts smaller; on any phone it gives up what the chords and a note need (`fit`).
+  // On the shortest phones it starts smaller; on any phone it gives up what the chords need (`fit`).
   const size = desk ? (over ? 340 : RUN_RING[step]) : over && sideways ? 136 : shortPhone && !over ? 140 : 248, hollow = desk ? 300 : sideways ? 136 : 220;
   const stroke = desk ? 12 : 10;
 
@@ -174,7 +174,7 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
   );
   return (
     <Page sr={paused ? 'Paused.' : `${mmss(left)} left.`}>
-      <Top title={task.title} end={{ label: 'End', onClick: onEnd }} rail={session?.rail(ringValue)} />
+      <Top title={task.title} tip={<NoteTip task={task} />} end={{ label: 'End', onClick: onEnd }} rail={session?.rail(ringValue)} />
       {desk ? (
         <div className="grid min-h-0 flex-1 py-4">
           <Stage label={task.title}>
@@ -187,7 +187,7 @@ export function Timed({ task, uncounted, kept, coached, nextLabel, session, onSe
       ) : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 py-3 tiny-phone:gap-3 tiny-phone:py-2 sideways:flex-row sideways:gap-10">
           <div className="contents sideways:block sideways:shrink-0">{ring}</div>
-          <TaskCue task={task} big={false} width={task.note && (flatPhone || (shortPhone && task.chords?.length !== 3)) ? 76 : undefined} />
+          <TaskCue task={task} big={false} />
         </div>
       )}
       {stuck && <p role="alert" className={`px-4 pb-3 text-footnote text-label2 ${desk ? '' : 'text-center'}`}>Tap anywhere to hear the click.</p>}
