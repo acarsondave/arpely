@@ -13,8 +13,6 @@ export type SessionPlan = {
   routine?: Task[];
   /** Any drill: a task outside the routine. It counts the day as practised (store/freeDrills.ts) but ticks nothing and keeps no score. */
   free?: boolean;
-  /** Any drill's interval ear setup (read back through asEarConfig). */
-  ear?: { answer: string; intervals: string[]; ways: string[] };
   /** A Scales task's setup (read back through asScaleConfig). */
   scales?: { scale: string; key: string; position: number; up: boolean; down: boolean; click: boolean };
   /** A Spider task's setup (read back through asSpiderConfig). */

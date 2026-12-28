@@ -24,7 +24,7 @@ const state = (tasks: Task[], days: DayLog[]): LibraryState => ({
   film: null,
   finder: null,
   playback: null,
-  quiz: null,
+  quiz: null, earLog: {},
 });
 
 describe('History', () => {

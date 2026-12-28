@@ -4,10 +4,10 @@ import { useDesktop } from '../ui/media';
 import { Act, Actions } from './frame';
 
 /** What sits above a drill's actions (its metronome, its replay row). On a sideways phone the two share one row, which leaves the drill the height.
- * The first half never goes under its content, and a row of three pills there drops its icons. */
+ * The first half never goes under its content, and a row of three pills there drops its icons, as the actions do beside three tools on the smallest. */
 export function Foot({ above, children }: { above: ReactNode; children: ReactNode }) {
   return (
-    <div className="shrink-0 sideways:flex sideways:items-center sideways:gap-4 sideways:pt-3 sideways:*:min-w-0 sideways:*:flex-1 sideways:*:pt-0 sideways:*:pb-0 sideways:*:first:min-w-max sideways:[&>:last-child:has(>:nth-child(3))_button]:px-3 sideways:[&>:last-child:has(>:nth-child(3))_button>svg]:hidden">
+    <div className="shrink-0 sideways:flex sideways:items-center sideways:gap-4 sideways:pt-3 sideways:*:min-w-0 sideways:*:flex-1 sideways:*:pt-0 sideways:*:pb-0 sideways:*:first:min-w-max sideways:[&>:last-child:has(>:nth-child(3))_button]:px-3 sideways:[&>:last-child:has(>:nth-child(3))_button>svg]:hidden flat-phone:[&:has([data-tools]>:nth-child(3))>:last-child_button>svg]:hidden">
       {above}
       {children}
     </div>

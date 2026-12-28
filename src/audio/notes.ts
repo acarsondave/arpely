@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { checkSungInterval, NoteListener } from 'ear-engine';
+import { NoteListener } from 'ear-engine';
 import { guitarPitch, useGuitarPitch } from '../app/guitarPitch';
 import { audioInput, inputScript } from './browser';
 import { CLICKS } from './click';
@@ -21,13 +21,6 @@ declare global {
 export const showFixturePhrase = (phrase: readonly number[]) => {
   if (inputScript) globalThis.__arpelyPhrase = phrase;
 };
-
-/**
- * Is `sung` the note `semitones` from `root`? Judged by ear-engine with the voice profile, in any
- * octave: a voice an octave under the guitar still sings the right interval.
- */
-export const sungRight = (root: number, semitones: number, sung: number) =>
-  checkSungInterval({ rootMidi: root, semitones, sungMidiFloat: sung }, { toleranceCents: VOICE.toleranceCents, octave: 'register-free' }).verdict === 'match';
 
 /**
  * Calls `onSung` with each steady sung note (fractional MIDI) while `listening`, once per note, and

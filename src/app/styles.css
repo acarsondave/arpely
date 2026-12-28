@@ -127,7 +127,7 @@ html, body { overscroll-behavior-y: none; }
 .b3-in { animation: b3-in var(--dur-enter) var(--ease-out) both; }
 /* While a technique view films, the frame wears the recording colour: the edge is the proof it's rolling. */
 .b3-rec-edge { box-shadow: inset 0 0 0 3px var(--rec); }
-/* Interval ear (practice.css): the speaker ring ripples while its note sounds; the second note slides to its height once answered. */
+/* Ear training (earPicture.tsx): the speaker ring ripples while its note sounds; the second note slides to its height once answered. */
 @keyframes b1-ripple { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.35); opacity: 0; } }
 .b1-ripple { animation: b1-ripple calc(var(--dur-meter) * 1.4) var(--ease-out) infinite; }
 .ear-dot { transition: transform var(--dur-enter) var(--ease-out); }

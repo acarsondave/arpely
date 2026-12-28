@@ -23,7 +23,7 @@ const state = (chords: string[], days: DayLog[], knownChords: string[] | null = 
   film: null,
   finder: null,
   playback: null,
-  quiz: null,
+  quiz: null, earLog: {},
 });
 
 describe('Journey', () => {

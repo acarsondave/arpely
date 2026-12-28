@@ -26,7 +26,7 @@ export async function getPref<K extends keyof Prefs>(key: K): Promise<Prefs[K] |
 }
 
 /** Prefs that describe this device (its mic, camera and notifications), so they never leave it. */
-export const DEVICE_PREFS = ['inputDeviceId', 'reminder', 'videoQuality', 'micTipSeen'] as const;
+export const DEVICE_PREFS = ['inputDeviceId', 'reminder', 'videoQuality', 'micTipSeen', 'earQuiet'] as const;
 /** Saved without an edit time: device prefs never sync, and tempo runs each carry their own. */
 const UNTIMED: readonly string[] = [...DEVICE_PREFS, 'tempo'];
 

@@ -15,7 +15,7 @@ import { Act, Actions, CloseButton, DeskDrill, mmss, Page, SideCard, Top } from 
 
 const WAITING = new Set(['starting', 'prompt', 'off']);
 const noop = () => {};
-
+const TIMER = { Icon: Hourglass, label: 'Run on a timer', long: 'Run on a timer instead' };
 const REQUEST_TIP = 'Your browser is asking. Pick Always allow and it stops asking every session.';
 const FIX_TIP = 'Use the lock or tune icon in the address bar, set Microphone to Allow, then Try again.';
 
@@ -38,7 +38,7 @@ function Halo({ waiting, size }: { waiting: boolean; size: 'sm' | 'lg' }) {
  * stands. Granted moves on (nothing listens yet, so the run is timed); blocked says why inline and offers a retry or the timer. No session has
  * started, so the way out is a close, not End. `lease` belongs to the session, so the mic the gate opens stays on for the drill that listens after it.
  */
-export function MicGate({ task, lease, onContinue, onClose }: { task: Task; lease: Pick<MicLease, 'start'>; onContinue: () => void; onClose: () => void }) {
+export function MicGate({ task, lease, without = TIMER, onContinue, onClose }: { task: Task; lease: Pick<MicLease, 'start'>; /** What `onContinue` leads to when the microphone stays off. */ without?: typeof TIMER; onContinue: () => void; onClose: () => void }) {
   const desk = useDesktop();
   const state = useInputState();
   const waiting = WAITING.has(state.status);
@@ -64,7 +64,7 @@ export function MicGate({ task, lease, onContinue, onClose }: { task: Task; leas
   const title = waiting ? 'Allow the microphone' : state.status === 'denied' ? 'Microphone blocked' : 'No microphone';
   const tip = <InfoTip text={waiting ? REQUEST_TIP : FIX_TIP} />;
   const sr = waiting ? 'Waiting for microphone permission.' : micSentence(state);
-  const timer = <Act kind={waiting ? 'quiet' : 'neutral'} icon={<Hourglass size={waiting ? 20 : 22} weight="bold" aria-hidden />} label={waiting ? 'Run on a timer instead' : 'Run on a timer'} onClick={onContinue} />;
+  const timer = <Act kind={waiting ? 'quiet' : 'neutral'} icon={<without.Icon size={waiting ? 20 : 22} weight="bold" aria-hidden />} label={waiting ? without.long : without.label} onClick={onContinue} />;
   const retry = <Act kind="primary" icon={<ArrowCounterClockwise size={22} weight="bold" aria-hidden />} label="Try again" keys="Enter" onClick={ask} />;
 
   // The keys the hints name: Esc closes, Enter tries again once the browser has answered.

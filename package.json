@@ -23,7 +23,8 @@
     "ratchet": "node scripts/ratchet.mjs",
     "verify:smoke": "node scripts/verify.mjs --smoke",
     "verify": "node scripts/verify.mjs",
-    "verify:offline": "node scripts/verify-offline.mjs"
+    "verify:offline": "node scripts/verify-offline.mjs",
+    "verify:ear": "node scripts/verify-ear.mjs"
   },
   "dependencies": {
     "@fontsource/roboto": "^5.3.1",

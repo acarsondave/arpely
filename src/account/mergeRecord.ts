@@ -1,6 +1,8 @@
 /* How one record held on two sides becomes one: what a file import and account sync both merge by. */
 import { mergeRecall } from '../drills/recall';
+import { mergeLogs, type EarLog } from '../ear/path';
 import type { Prefs, SavedSong, UserRiff } from '../store/db';
+import { isEarKey } from '../store/earLog';
 import type { ImportRecord } from '../store/lessonSong';
 import type { DayLog, Meta } from '../store/model';
 import { isDraft } from '../plan/lessonChart';
@@ -44,11 +46,9 @@ function mergeImport(mine: ImportRecord, theirs: ImportRecord): ImportRecord {
 
 /**
  * One record held both here and elsewhere, both changed since they last matched. A day merges its marks
- * (mergeDay), a riff its notes and its practice (mergeRiff), and tempo runs and the Daily Fret cursor join. A record with `updatedAt`, or a pref with its
- * time in `when`, keeps the newer edit; a side with no time is older than one with. With no time on either (app state, records from
+ * (mergeDay), a riff its notes and its practice (mergeRiff), and tempo runs, the ear training log and the Daily Fret cursor join. A record with `updatedAt`, or a pref with its time in `when`, keeps the newer edit; a side with no time is older than one with. With no time on either (app state, records from
  * before edits were timed) a file or a first sign-in keeps this device's value, and a `live` change made on
- * another device wins.
- * Returns `mine` itself when nothing changes.
+ * another device wins. Returns `mine` itself when nothing changes.
  */
 export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: boolean, key = '', when?: EditTimes): unknown {
   if (store === 'prefs' && key === 'edited') return mergeEdited(mine as Prefs['edited'], theirs as Prefs['edited']);
@@ -57,6 +57,7 @@ export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: 
   if (store === 'riffs' && mine && theirs) return mergeRiff(mine as UserRiff, theirs as UserRiff);
   if (store === 'songs' && mine && theirs) return mergeSong(mine as SavedSong, theirs as SavedSong);
   if (store === 'lessons' && mine && theirs) return mergeImport(mine as ImportRecord, theirs as ImportRecord);
+  if (store === 'meta' && isEarKey(key)) return mergeLogs(mine as EarLog, theirs);
   if (store === 'meta' && key === 'circle') return mergeRecall(mine, theirs);
   if (store === 'meta' && key === 'legacy') return mergeCursor(mine as Meta['legacy'], theirs as Meta['legacy']);
   const a = when?.mine ?? stamp(mine);
@@ -70,8 +71,7 @@ export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: 
  * and undefined is a side without the record. Unchanged on one side since then takes the other side as is,
  * deleted or not. A day changed on both merges against `was`, so what either cleared stays cleared. Any
  * other record deleted on one side and changed on the other is kept, except a chart nobody saved: thrown away is thrown
- * away. A routine whose only change is the strum repair (legacyStrums.ts) counts as unchanged. A version from before charts were checked can upload its chart over the song saved from it, so that one is never
- * taken as is.
+ * away. A routine whose only change is the strum repair (legacyStrums.ts) counts as unchanged. A version from before charts were checked can upload its chart over the song saved from it, so that one is never taken as is.
  */
 export function mergeSince(store: Store, mine: unknown, theirs: unknown, was: string | undefined, live: boolean, key = '', when?: EditTimes): unknown {
   if (was !== undefined && JSON.stringify(theirs) === was) return mine;

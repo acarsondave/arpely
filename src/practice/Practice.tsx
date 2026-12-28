@@ -38,8 +38,7 @@ import { useLibraryWait } from './libraryWait';
 import { TuneCheck } from './TuneCheck';
 import { TUNES } from './tuneCheck';
 import { Timed } from './Timed';
-import { EAR_UNIT, IntervalEar } from './Ear';
-import { asEarConfig, EAR_START } from '../drills/earQuiz';
+import { EarPath } from './EarPath';
 import { Scales, SCALES_UNIT } from './Scales';
 import { asScaleConfig, SCALE_START, type ScaleConfig } from '../drills/scales';
 import { Spider, SPIDER_UNIT } from './Spider';
@@ -57,8 +56,8 @@ import { isBestClean } from './coachRest';
 /**
  * Drills that listen: each opens behind the mic gate. A chord drill with the mic on is counted by ear
  * (Chords); every other one, or one run on a timer, goes on the clock and nothing it shows is scored.
- * The note circle and the interval ear are answered by tap, so they never ask for the mic; a sung
- * interval ear listens only once the mic is already live.
+ * The note circle is answered by tap, so it never asks for the mic; ear training asks by itself, for the parts
+ * that need one.
  */
 const LISTENS: ReadonlySet<DrillKind> = new Set(['changes', 'trainer', 'rotation', 'reinforce', 'timing', 'pattern', 'picking', 'finder', 'playback', 'scales', 'spider']);
 
@@ -500,16 +499,15 @@ function Session({ plan }: { plan: SessionPlan }) {
     );
   }
   if (task.drill === 'ear') {
-    const kept = scoreHistory(lib, task.id, EAR_UNIT);
     return (
-      <IntervalEar
+      <EarPath
         key={`${task.id}:${attempt}`}
         task={task}
-        config={plan.ear ? asEarConfig(plan.ear) : EAR_START}
-        byEar={byEar}
+        log={lib.earLog}
+        onKeep={(r) => void library.addEarRuns([r]).catch(noteSave)}
+        lease={lease}
+        bestOf={(unit) => scoreHistory(lib, task.id, unit).best}
         {...frame}
-        last={kept.last}
-        best={kept.best}
         onSettle={(outcome, seconds, score) => record(task, outcome, seconds, score)}
       />
     );

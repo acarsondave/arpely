@@ -1,13 +1,11 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowsDownUp, ArrowUp, Check, HandTap, Lock, Metronome, Microphone, Plus } from '../ui/icons';
+import { useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowDown, ArrowsDownUp, ArrowUp, Check, Metronome, Plus } from '../ui/icons';
 import type { Task } from '../store/model';
 import { Chord, hasChord } from '../ui/Chord';
-import { InfoTip } from '../ui/InfoTip';
 import { Seg } from '../ui/Seg';
 import { useDesktop } from '../ui/media';
 import { Wheel } from '../drills/Wheel';
 import { RungLadder } from './Finder';
-import { INTERVALS, LOW_FROM, picked, playable, semisOf, type EarConfig, type IntervalId, type Way } from '../drills/earQuiz';
 import { askOf, question } from '../drills/circleQuiz';
 import { RUNGS, type Ladder } from '../drills/finderQuiz';
 import { fitted, useRow } from './chordRow';
@@ -23,7 +21,7 @@ import { StrumRow } from '../drills/strumRow';
 import { PATTERN_BPM, TIMED_BPM, TIMING_BPM } from './tempoKeys';
 import { PickTilt } from './PickTilt';
 import { GrooveRail } from './GrooveRail';
-import { TwoNotes } from './Ear';
+import { EarSetup } from './EarSetup';
 import { patternOf } from '../audio/pattern';
 import { useSavedPatterns } from '../app/strumPatterns';
 
@@ -33,8 +31,8 @@ import { useSavedPatterns } from '../app/strumPatterns';
  * session; it opens from Any drill and from a task's Edit chords.
  */
 
-/** What a setup hands back: the task to run, and for the interval ear the answer mode and set. */
-export type SetupDone = { task: Task; ear?: EarConfig; scales?: ScaleConfig; spider?: SpiderConfig };
+/** What a setup hands back: the task to run, and a scale's or spider's own settings. */
+export type SetupDone = { task: Task; scales?: ScaleConfig; spider?: SpiderConfig };
 
 /** compact: a pool with a long name (Fmaj7) in a 4-column grid, smaller type so the name fits its cell. */
 const chip = (on: boolean, compact = false) =>
@@ -98,7 +96,7 @@ const err = (text: string) => (
 );
 
 /** `save`: opened from a task's Edit chords, so Start becomes Save. `failed`: why the last Save didn't land. */
-type Props = { task: Task; pool: string[]; ear: EarConfig; scales: ScaleConfig; spider: SpiderConfig; ladder: Ladder; save?: boolean; failed?: string; onStart: (done: SetupDone) => void; onClose: () => void };
+type Props = { task: Task; pool: string[]; scales: ScaleConfig; spider: SpiderConfig; ladder: Ladder; save?: boolean; failed?: string; onStart: (done: SetupDone) => void; onClose: () => void };
 
 /** The setup for a task's drill. A drill with nothing to pick (picking, songs, a timer) has none. */
 export function DrillSetup(p: Props) {
@@ -119,7 +117,7 @@ export function DrillSetup(p: Props) {
     case 'finder':
       return <FinderSetup {...p} />;
     case 'ear':
-      return <EarSetup {...p} />;
+      return <EarSetup task={p.task} onStart={() => p.onStart({ task: p.task })} onClose={p.onClose} />;
     case 'scales':
       return <ScalesSetup {...p} />;
     case 'spider':
@@ -397,104 +395,6 @@ function FinderSetup({ task, ladder, onStart, onClose }: Props) {
       onStart={() => onStart({ task })}
       preview={<PreviewGlyph label={rung?.label ?? 'Note finder'}>{ladder.at + 1}</PreviewGlyph>}
       form={<RungLadder at={ladder.at} pips={ladder.pips} />}
-    />
-  );
-}
-
-const WAYS: readonly { way: Way; label: string; Icon: typeof ArrowUp }[] = [
-  { way: 'up', label: 'Up', Icon: ArrowUp },
-  { way: 'down', label: 'Down', Icon: ArrowDown },
-  { way: 'together', label: 'Together', Icon: ArrowsDownUp },
-];
-
-/**
- * Interval ear: name it or sing it, which intervals, which ways. Singing locks the octave and
- * "together" (playable() leaves them out), and the lock shows it rather than a sentence.
- */
-function EarSetup({ task, ear, onStart, onClose }: Props) {
-  const [cfg, setCfg] = useState<EarConfig>(ear);
-  const sing = cfg.answer === 'sing';
-  const live = playable(cfg);
-  const left = picked(cfg);
-  // The preview's still question: the first interval in play, sounding up from the lowest root.
-  // playable() never comes back empty; the fallback is for the type checker.
-  const still: IntervalId = live.intervals[0] ?? 'P5';
-  const flip = <T extends string>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  // Direction chips are callout-sized and keep their arrow when locked.
-  // Below the narrow breakpoint they tighten so Up, Down and Together hold one line on a 320 phone.
-  const lockChip = (key: string, on: boolean, off: boolean, label: ReactNode, aria: string, onClick: () => void, icon?: ReactNode) => (
-    <button key={key} type="button" aria-pressed={!off && on} aria-label={aria} disabled={off} onClick={onClick} className={icon ? `press flex h-12 items-center gap-1.5 rounded-full px-3 text-callout font-semibold narrow:gap-2 narrow:px-4 ${off ? 'bg-cell2 text-label3' : on ? 'bg-tint/15 text-tint-text shadow-[inset_0_0_0_2px_var(--tint)]' : 'bg-cell text-label shadow-[inset_0_0_0_1px_var(--sep)]'}` : off ? 'flex h-12 items-center gap-2 rounded-full bg-cell2 px-4 text-title3 font-bold text-label3' : chip(on)}>
-      {icon ?? (off ? <Lock size={16} weight="bold" aria-hidden /> : on && <Check size={16} weight="bold" aria-hidden />)}
-      {label}
-    </button>
-  );
-  return (
-    <Setup
-      title="Interval ear"
-      disabled={!left.intervals.length || !left.ways.length}
-      error={!left.intervals.length ? err('Pick at least one interval') : !left.ways.length ? err('Pick at least one direction') : undefined}
-      seconds={task.seconds}
-      onClose={onClose}
-      onStart={() => onStart({ task, ear: cfg })}
-      preview={
-        <>
-          <div className="w-full max-w-(--setup-preview-w)">
-            <TwoNotes q={{ id: still, way: 'up', low: LOW_FROM, semis: semisOf(still) }} sounding={0} shown={false} sing={sing} you={null} big />
-          </div>
-          {!sing && left.intervals.length > 0 && (
-            <div className="grid w-full max-w-(--setup-preview-w) grid-cols-3 gap-2" aria-hidden>
-              {/* The answers as picked, so clearing a chip clears its cell. */}
-              {left.intervals.map((id) => (
-                <span key={id} className="grid h-16 place-items-center rounded-xl bg-canvas text-title2 font-bold shadow-[inset_0_0_0_1px_var(--sep)]">
-                  {id}
-                </span>
-              ))}
-            </div>
-          )}
-        </>
-      }
-      form={
-        <>
-          <Seg<EarConfig['answer']>
-            label="Answer by"
-            big
-            value={cfg.answer}
-            onChange={(answer) => setCfg((c) => ({ ...c, answer }))}
-            options={[
-              {
-                value: 'name',
-                label: (
-                  <span className="flex items-center gap-2">
-                    <HandTap size={20} weight="bold" aria-hidden />
-                    Name it
-                  </span>
-                ),
-              },
-              {
-                value: 'sing',
-                label: (
-                  <span className="flex items-center gap-2">
-                    <Microphone size={20} weight="fill" aria-hidden />
-                    Sing it
-                  </span>
-                ),
-              },
-            ]}
-          />
-          <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Intervals">
-            {INTERVALS.map(({ id, name }) =>
-              lockChip(id, cfg.intervals.includes(id), sing && id === 'P8', id, name, () => setCfg((c) => ({ ...c, intervals: flip<IntervalId>(c.intervals, id) }))),
-            )}
-            {sing && <InfoTip text="An octave is the same note sung higher, so it's left out when you sing." />}
-          </div>
-          {/* 281 of a 320 phone's 288px; from 360 up, 321 of 328. */}
-          <div className="flex flex-wrap justify-center gap-1.5 narrow:gap-2" role="group" aria-label="Direction">
-            {WAYS.map(({ way, label, Icon }) =>
-              lockChip(way, cfg.ways.includes(way), sing && way === 'together', label, label, () => setCfg((c) => ({ ...c, ways: flip<Way>(c.ways, way) })), <Icon size={16} weight="bold" className="narrow:size-4.5" aria-hidden />),
-            )}
-          </div>
-        </>
-      }
     />
   );
 }

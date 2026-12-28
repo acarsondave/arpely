@@ -49,14 +49,14 @@ export function missDot(c: Pick<ScaleConfig, 'scale' | 'key' | 'position'>, want
 /**
  * The neck both drills draw (Play back's "Show me", the Scales run): frets `lo` to `lo + SPAN - 1`, high e on
  * top, and whatever `dot` puts at a string and fret. `span` draws more frets; past six only the inlay frets are
- * numbered. `snug` lowers the rows in a short window; `phone` lowers them on the shortest phones instead, and again on a flat one.
+ * numbered. `snug` lowers the rows in a short window; `phone` lowers them on the shortest phones instead, and again on a flat one; `all` does both.
  */
-export function Neck({ lo, label, dot, span = SPAN, snug }: { lo: number; label: string; dot: (s: number, f: number) => ReactNode; span?: number; snug?: boolean | 'phone' }) {
+export function Neck({ lo, label, dot, span = SPAN, snug }: { lo: number; label: string; dot: (s: number, f: number) => ReactNode; span?: number; snug?: boolean | 'phone' | 'all' }) {
   const cols = { gridTemplateColumns: `repeat(${span}, minmax(0,1fr))` };
   return (
-    <div className={`rounded-panel bg-cell px-3 pt-3 pb-2 ${snug === 'phone' ? 'flat-phone:pt-1.5 flat-phone:pb-1' : ''}`} role="img" aria-label={label}>
+    <div className={`rounded-panel bg-cell px-3 pt-3 pb-2 ${typeof snug === 'string' ? 'flat-phone:pt-1.5 flat-phone:pb-1' : ''}`} role="img" aria-label={label}>
       {STRINGS.map((str, s) => (
-        <div key={s} className={`relative flex h-9 items-center ${snug === 'phone' ? 'tiny-phone:h-7 flat-phone:h-5.5' : snug ? 'short-desk:h-6.5' : ''}`}>
+        <div key={s} className={`relative flex h-9 items-center ${typeof snug === 'string' ? 'tiny-phone:h-7 flat-phone:h-5.5' : ''} ${snug && snug !== 'phone' ? 'short-desk:h-6.5' : ''}`}>
           <span className="w-5 shrink-0 text-center text-footnote font-bold text-label2" aria-hidden>
             {s ? str.name : 'e'}
           </span>
