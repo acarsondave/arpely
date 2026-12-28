@@ -43,7 +43,8 @@ export function roomScript({ echo, refuse }) {
     return connect.call(this, to, ...rest);
   };
   navigator.mediaDevices ??= {};
-  Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+  // On the prototype where there is one: WebKit may hand out a new mediaDevices object, without what was put on the old.
+  Object.defineProperty(globalThis.MediaDevices?.prototype ?? navigator.mediaDevices, 'getUserMedia', {
     configurable: true,
     value: async () => {
       if (window.__refuse ?? refuse) throw new DOMException('Permission denied', 'NotAllowedError');
@@ -54,6 +55,8 @@ export function roomScript({ echo, refuse }) {
       return stream;
     },
   });
+  // WebKit starts no sound before the page is pressed, this room's included.
+  addEventListener('pointerdown', () => void open().ctx.resume(), { capture: true, once: true });
   /** The microphone is unplugged. */
   window.__lose = () => mic?.given.forEach((t) => (t.stop(), t.dispatchEvent(new Event('ended'))));
   /** Sounds for the length of the samples. */

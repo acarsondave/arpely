@@ -28,7 +28,7 @@ export function TwoNotes({ semis, sounding, shown, plays }: { semis: number; sou
   };
   return (
     <div
-      className="relative h-(--h) w-full rounded-panel bg-cell card-edge [--h:--spacing(44)] [--pad:--spacing(8.25)] tiny-phone:[--h:--spacing(30)] tiny-phone:[--pad:--spacing(6)] flat-phone:[--h:--spacing(33)] flat-phone:[--pad:--spacing(6)] lg:[--h:--spacing(65)] lg:[--pad:--spacing(11)] short-desk:[--h:--spacing(50)]"
+      className="relative h-(--h) w-full rounded-panel bg-cell card-edge [--h:--spacing(44)] [--pad:--spacing(8.25)] tiny-phone:[--h:--spacing(30)] tiny-phone:[--pad:--spacing(6)] flat-phone:[--h:--spacing(33)] flat-phone:[--pad:--spacing(6)] lg:[--h:--spacing(65)] lg:[--pad:--spacing(11)] short-desk:[--h:--spacing(33)] short-desk:[--pad:--spacing(9)]"
       role="img"
       aria-label={shown ? `The second note is ${semis} frets higher` : 'First note, then the second'}
     >
@@ -75,24 +75,26 @@ const DOT: Record<Mark, string> = {
 /** The questions so far, a dot each: solid for right, hollow for wrong. */
 export function Trail({ marks, label }: { marks: readonly Mark[]; label: string }) {
   return (
-    <span className="flex min-h-3 flex-wrap items-center justify-center gap-1.5" role="img" aria-label={label}>
+    <span className="flex min-h-3 flex-wrap items-center justify-center gap-1.5 flat-phone:gap-1 lg:max-w-44" role="img" aria-label={label}>
       {marks.map((m, i) => (
-        <span key={i} className={`size-3 rounded-full ${DOT[m]}`} />
+        <span key={i} className={`size-3 rounded-full flat-phone:size-2 ${DOT[m]}`} />
       ))}
     </span>
   );
 }
 
-/** How far into a tune the player is. */
-export function TuneBar({ at, of }: { at: number; of: number }) {
+/** How far into a tune the player is; `bare` where the count stands beside it. */
+export function TuneBar({ at, of, bare }: { at: number; of: number; bare?: boolean }) {
   return (
     <div className="flex w-full items-center gap-3" role="img" aria-label={`${at} of ${of} notes`}>
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-cell2">
         <span className="block h-full origin-left rounded-full bg-ok transition-transform duration-(--dur-base) ease-out" style={{ transform: `scaleX(${at / of})` }} />
       </span>
-      <span className="num text-footnote font-semibold text-label2" aria-hidden>
-        {at} of {of}
-      </span>
+      {!bare && (
+        <span className="num text-footnote font-semibold text-label2" aria-hidden>
+          {at} of {of}
+        </span>
+      )}
     </div>
   );
 }
@@ -114,7 +116,7 @@ function tuneSlots(tune: Tune, tab: readonly Spot[]): { notes: Note[]; bar: numb
   return { notes, bar: beats * perBeat, bars: barLines(tune).filter(Boolean).length + 1 };
 }
 
-/** A tune's tab in lines of whole bars, with the line being played in view. `at`: the notes found so far, or null when nothing listens. */
+/** A tune's tab in lines of whole bars, with the line being played in view. A line is 28 high, and only whole ones show. `at`: the notes found so far, or null when nothing listens. */
 export function TuneTab({ tune, tab, at }: { tune: Tune; tab: readonly Spot[]; at: number | null }) {
   const [room, width] = useWidth<HTMLDivElement>();
   const { notes, bar, bars } = tuneSlots(tune, tab);
@@ -128,7 +130,7 @@ export function TuneTab({ tune, tab, at }: { tune: Tune; tab: readonly Spot[]; a
     if (row instanceof HTMLElement) room.current?.scrollTo({ top: row.offsetTop, behavior: reduced ? 'auto' : 'smooth' });
   }, [line, per, reduced, room]);
   return (
-    <div ref={room} role="region" tabIndex={0} aria-label={`Tab of ${tune.name}`} className="thin-scroll relative max-h-57 w-full overflow-y-auto overscroll-contain rounded-panel bg-cell px-2 card-edge tiny-phone:max-h-29 flat-phone:max-h-33 lg:max-h-114 short-desk:max-h-57">
+    <div ref={room} role="region" tabIndex={0} aria-label={`Tab of ${tune.name}`} className="thin-scroll relative max-h-56 w-full overflow-y-auto overscroll-contain rounded-panel bg-cell px-2 card-edge tiny-phone:max-h-28 flat-phone:max-h-28 lg:max-h-112 short-desk:max-h-56">
       {width > 0 &&
         lines.map(({ from, slots }) => {
           const first = notes.findIndex((n) => n.t >= from);

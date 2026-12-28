@@ -183,7 +183,7 @@ export function TellView({ stage, room, songs, paused, trouble, top, acts, left 
           {s.known.map((id) => {
             const song = INTERVALS[id].songs.find((x) => x.id === songs[id])?.name;
             return (
-              <button key={id} type="button" aria-label={INTERVALS[id].name} aria-pressed={chosen === id} aria-disabled={paused || answered || undefined} onClick={() => pick(id)} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-2 flat-phone:min-h-13 lg:min-h-24 ${look(id)}`}>
+              <button key={id} type="button" aria-label={INTERVALS[id].name} aria-pressed={chosen === id} aria-disabled={paused || answered || undefined} onClick={() => pick(id)} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-2 flat-phone:min-h-13 lg:min-h-24 short-desk:min-h-16 ${look(id)}`}>
                 <span className="text-title3 leading-tight font-bold first-letter:uppercase lg:text-title1">{INTERVALS[id].short}</span>
                 {!s.test && song && <span className="text-center text-caption leading-tight text-balance opacity-80 flat-phone:hidden lg:text-callout">{song}</span>}
               </button>
@@ -203,6 +203,7 @@ export function TellView({ stage, room, songs, paused, trouble, top, acts, left 
 
 export function TuneView({ stage, room, paused, trouble, top, acts, onNext }: ViewProps<TuneHunt> & { onNext: () => void }) {
   const s = useStage(stage);
+  const desk = useDesktop();
   const sounding = useSounding(room);
   const from = s.place === 0 ? s.start.fret : s.start.fret - 3;
   const first = () => !paused && (s.at ? stage.restart() : stage.again());
@@ -217,9 +218,10 @@ export function TuneView({ stage, room, paused, trouble, top, acts, onNext }: Vi
       acts={acts}
       words={tuneWords(s)}
       picture={s.tab ? <TuneTab tune={s.tune} tab={s.tab} at={s.quiet ? null : s.at} /> : <EarNeck dots={[{ at: s.start, tone: 'root', rings: sounding !== null }]} from={from - 1} />}
-      ears={s.quiet || s.done ? 'none' : s.playing || paused ? 'off' : 'on'}
+      ears={s.quiet ? 'none' : s.done || s.playing || paused ? 'off' : 'on'}
       trouble={trouble}
-      trail={s.quiet ? undefined : <TuneBar at={s.at} of={s.tune.notes.length} />}
+      score={!s.quiet && <Score right={s.at} asked={s.tune.notes.length} />}
+      trail={s.quiet ? undefined : <TuneBar at={s.at} of={s.tune.notes.length} bare={desk} />}
       tools={
         s.done ? (
           <Tools>

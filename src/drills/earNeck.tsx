@@ -18,7 +18,7 @@ export function EarNeck({ dots, from }: { dots: readonly EarDot[]; from: number 
   return (
     <Neck
       lo={Math.max(1, from)}
-      snug="phone"
+      snug="all"
       label={dots.map(spoken).join('. ')}
       dot={(s, f) => {
         const d = dots.find((x) => x.at.string === s + 1 && x.at.fret === f);

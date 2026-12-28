@@ -73,6 +73,7 @@ async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, siz
   );
   await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.getElementById('boot'), undefined, { timeout: 60_000 });
+  if (engine === webkit) await page.locator('h1').first().click({ timeout: 30_000 });
   return { ctx, page, errors };
 }
 const words = (page) => page.locator('[data-ear-words]').first().innerText({ timeout: 500 }).catch(() => '(no words)');
@@ -98,16 +99,27 @@ const laidOut = (page) =>
   page.evaluate(() => {
     const out = [];
     const [w, h] = [innerWidth, innerHeight];
+    // A list or a tab that scrolls by itself. The page has a scroller too, which must not excuse what is off the screen.
+    const scrolls = (el) => !!el.closest('main .thin-scroll');
     if (document.documentElement.scrollWidth > w) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
     for (const el of document.querySelectorAll('main button, main [role=radio], [data-ear-words] p, main h2')) {
       if (!el.checkVisibility({ checkOpacity: true, visibilityProperty: true }) || el.closest('.sr-only')) continue;
       const b = el.getBoundingClientRect();
       const name = (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24);
       if (!b.width) continue;
-      const scrolls = el.closest('.overflow-y-auto');
-      if (!scrolls && (b.left < -1 || b.right > w + 1 || b.top < -1 || b.bottom > h + 1)) out.push(`"${name}" is off the screen`);
+      if (!scrolls(el) && (b.left < -1 || b.right > w + 1 || b.top < -1 || b.bottom > h + 1)) out.push(`"${name}" is off the screen`);
       if (el.matches('button') && w < 1024 && (b.height < 43.5 || b.width < 43.5)) out.push(`"${name}" is ${Math.round(b.width)}x${Math.round(b.height)}`);
       if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible') out.push(`"${name}" is cut`);
+    }
+    // A card that hides what runs over it would hide the fault as well.
+    for (const el of document.querySelectorAll('main section *, [data-ear-words] *')) {
+      const card = el.closest('section');
+      const b = el.getBoundingClientRect();
+      const c = card?.getBoundingClientRect();
+      if (c && b.height && !scrolls(el) && !el.closest('.sr-only, [aria-hidden]') && (b.top < c.top - 1 || b.bottom > c.bottom + 1)) {
+        out.push(`"${(el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24)}" runs over its card`);
+        break;
+      }
     }
     // The words, the picture and the tools each have their own ground.
     const parts = [...document.querySelectorAll('[data-ear-part]')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.earPart, e.getBoundingClientRect()]).filter(([, b]) => b.height > 0);
@@ -348,6 +360,7 @@ for (const [name, run] of Object.entries(PARTS)) {
     check('no page errors', errors.length === 0, errors.join(' | '));
     await ctx.close();
   } catch (err) {
+    for (const page of browser.contexts().flatMap((c) => c.pages())) await page.screenshot({ path: `${OUT}/failed-${name}.png` }).catch(() => undefined);
     check(`${name} runs to its end`, false, err instanceof Error ? err.message.split('\n').slice(0, 3).join(' ') : err);
   }
 }

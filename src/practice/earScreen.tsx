@@ -16,7 +16,7 @@ function Say({ say, sub, tone, go }: Words) {
     nudge: { Icon: go === 'up' ? ArrowUp : go === 'down' ? ArrowDown : Info, look: 'bg-tint/12 text-tint-text' },
   }[tone];
   return (
-    <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26">
+    <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26 short-desk:min-h-19">
       <p className="flex items-center justify-center gap-2.5 text-title1 leading-tight font-bold tracking-tight flat-phone:text-title2 lg:text-large">
         {badge && (
           <span key={say} className={`grid size-8 shrink-0 place-items-center rounded-full lg:size-10 ${badge.look}`} aria-hidden>
@@ -63,7 +63,7 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
           label="Ear training"
           log={wide && log && <RunLog rows={log} />}
           stage={
-            <div className="flex w-full max-w-(--ear-stage-desk) flex-col gap-8 short-desk:gap-5">
+            <div className="flex w-full max-w-(--ear-stage-desk) flex-col gap-8 short-desk:gap-4">
               <Say {...words} />
               {picture}
               {choices}
