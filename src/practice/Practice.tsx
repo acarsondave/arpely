@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Filming, useRec } from './film';
 import { useAccount } from '../account/session';
 import { prefetchInstall } from '../app/installEntry';
@@ -45,7 +45,9 @@ import { asScaleConfig, SCALE_START, type ScaleConfig } from '../drills/scales';
 import { Spider, SPIDER_UNIT } from './Spider';
 import { asSpiderConfig } from '../drills/spider';
 import { useSpiderPref } from './spiderSetup';
-import { COUNT_STEP_MS, SAY_MS, skippedTalk, useVoiceSettled } from './intro';
+import { countStep } from './countTempo';
+import { COUNT_STEP_MS, useVoiceSettled } from './intro';
+import { useIntroCount } from './introCount';
 import { sayIntro, spokenStreak, useCoach } from './coachSpeech';
 import { useHello } from '../plan/useOpening';
 import { betterTake, gradesOf, type RunGrades } from '../store/reps';
@@ -120,11 +122,6 @@ function Session({ plan }: { plan: SessionPlan }) {
   const rec = useRec();
   const [run, setRun] = useState<Run>(() => loadRun(plan) ?? newRun(plan));
   const [stage, setStage] = useState<Stage>(() => openingStage(plan, run));
-  const [count, setCount] = useState(0);
-  const introAt = useRef(0);
-  const talkMs = useRef(SAY_MS);
-  // Bumped when the coach's intro lines didn't play after all, so the count is timed again on the stand-in.
-  const [retimed, setRetimed] = useState(0);
   const [rest, setRest] = useState({ left: 0, total: 0 });
   // Unknown until read, so the tip never flashes for someone who has already seen it.
   const [tipSeen, setTipSeen] = useState(true);
@@ -167,6 +164,8 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [byEar, setByEar] = useState(false);
   // The tuning check runs once a session, before its first ear or notes drill heard live.
   const [tuneChecked, setTuneChecked] = useState(false);
+  // The coached task whose mic gate and tuning check are behind it, so only its count is left before it.
+  const [gated, setGated] = useState<string | null>(null);
   // Counts kept for today's marks, by task, so the mark written on moving on carries the score.
   // A restored run starts from its kept takes, so a weaker retry after a reload can't reach the library.
   const [scores] = useState(() => keptScores(run));
@@ -192,56 +191,46 @@ function Session({ plan }: { plan: SessionPlan }) {
     if (stage !== 'summary') saveRun(run);
   }, [run, stage]);
 
-  const startTask = (t: Task) => {
+  const startTask = (t: Task, gate = LISTENS.has(t.drill)) => {
     if (!tipSeen && LISTENS.has(t.drill)) seeTip();
     setAttempt((n) => n + 1);
-    setStage(LISTENS.has(t.drill) ? 'gate' : 'task');
+    setStage(gate ? 'gate' : 'task');
   };
 
+  // The count runs straight into the drill, so a permission or a tuning check still to come goes before it.
+  const micLive = mic.status === 'live';
+  const passed = !!task && task.id === gated;
+  const clear = !listens || passed || (micLive && (tuneChecked || !TUNES.has(task.drill)));
+  const scales = plan.scales ? asScaleConfig(plan.scales) : scalesPref;
+  const spider = plan.spider ? asSpiderConfig(plan.spider) : spiderPref;
+  const [count, resetCount] = useIntroCount({
+    on: stage === 'intro' && !!task && voiceSettled,
+    talk: voiceOn && !passed ? (skipped, late) => sayIntro(plan, run, lib, account.status, skipped, late) : null,
+    step: async () => (task ? countStep(task, listens && (passed ? byEar : micLive), { scales, spider }) : COUNT_STEP_MS),
+    clear,
+    onBlocked: () => task && startTask(task),
+    onStart: () => {
+      if (!task) return;
+      if (listens && !passed) setByEar(micLive);
+      startTask(task, !clear);
+    },
+  });
   const toIntro = () => {
-    setCount(0);
+    resetCount();
     setStage('intro');
   };
-
-  // Intro: the beats travel while the coach speaks, then light 1·2·3, then the task. Each step is a timeout so no state is set while the effect runs.
-  useEffect(() => {
-    if (stage !== 'intro' || !task) {
-      introAt.current = 0;
-      return;
-    }
-    if (!voiceSettled) return;
-    // The talking time is fixed when the intro starts, with the travelling light: a voice toggle at any
-    // point must not move the beats still due, or the count lands wherever the light happens to be.
-    if (introAt.current === 0) {
-      const at = (introAt.current = Date.now());
-      // A late report (a slow network) never pulls beats into the past: the count starts from now at the latest.
-      const skipped = () => {
-        const talk = introAt.current === at ? skippedTalk(talkMs.current, Date.now() - at) : null;
-        if (talk === null) return;
-        talkMs.current = talk;
-        setRetimed((n) => n + 1);
-      };
-      // Lines that start late (the audio still waking on the first tap) move the count by as much.
-      const late = (ms: number) => {
-        if (introAt.current !== at) return;
-        talkMs.current += ms;
-        setRetimed((n) => n + 1);
-      };
-      talkMs.current = voiceOn ? sayIntro(plan, run, lib, account.status, skipped, late) || SAY_MS : COUNT_STEP_MS;
-    }
-    // Each beat is due at a set time from the intro's start, not from whenever the last beat rendered, so
-    // a slow frame never stretches the count.
-    const due = introAt.current + talkMs.current + count * COUNT_STEP_MS;
-    const id = setTimeout(() => (count >= 3 ? startTask(task) : setCount(count + 1)), Math.max(0, due - Date.now()));
-    return () => clearTimeout(id);
-    // startTask changes identity each render; the beat only follows the count.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, count, task, voiceOn, voiceSettled, retimed]);
+  /** Past the gate and the tuning check: a coached drill is counted in, one on its own starts. */
+  const enter = () => {
+    if (!coached || !task) return setStage('task');
+    setGated(task.id);
+    toIntro();
+  };
 
   // Rest: the clock runs down and the next task's intro follows.
+  const restOver = useEffectEvent(toIntro);
   useEffect(() => {
     if (stage !== 'rest') return;
-    const id = setTimeout(() => (rest.left <= 1 ? toIntro() : setRest((r) => ({ ...r, left: r.left - 1 }))), 1000);
+    const id = setTimeout(() => (rest.left <= 1 ? restOver() : setRest((r) => ({ ...r, left: r.left - 1 }))), 1000);
     return () => clearTimeout(id);
   }, [stage, rest.left]);
 
@@ -320,7 +309,6 @@ function Session({ plan }: { plan: SessionPlan }) {
       setRest({ left: total, total });
       setStage('rest');
     } else {
-      setCount(0);
       startTask(plan.tasks[next.at] as Task);
     }
   };
@@ -394,16 +382,16 @@ function Session({ plan }: { plan: SessionPlan }) {
         task={task}
         lease={lease}
         onContinue={() => {
-          const live = mic.status === 'live';
-          setByEar(live);
-          setStage(live && !tuneChecked && TUNES.has(task.drill) ? 'tune' : 'task');
+          setByEar(micLive);
+          if (micLive && !tuneChecked && TUNES.has(task.drill)) setStage('tune');
+          else enter();
         }}
         onClose={exit}
       />
     );
   }
   // Tune now keeps a filmed take, then opens the tuner; its Back to drill returns here and the check runs again.
-  if (stage === 'tune') return <TuneCheck key={task.id} onStart={() => (setTuneChecked(true), setStage('task'))} onTune={() => leave(() => navigate(ROUTES.tuner.path, { state: { practice: true } }))} onClose={exit} />;
+  if (stage === 'tune') return <TuneCheck key={task.id} onStart={() => (setTuneChecked(true), enter())} onTune={() => leave(() => navigate(ROUTES.tuner.path, { state: { practice: true } }))} onClose={exit} />;
   if (waits) return <DrillLoading title={task.title} onClose={end} />;
   const session: SessionBar | undefined = coached
     ? {
@@ -544,14 +532,13 @@ function Session({ plan }: { plan: SessionPlan }) {
   }
   // A scale is graded by ear (no mic: the timer below, uncounted).
   if (byEar && task.drill === 'scales') {
-    const cfg = plan.scales ? asScaleConfig(plan.scales) : scalesPref;
-    if (!cfg) return null;
+    if (!scales) return null;
     const kept = scoreHistory(lib, task.id, SCALES_UNIT);
     return (
       <Scales
         key={`${task.id}:${attempt}`}
         task={task}
-        cfg={cfg}
+        cfg={scales}
         {...frame}
         last={kept.last}
         best={kept.best}
@@ -561,13 +548,12 @@ function Session({ plan }: { plan: SessionPlan }) {
   }
   // The spider follows by ear too; without a mic it's a plain timer below.
   if (byEar && task.drill === 'spider') {
-    const cfg = plan.spider ? asSpiderConfig(plan.spider) : spiderPref;
-    if (!cfg) return null;
+    if (!spider) return null;
     return (
       <Spider
         key={`${task.id}:${attempt}`}
         task={task}
-        cfg={cfg}
+        cfg={spider}
         {...frame}
         best={scoreHistory(lib, task.id, SPIDER_UNIT).best}
         onSettle={(outcome, seconds, score) => record(task, outcome, seconds, score)}

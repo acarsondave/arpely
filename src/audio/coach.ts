@@ -11,7 +11,7 @@ import { BETWEEN_MS, FADE_SEC, GRACE_MS, KEEP, LATE_MS, LEAD_MS, RECENT, WAIT_MS
 import { FileDeck, playClips, type Deck } from './coachDeck';
 import { playsFiles } from './files';
 import { claimSpeaker, freeSpeaker, SoundProblem } from './speaker';
-import { cutShort } from './tail';
+import { cutShort, diesOut } from './tail';
 import { UNLOCK } from './unlock';
 
 /** The folder of the voice in use (src/app/coachVoices.ts): the chosen one once saved, else the app's. */
@@ -26,7 +26,7 @@ const begun = new Promise<Deck>((ok) => (begin = ok));
 let resuming = false;
 let givingUp: ReturnType<typeof setTimeout> | undefined;
 /** What's playing, from and until when on the context's clock (no start before it is scheduled, no end for a sample). */
-let playing: { stop?: () => void; from: number; until: number } | null = null;
+let playing: { stop?: () => void; from: number; until: number; count?: true } | null = null;
 /** A voice change that landed mid-line: applied once the line is over, so it never cuts one off. */
 let held = false;
 const recent = new Map<string, number[]>();
@@ -232,9 +232,34 @@ export function sleepCoach() {
   }, FADE_SEC * 1000 + 20);
 }
 
-/** Stops anything the coach is saying, with a short fade. */
-export function stopCoach() {
-  if (!playing || !ctx) return;
+/**
+ * Plays `words` one a step, the first in `inSec`: the count-in (coachCount.ts), which follows a line. A speaker the
+ * browser says is late is given them that much sooner. Returns how much later than asked they come, in seconds: a busy
+ * device's audio falls behind the page, so the line before may still be playing. Null when they can't be heard.
+ */
+export function bookLine(words: readonly AudioBuffer[], inSec: number, stepSec: number): number | null {
+  if (!ctx || ctx.state !== 'running') return null;
+  const c = ctx;
+  // A line's time ends with a pause; a word may start in that pause, never on the line.
+  const spoken = (playing?.until ?? 0) - BETWEEN_MS / 1000 + 0.05;
+  const due = c.currentTime + inSec;
+  const wait = Math.max(0, spoken - due);
+  if (wait > WAIT_MS / 1000) return null;
+  const from = Math.max(c.currentTime, spoken, due - (c.outputLatency || 0));
+  const line = playing?.stop;
+  claimSpeaker();
+  const clips = words.map((buffer, i) => ({ buffer, at: from + i * stepSec }));
+  const until = Math.max(...clips.map((x) => x.at + x.buffer.duration));
+  const stop = playClips(c, clips);
+  playing = { from, until, count: true, stop: () => (line?.(), stop()) };
+  // The drill listens from the beat after the last word, which over Bluetooth may still be in the room.
+  diesOut(until - c.currentTime, from + words.length * stepSec - c.currentTime);
+  return wait;
+}
+
+/** Stops anything the coach is saying, with a short fade; `spareCount` lets a count-in finish. */
+export function stopCoach(spareCount = false) {
+  if (!playing || !ctx || (spareCount && playing.count)) return;
   if (speaking() && ctx.currentTime >= playing.from) cutShort(ctx.outputLatency);
   const { stop } = playing;
   playing = null;

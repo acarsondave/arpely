@@ -17,5 +17,13 @@ export function cutShort(lateSec = 0) {
   gone = Math.max(gone, performance.now() + (Math.max(LATE_SEC, lateSec) + DIES_SEC) * 1000);
 }
 
+/**
+ * Call as a sound that ends by itself just before the mic listens is booked: `inSec` is when it ends. The mic listens again
+ * by `bySec`, gone or not: the player's first note comes then.
+ */
+export function diesOut(inSec: number, bySec: number) {
+  gone = Math.max(gone, performance.now() + Math.min(inSec + LATE_SEC, bySec) * 1000);
+}
+
 /** Whether sound taken in at `at` may hold some of it: `at` and `now` on the mic's clock, since a busy page gets the sound late. */
 export const inTail = (at: number, now: number) => at < now + (gone - performance.now()) / 1000;

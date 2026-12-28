@@ -381,4 +381,23 @@ describe('coach voice', () => {
     expect(second).toHaveBeenCalledOnce();
     expect(ctx.state).toBe('suspended');
   });
+
+  it('counts after a line, never on it: late by what is left of the line, in step, and spared as the drill opens', async () => {
+    const coach = await ready();
+    const words = [1, 2, 3].map(() => ({ duration: 0.4 }) as AudioBuffer);
+    coach.say(['session_start']);
+    await flush();
+    const ctx = FakeContext.last;
+    const [line] = ctx.started;
+    // The line ends 2 s after it starts. Asked for a word 0.5 s before that, it waits for the end.
+    ctx.currentTime = (line?.at ?? 0) + 1.1;
+    const wait = coach.bookLine(words, 0.4, 0.6);
+    const at = ctx.started.slice(1).map((s) => s.at);
+    expect(wait).toBeCloseTo(0.55, 5);
+    expect(at.map((t) => t - (line?.at ?? 0) - 2)).toEqual([0.05, 0.65, 1.25].map((t) => expect.closeTo(t, 5)));
+    coach.stopCoach(true);
+    expect(ctx.started.every((s) => s.stoppedAt === null)).toBe(true);
+    coach.stopCoach();
+    expect(ctx.started.slice(1).every((s) => s.stoppedAt !== null)).toBe(true);
+  });
 });

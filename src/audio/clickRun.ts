@@ -1,10 +1,13 @@
 /* Runs a metronome's clicks: booked ahead on a clock, or through the speaker alone when no mic is on. */
 import type { ClickTone } from './click';
 import { clicksAsFiles, fileClicks, speakerClock, type ClickClock } from './clickTrack';
+import { beatIn } from './countedIn';
 import { freeSpeaker } from './speaker';
 
 /** How far ahead clicks are booked on the context clock: covers a timer that fires late (as riffClock). */
 const LOOKAHEAD_SEC = 0.12;
+/** The least notice a first click needs to land on the beat a count-in led to. */
+const SOON_SEC = 0.02;
 const TICK_MS = 25;
 /** A speaker whose clock stands still this long has stopped. */
 const STILL_MS = 1000;
@@ -12,7 +15,9 @@ const PRESSES = ['pointerup', 'click', 'keydown'] as const;
 
 /** Books clicks on `graph` until the returned function is called; `show` is told the beat being heard, or -1. */
 export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void): () => void {
-  let next = graph.now() + LOOKAHEAD_SEC;
+  const late = graph.latency() ?? 0;
+  const counted = beatIn(SOON_SEC + late, 60 / pace().bpm);
+  let next = graph.now() + (counted === null ? LOOKAHEAD_SEC : counted - late);
   let index = 0;
   let shown = -1;
   const booked: { at: number; beat: number; stop: () => void }[] = [];
