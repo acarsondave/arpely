@@ -240,8 +240,9 @@ export function sleepCoach() {
 export function bookLine(words: readonly AudioBuffer[], inSec: number, stepSec: number): number | null {
   if (!ctx || ctx.state !== 'running') return null;
   const c = ctx;
-  // A line's time ends with a pause; a word may start in that pause, never on the line.
-  const spoken = (playing?.until ?? 0) - BETWEEN_MS / 1000 + 0.05;
+  // A line's time ends with a pause; a word may start in that pause, never on the line. One still loading by now has
+  // missed its turn: the count takes its place.
+  const spoken = playing && playing.from !== Infinity ? playing.until - BETWEEN_MS / 1000 + 0.05 : 0;
   const due = c.currentTime + inSec;
   const wait = Math.max(0, spoken - due);
   if (wait > WAIT_MS / 1000) return null;
@@ -253,7 +254,7 @@ export function bookLine(words: readonly AudioBuffer[], inSec: number, stepSec: 
   const stop = playClips(c, clips);
   playing = { from, until, count: true, stop: () => (line?.(), stop()) };
   // The drill listens from the beat after the last word, which over Bluetooth may still be in the room.
-  diesOut(until - c.currentTime, from + words.length * stepSec - c.currentTime);
+  diesOut(until - c.currentTime, from + words.length * stepSec - c.currentTime, c.outputLatency);
   return wait;
 }
 

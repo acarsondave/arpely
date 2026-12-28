@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput } from './browser';
+import { firstClick } from './countedIn';
 
 /** How far ahead clicks are booked on the context clock: covers a timer that fires late. */
 const LOOKAHEAD_SEC = 0.12;
@@ -57,13 +58,15 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     if (!on || !graph) return;
     const len = to - from;
     const start = ++starts.current;
-    const { countIn } = pace.current;
+    // The coach's count is the count-in: the span starts on the beat it led to.
+    const counted = firstClick(graph, clickEvery * pace.current.slotSec);
+    const countIn = counted === null ? pace.current.countIn : 0;
     // Clicks are numbered from the first count-in click; the span's first slot is click `countIn`. Each
     // click's time runs from an anchor (click `k` at time `t`, `slot` seconds a slot), moved to the next
     // unbooked click on a tempo change, so the pulse carries on unbroken. The anchor before it still times
     // notes heard just before the change.
     type Anchor = { k: number; t: number; slot: number };
-    let anchor: Anchor = { k: countIn, t: graph.now() + LOOKAHEAD_SEC + countIn * clickEvery * pace.current.slotSec, slot: pace.current.slotSec };
+    let anchor: Anchor = { k: countIn, t: (counted ?? graph.now() + LOOKAHEAD_SEC) + countIn * clickEvery * pace.current.slotSec, slot: pace.current.slotSec };
     let before: Anchor | null = null;
     const clickAt = (k: number) => anchor.t + (k - anchor.k) * clickEvery * anchor.slot;
     // Slots since the span's first slot at context time `t`, negative while counting in.

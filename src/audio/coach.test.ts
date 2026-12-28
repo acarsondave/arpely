@@ -400,4 +400,18 @@ describe('coach voice', () => {
     coach.stopCoach();
     expect(ctx.started.slice(1).every((s) => s.stoppedAt !== null)).toBe(true);
   });
+
+  it('counts on time over a line that is still loading, which then stays quiet', async () => {
+    const coach = await ready();
+    const files = vi.mocked(fetch).getMockImplementation();
+    let land: () => void = () => undefined;
+    vi.mocked(fetch).mockImplementation((...a) => new Promise((ok) => (land = () => void ok(files?.(...a) as Promise<Response>))));
+    coach.say(['session_start'], { late: () => undefined });
+    await flush();
+    const words = [1, 2, 3].map(() => ({ duration: 0.4 }) as AudioBuffer);
+    expect(coach.bookLine(words, 0.4, 0.6)).toBe(0);
+    land();
+    await flush();
+    expect(FakeContext.last.started).toHaveLength(3);
+  });
 });
