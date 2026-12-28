@@ -9,6 +9,7 @@ import { ChordCue } from './ChordCue';
 import { RecPill, useRec } from './film';
 import { GuitarTag } from '../app/GuitarTag';
 import { Chord } from '../ui/Chord';
+import { InfoTip } from '../ui/InfoTip';
 import { isSpiderWalk, SpiderCue } from '../ui/SpiderCue';
 import type { Task } from '../store/model';
 
@@ -142,6 +143,8 @@ export function Top({ rail, ...bar }: TopBar & { /** A coached session's rail. *
 
 type TopBar = {
   title?: ReactNode;
+  /** Right after the title: its info tip. */
+  tip?: ReactNode;
   clock?: string;
   clockLabel?: string;
   extra?: ReactNode;
@@ -151,14 +154,17 @@ type TopBar = {
   end?: { label: string; onClick: () => void };
 };
 
-function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { under?: ReactNode }) {
+function Bar({ title, tip, clock, clockLabel, extra, capo, end, under }: TopBar & { under?: ReactNode }) {
   const desk = useDesktop();
   const sideways = useSidewaysPhone();
   const rec = useRec();
   if (desk) {
     return (
       <header className="flex h-19 shrink-0 items-center gap-6 pt-2">
-        <h1 className="min-w-0 flex-1 truncate text-title2 font-bold tracking-tight">{title}</h1>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <h1 className="truncate text-title2 font-bold tracking-tight">{title}</h1>
+          {tip}
+        </div>
         {rec && <RecPill rec={rec} />}
         {capo && <GuitarTag />}
         {extra}
@@ -190,7 +196,10 @@ function Bar({ title, clock, clockLabel, extra, capo, end, under }: TopBar & { u
             <RecPill rec={rec} />
           </div>
         ) : (
-          <h1 className="line-clamp-2 text-body leading-tight font-bold break-words">{title}</h1>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="line-clamp-2 text-body leading-tight font-bold break-words">{title}</h1>
+            {tip}
+          </div>
         )}
         {/* Beside the clock a pill would break a one-word title in two, so upright it's a line of the title. Filming on the narrowest phones, only one line of it fits. */}
         {capo && !sideways && <GuitarTag line className={rec ? 'pointer-events-none -mt-3 justify-center max-narrow:*:nth-2:hidden' : '-mt-1'} />}
@@ -318,16 +327,11 @@ export function PreviewGlyph({ children, label }: { children: ReactNode; label: 
   );
 }
 
-/**
- * What the task is about, shown rather than described: a spider walk as its pictogram, chords as shapes,
- * and under either the player's own note, which is theirs and always shows.
- */
-export function TaskCue({ task, big, width, wide }: { task: Task; big: boolean; /** Has the whole width: on a sideways phone the note goes beside the chords. */ wide?: boolean; /** Chord width when the caller scales it with the window. */ width?: number }) {
-  const chords = task.chords?.length ? task.chords : null;
-  return (
-    <div className={`flex max-w-full flex-col items-center gap-4 text-center ${wide && (chords?.length ?? 0) < 5 ? 'sideways:flex-row sideways:gap-6 sideways:text-left' : 'flat-phone:gap-2'}`}>
-      {isSpiderWalk(task) ? <SpiderCue big={big} /> : chords && <ChordCue names={chords} drill={task.drill} width={width ?? (big ? 150 : 104)} />}
-      {task.note && <p className="max-w-md text-callout text-label2">{task.note}</p>}
-    </div>
-  );
+/** What the task is about, shown rather than described: a spider walk as its pictogram, chords as shapes. Nothing for a task with neither. */
+export function TaskCue({ task, big, width }: { task: Task; big: boolean; /** Chord width when the caller scales it with the window. */ width?: number }) {
+  if (isSpiderWalk(task)) return <SpiderCue big={big} />;
+  return task.chords?.length ? <ChordCue names={task.chords} drill={task.drill} width={width ?? (big ? 150 : 104)} /> : null;
 }
+
+/** The player's own note on a task, one tap away beside its name: these screens are looked at with a guitar in hand, not read. */
+export const NoteTip = ({ task }: { task: Task }) => (task.note ? <InfoTip text={task.note} label="Your note" /> : null);

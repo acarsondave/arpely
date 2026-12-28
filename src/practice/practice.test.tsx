@@ -18,7 +18,7 @@ vi.mock('../ui/media', () => ({ BP: {}, useMedia: () => false, useDesktop: () =>
 vi.mock('../app/shortcuts', () => ({
   useShortcuts: (map: Record<string, unknown>) => Object.entries(map).forEach(([k, run]) => run && view.bound.add(k)),
 }));
-vi.mock('../ui/InfoTip', () => ({ InfoTip: () => null }));
+vi.mock('../ui/InfoTip', () => ({ InfoTip: ({ label }: { label?: string }) => <button type="button" aria-label={label} /> }));
 vi.mock('../app/utilities', () => ({ useCapo: () => 0 }));
 vi.mock('../app/guitarPitch', async (orig) => ({ ...(await orig<typeof import('../app/guitarPitch')>()), useGuitarPitch: () => ({ up: 0, refHz: 440 }) }));
 vi.mock('../app/GuitarTag', () => ({ GuitarTag: () => null }));
@@ -116,11 +116,27 @@ describe('coach intro', () => {
 describe('task cue', () => {
   const task = (title: string): Task => ({ id: 'x', title, drill: 'none', seconds: 300, note: 'Frets 1-2-3-4, every string, up and back' });
 
-  it('draws a spider walk and keeps the player\'s note under it', () => {
+  it('draws a spider walk, and nothing for a task with no picture', () => {
     const spider = html(<TaskCue task={task('Spider walk')} big={false} />);
     expect(spider).toContain('aria-label="Fingers 1 to 4 on frets 1 to 4');
-    expect(spider).toContain('Frets 1-2-3-4, every string');
-    expect(html(<TaskCue task={task('Scales')} big={false} />)).not.toContain('Fingers 1 to 4');
+    expect(html(<TaskCue task={task('Scales')} big={false} />)).toBe('');
+  });
+
+  it('keeps the note off the intro, the rest and the timer, one tap away where the task is in hand', () => {
+    const own = { ...task('Spider walk'), chords: undefined };
+    const plan: SessionPlan = { mode: 'coached', routineId: 'r', routineName: 'R', tasks: [own], createdAt: 1 };
+    const voice = { on: true, toggle: noop };
+    const screens = {
+      intro: html(<Intro plan={plan} run={newRun(plan)} count={0} hint={false} voice={voice} onDismissHint={noop} onExit={noop} />),
+      rest: html(<Rest plan={plan} run={newRun(plan)} left={9} total={10} voice={voice} onSkip={noop} onExit={noop} />),
+      timer: html(<Timed task={own} uncounted={false} coached={false} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />),
+    };
+    for (const page of Object.values(screens)) {
+      expect(page).not.toContain('every string, up and back<');
+      expect(page).toContain('Spider walk');
+      expect(page).toContain('Fingers 1 to 4');
+    }
+    expect(Object.values(screens).map((page) => page.includes('aria-label="Your note"'))).toEqual([true, false, true]);
   });
 });
 

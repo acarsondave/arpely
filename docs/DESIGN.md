@@ -104,7 +104,7 @@ Tracking: `tracking-tight` (−0.025em) on ≥ title2. Uppercase eyebrows use `t
 | Tablet | `640–1023px` | none | Phone layout with wider gutters. The tab bar stays. |
 | Desktop | `≥ 1024px` | `useDesktop()` | `DeskShell` replaces the tab bar. Status bar with key hints. Glyph/count tokens step up. Two-column drill, three-column Today. |
 | Wide | `≥ 1280px` | `useFullNav()` | Roomy drill card, 8-bar chart rows, wider panels. |
-| Short phone | height `≤ 600px` | `useShortPhone()` | The rest ring drops from 220 to 200 so it fits a 320 × 568 screen. A timer with a note draws smaller chord charts. Drill chips drop from 44 to 36 (they aren't buttons), so the chart card clears the metronome at 320 × 540. |
+| Short phone | height `≤ 600px` | `useShortPhone()` | The rest ring drops from 220 to 200 so it fits a 320 × 568 screen. Drill chips drop from 44 to 36 (they aren't buttons), so the chart card clears the metronome at 320 × 540. |
 | Slim phone | `< 375px` | `BP.slim`, `slim-phone:` | Seven answers take two rows; drill glyphs and counts step down. Again under 360px, and up to 640px high. |
 | Low phone | height `≤ 720px` | `useLowPhone()` | A drill's chord shape or note circle shrinks to leave the metronome or actions their room. |
 
