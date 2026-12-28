@@ -51,7 +51,7 @@ function Score({ right, asked }: { right: number; asked: number }) {
   );
 }
 
-const Tools = ({ children }: { children: ReactNode }) => <div className="flex gap-2.5">{children}</div>;
+const Tools = ({ children }: { children: ReactNode }) => <div data-tools className="flex gap-2.5">{children}</div>;
 type ToolProps = { icon: ReactNode; label: ReactNode; hint?: string; keys: string; onClick: () => void; disabled?: boolean; kind?: 'primary'; grow?: number };
 /** A phone row of three has no room for icons, so they show on desktop only. */
 function Tool({ icon, ...act }: ToolProps) {
