@@ -9,14 +9,14 @@ import { DeskDrill, Page, RunLog, SideCard, type LogRow } from './frame';
 /* The one layout ear training runs in: words over a picture, with the picture on its own side when a phone lies flat. */
 
 /** What to do now, or how it went, with one short line under it. Holds two lines of room, so nothing under it moves. */
-export function Say({ say, sub, tone, go }: Words) {
+function Say({ say, sub, tone, go }: Words) {
   const badge = tone && {
     right: { Icon: Check, look: 'fx-pop bg-ok text-canvas' },
     wrong: { Icon: X, look: 'bg-bad/15 text-bad' },
     nudge: { Icon: go === 'up' ? ArrowUp : go === 'down' ? ArrowDown : Info, look: 'bg-tint/12 text-tint-text' },
   }[tone];
   return (
-    <div role="status" className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26">
+    <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26">
       <p className="flex items-center justify-center gap-2.5 text-title1 leading-tight font-bold tracking-tight flat-phone:text-title2 lg:text-large">
         {badge && (
           <span key={say} className={`grid size-8 shrink-0 place-items-center rounded-full lg:size-10 ${badge.look}`} aria-hidden>
@@ -25,7 +25,7 @@ export function Say({ say, sub, tone, go }: Words) {
         )}
         {say}
       </p>
-      {sub && <p className="text-callout text-label2 lg:text-title3">{sub}</p>}
+      {sub && <p className="text-callout text-balance text-label2 lg:text-title3">{sub}</p>}
     </div>
   );
 }
@@ -54,6 +54,8 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
   const self = <p className="text-center text-footnote text-label2">No mic, so you judge it yourself</p>;
   const problem = trouble && <p role="alert" className="text-center text-footnote text-bad">{trouble}</p>;
   if (desk) {
+    // With no score to keep and nothing listening, the side column would stand empty.
+    const side = !!score || ears !== 'none';
     return (
       <Page>
         {top}
@@ -66,10 +68,11 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
               {picture}
               {choices}
               {tools}
+              {!side && trail && <div className="flex justify-center">{trail}</div>}
               {problem}
             </div>
           }
-          side={
+          side={side && (
             <>
               <SideCard className="flex flex-1 flex-col items-center justify-center gap-6">
                 {score}
@@ -77,7 +80,7 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
               </SideCard>
               {ears !== 'none' && <SideCard label="Input level">{ears === 'self' ? self : <div className={ears === 'off' ? 'opacity-40' : ''}><DrillMeter fx="listening" live={ears === 'on'} big /></div>}</SideCard>}
             </>
-          }
+          )}
         />
         {acts}
       </Page>
@@ -87,11 +90,11 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
     <Page>
       {top}
       <div className="flex min-h-0 flex-1 flex-col justify-evenly gap-3 py-2 tiny-phone:gap-2 sideways:grid sideways:grid-cols-2 sideways:content-center sideways:items-center sideways:gap-x-6">
-        <div className="sideways:col-start-2 sideways:row-start-1">
+        <div data-ear-part="words" className="sideways:col-start-2 sideways:row-start-1">
           <Say {...words} />
         </div>
-        <div className="sideways:col-start-1 sideways:row-span-4 sideways:row-start-1">{picture}</div>
-        {choices && <div className="sideways:col-start-2">{choices}</div>}
+        <div data-ear-part="picture" className="sideways:col-start-1 sideways:row-span-4 sideways:row-start-1">{picture}</div>
+        {choices && <div data-ear-part="choices" className="sideways:col-start-2">{choices}</div>}
         {ears !== 'none' && <div className="flex h-6 flex-col justify-center sideways:col-start-2">{ears === 'self' ? self : ears === 'on' ? <DrillMeter fx="listening" /> : null}</div>}
         {(problem || trail) && <div className="flex justify-center sideways:col-start-2">{problem || trail}</div>}
       </div>

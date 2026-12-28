@@ -2,13 +2,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EarIo, Sound } from '../ear/stage';
 import { EarRoom } from './earRoom';
 
+const ready = vi.hoisted(() => ({ next: null as Promise<void> | null }));
+const ears = vi.hoisted(() => [] as { deafSec: number }[]);
+vi.mock('./earListener', () => ({
+  EarListener: class {
+    deafSec = 0;
+    constructor() {
+      ears.push(this);
+    }
+    deafFor(sec: number) {
+      this.deafSec = sec;
+    }
+    hear() {
+      return () => undefined;
+    }
+  },
+}));
 const speaker = vi.hoisted(() => ({ plays: 0, stops: 0, start: [] as (() => void)[], fail: false }));
 vi.mock('./browser', () => ({ audioInput: { clock: null, onBlock: () => () => undefined } }));
 vi.mock('../app/guitarPitch', () => ({ guitarPitch: () => Promise.resolve({ up: 0, refHz: 440 }), playedUp: () => 0 }));
 vi.mock('./output', () => ({ speakerLagMs: () => 0 }));
 vi.mock('./speaker', () => ({ soundProblem: () => 'No sound' }));
 vi.mock('./earNotes', () => ({
-  readyEarNotes: () => Promise.resolve(),
+  readyEarNotes: () => {
+    const slow = ready.next;
+    ready.next = null;
+    return slow ?? Promise.resolve();
+  },
   lengthOf: (notes: Sound[]) => Math.max(...notes.map((n) => n.at + n.sec)),
   playEarNotes: () => {
     speaker.plays++;
@@ -98,6 +118,20 @@ describe('EarRoom', () => {
     await starts();
     await wait(2.1);
     expect(room.sounding()).toBeNull();
+  });
+
+  it('lets the exercise hear again when an earlier opening finishes after its own', async () => {
+    let late: () => void = () => undefined;
+    ready.next = new Promise((resolve) => (late = resolve));
+    const old = room.open(false);
+    const now = await room.open(false);
+    const listening = ears.at(-1);
+    late();
+    await old;
+    now.play(NOTE);
+    expect(listening?.deafSec).toBe(Infinity);
+    await starts();
+    expect(listening?.deafSec).toBe(2);
   });
 
   it('drops a cancelled wait, paused or not', async () => {

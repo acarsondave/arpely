@@ -7,10 +7,10 @@ import { ArrowDown, ArrowUp, Check, Microphone, MicrophoneSlash, SpeakerHigh } f
 
 /* Ear training's pictures away from the neck: two notes by height, a voice against a note, the answers so far, a tune's tab. */
 
-/** Until it is answered the second note sits here, so the picture never gives the interval away. */
+/** Until it is answered the second note sits here, whatever it is, with no lines to count. */
 const NEUTRAL = 7;
 
-/** Two notes as dots on a pitch axis, a semitone a line; the sounding one ripples, and the answer slides the second to its height. */
+/** Two notes as dots; the sounding one ripples. The answer brings the lines, a semitone each, and slides the second note to its height. */
 export function TwoNotes({ semis, sounding, shown, plays }: { semis: number; sounding: 1 | 2 | null; shown: boolean; /** How often it has sounded, of the times it may. */ plays?: number }) {
   // Half a dot and its ring stay on the card past the outer lines.
   const up = (n: number) => `calc((var(--h) - 2 * var(--pad)) * ${n / 12})`;
@@ -33,7 +33,7 @@ export function TwoNotes({ semis, sounding, shown, plays }: { semis: number; sou
       aria-label={shown ? `The second note is ${semis} frets higher` : 'First note, then the second'}
     >
       {Array.from({ length: 13 }, (_, i) => (
-        <span key={i} className="absolute inset-x-4 h-px bg-sep" style={{ bottom: `calc(var(--pad) + ${up(i)})` }} aria-hidden />
+        <span key={i} className={`absolute inset-x-4 h-px bg-sep transition-opacity duration-(--dur-base) ease-out ${shown ? '' : 'opacity-0'}`} style={{ bottom: `calc(var(--pad) + ${up(i)})` }} aria-hidden />
       ))}
       {dot(1)}
       {dot(2)}
@@ -102,7 +102,7 @@ const GAP = 16;
 const SLOT_MIN = 16;
 
 /** A tune as slots: one a beat, or two where it has shorter notes. A short pair is drawn even: the tab says where, the ear says when. */
-export function tuneSlots(tune: Tune, tab: readonly Spot[]): { notes: Note[]; bar: number; bars: number } {
+function tuneSlots(tune: Tune, tab: readonly Spot[]): { notes: Note[]; bar: number; bars: number } {
   const perBeat = tune.beats.every(Number.isInteger) ? 1 : 2;
   const [beats, pickup] = tune.bar;
   let beat = pickup ? beats - pickup : 0;

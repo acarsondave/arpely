@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { Manifest } from './coachFiles';
 import { current } from './coachRetired';
+import coach from './coachVoices.json';
 
 const lines = { intro_ear: [0, 1, 2, 3, 4, 5].map((t) => [t, 900] as [number, number]), again: [[0, 500] as [number, number]] };
 
@@ -11,9 +12,9 @@ it('leaves out the ear intros recorded for the old quiz, and nothing of a newer 
 });
 
 it('leaves every shipped voice an ear intro to say', () => {
-  const dirs = readdirSync('public/coach', { withFileTypes: true }).filter((d) => d.isDirectory());
+  const dirs = Object.values(coach.voices).map((v) => v.dir);
   expect(dirs.length).toBeGreaterThan(0);
-  for (const { name } of dirs) {
+  for (const name of dirs) {
     const shipped = JSON.parse(readFileSync(`public/coach/${name}/manifest.json`, 'utf8')) as Manifest;
     expect(current(name, shipped).lines.intro_ear?.length).toBeGreaterThan(0);
   }

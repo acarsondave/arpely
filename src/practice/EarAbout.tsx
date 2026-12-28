@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useShortcuts } from '../app/shortcuts';
 import { EarRoom } from '../audio/earRoom';
 import { EarNeck, type EarDot } from '../drills/earNeck';
-import { CountNames } from '../drills/earPicture';
+import { CountNames, Trail } from '../drills/earPicture';
 import { midiAt, questionAt, type Question } from '../ear/notes';
 import type { Sound } from '../ear/stage';
 import { ArrowRight, SpeakerHigh } from '../ui/icons';
@@ -20,7 +20,7 @@ const pair = (q: Question, at = 0): Sound[] => [{ midi: q.rootMidi, at, sec: 1 }
 
 type PageOf = { say: string; sub: string; picture: ReactNode; notes: Sound[] };
 const PAGES: readonly [PageOf, PageOf, PageOf] = [
-  { say: 'The root is home', sub: 'Any note can be one. Here it is C, string 5, fret 3.', picture: <EarNeck dots={dots(C).slice(0, 1)} from={2} />, notes: [{ midi: midiAt(C.root), at: 0, sec: 1.4 }] },
+  { say: 'The root is home', sub: 'Any note can be the root. Here it is C, string 5, fret 3.', picture: <EarNeck dots={dots(C).slice(0, 1)} from={2} />, notes: [{ midi: midiAt(C.root), at: 0, sec: 1.4 }] },
   { say: 'Count names, not frets', sub: 'The root is 1. From C, the 5th is G.', picture: <CountNames />, notes: pair(C) },
   { say: 'One shape that moves', sub: 'Next string, 2 frets up. The same distance every time.', picture: <EarNeck dots={[...dots(C), ...dots(D)]} from={2} />, notes: [...pair(C), ...pair(D, 2.6)] },
 ];
@@ -47,6 +47,7 @@ export function EarAbout({ top, done, onDone, end, onClose }: AboutProps) {
       words={{ say: page.say, sub: page.sub }}
       picture={page.picture}
       ears="none"
+      trail={<Trail marks={PAGES.map((_, i) => (i < at ? 'given' : i === at ? 'now' : 'ahead'))} label={`${at + 1} of ${PAGES.length}`} />}
       trouble={trouble}
       acts={
         <Actions>

@@ -16,6 +16,8 @@ export class EarRoom {
   /** The sound a pause cut off: it plays again from its start. */
   private cut: Asked | null = null;
   private ears: EarListener | null = null;
+  /** Openings so far: React may ask twice at once, and the older one can be the later to finish. */
+  private openings = 0;
   private readonly timers = new Set<Timer>();
   private paused = false;
   private readonly onProblem: (why: string | null) => void;
@@ -27,11 +29,14 @@ export class EarRoom {
 
   /** Readies the speaker, then gives an exercise its sound and ears. `quiet` leaves the microphone out: the player marks it himself. */
   async open(quiet: boolean): Promise<EarIo> {
+    const mine = ++this.openings;
     const [pitch] = await Promise.all([guitarPitch(), readyEarNotes()]);
     const ears = quiet ? null : new EarListener(audioInput, pitch);
-    this.ears = ears;
-    this.paused = false;
-    this.cut = null;
+    if (mine === this.openings) {
+      this.ears = ears;
+      this.paused = false;
+      this.cut = null;
+    }
     return {
       play: (notes) => this.sound(notes, playedUp(pitch)),
       stop: () => this.stop(),

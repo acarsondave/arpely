@@ -21,7 +21,7 @@ export async function readyEarNotes(): Promise<void> {
 }
 
 /** Puts `notes` on the guitar from `t0`, each with its lift. */
-export function drawEarNotes(kind: GuitarKind, notes: readonly Sound[], guitar: Guitar, out: AudioNode, t0: number) {
+function drawEarNotes(kind: GuitarKind, notes: readonly Sound[], guitar: Guitar, out: AudioNode, t0: number) {
   for (const { midi, at, sec } of notes) {
     const { shelf, gain } = liftOf(kind, midi);
     const lift = new BiquadFilterNode(out.context, { type: 'highshelf', frequency: LIFT.shelfHz, gain: shelf });

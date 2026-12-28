@@ -86,7 +86,7 @@ export function EarSetup({ task, onStart, onClose }: { task: Task; onStart: () =
             />
             <InfoTip text="Without the mic you say how it went yourself, and it counts half." />
           </div>
-          <button type="button" onClick={() => setLesson(true)} className="press mx-auto flex h-11 items-center gap-2 rounded-full px-4 text-callout font-semibold text-tint-text">
+          <button type="button" onClick={() => setLesson(true)} className="press mx-auto flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-callout font-semibold text-tint-text">
             <Ear size={20} weight="bold" aria-hidden />
             What is a 5th?
           </button>

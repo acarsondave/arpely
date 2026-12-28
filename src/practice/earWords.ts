@@ -6,7 +6,7 @@ import { noteName } from '../drills/earPlan';
 export type Words = { say: string; sub?: string; tone?: 'right' | 'wrong' | 'nudge'; /** Which way to move, voice or finger. */ go?: 'up' | 'down' };
 
 const frets = (n: number) => `${Math.abs(n)} fret${Math.abs(n) === 1 ? '' : 's'} too ${n > 0 ? 'high' : 'low'}`;
-export const place = (at: Spot) => `string ${at.string}, fret ${at.fret}`;
+const place = (at: Spot) => `string ${at.string}, fret ${at.fret}`;
 
 export function learnWords(s: LearnState): Words {
   const { question: q, hint, verdict: v } = s;

@@ -39,7 +39,7 @@ function useAnswers(s: { right: number; asked: number }, name: string, left: num
   setRows(next);
   return next;
 }
-const marksOf = (rows: readonly LogRow[], open: boolean): Mark[] => [...rows.map((r) => (r.ok ? ('right' as const) : ('wrong' as const))).reverse(), ...(open ? ['now' as const] : [])];
+const marksOf = (rows: readonly LogRow[], open: boolean): Mark[] => [...rows.map((r) => (r.ok ? ('right' as const) : ('wrong' as const))).reverse(), ...(open && rows.length ? ['now' as const] : [])];
 
 function Score({ right, asked }: { right: number; asked: number }) {
   return (
@@ -224,7 +224,7 @@ export function TuneView({ stage, room, paused, trouble, top, acts, onNext }: Vi
         s.done ? (
           <Tools>
             {hearTool}
-            <Tool icon={nextIcon} label="Next" keys="N" kind="primary" onClick={onNext} />
+            <Tool icon={nextIcon} label="Next" keys="N" onClick={onNext} />
           </Tools>
         ) : (
           <Tools>
