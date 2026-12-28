@@ -11,7 +11,7 @@ export function roomScript({ echo, refuse }) {
   window.__room = { heard: 0, played: [] };
   const open = () => {
     if (mic) return mic;
-    const ctx = new AudioContext(), out = ctx.createMediaStreamDestination(), bus = ctx.createGain();
+    const ctx = Object.assign(new AudioContext(), { isRoom: true }), out = ctx.createMediaStreamDestination(), bus = ctx.createGain();
     bus.isRoom = true;
     connect.call(bus, out);
     const hiss = ctx.createBufferSource();
@@ -41,6 +41,13 @@ export function roomScript({ echo, refuse }) {
       connect.call(this, this.context.__tap);
     }
     return connect.call(this, to, ...rest);
+  };
+  // Every guitar note the app itself starts.
+  window.__plays = [];
+  const begin = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...when) {
+    if (!this.context.isRoom && !(this.context instanceof OfflineAudioContext) && this.buffer?.duration > 1) window.__plays.push(this.context.currentTime);
+    return begin.apply(this, when);
   };
   navigator.mediaDevices ??= {};
   // On the prototype where there is one: WebKit may hand out a new mediaDevices object, without what was put on the old.

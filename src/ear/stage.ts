@@ -25,7 +25,15 @@ export interface EarIo {
   later: (fn: () => void, sec: number) => () => void;
 }
 
-export abstract class Stage<S extends object> {
+/** Outside the test everything may be heard again as often as somebody likes, before an answer as well as after it. */
+export interface Replayed {
+  replays: number;
+  /** Sounding again because it was asked for. The app stops its clock for this. */
+  replaying: boolean;
+}
+export const FRESH: Replayed = { replays: 0, replaying: false };
+
+export abstract class Stage<S extends Replayed> {
   state: S;
   private readonly watchers = new Set<() => void>();
   private readonly timers = new Set<() => void>();
@@ -68,6 +76,16 @@ export abstract class Stage<S extends object> {
   protected clear(): void {
     for (const cancel of this.timers) cancel();
     this.timers.clear();
+    if (this.state.replaying) this.state = { ...this.state, replaying: false };
+  }
+  /** Sounds it again, instead of whatever was about to happen, and then goes on. */
+  protected replay(notes: readonly Sound[], then: () => void): void {
+    this.clear();
+    this.set({ replays: this.state.replays + 1, replaying: true } as Partial<S>);
+    this.after(this.io.play(notes), () => {
+      this.set({ replaying: false } as Partial<S>);
+      then();
+    });
   }
   protected hear(ears: Ears): void {
     this.unlisten?.();

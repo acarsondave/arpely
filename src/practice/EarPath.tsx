@@ -66,11 +66,12 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
   const [endsAt, setEndsAt] = useState(() => parts[0]?.seconds ?? total);
   const [runs, setRuns] = useState<EarRun[]>([]);
   const [held, setHeld] = useState(false);
+  const [replaying, setReplaying] = useState(false);
   const part = parts[at];
   const over = !part;
   const gated = !!part && needsMic(part.kind) && !quiet && mic.status !== 'live';
-  // The clock stands still for the lesson, which is read at any speed, and while the microphone is away.
-  const [played] = useStopwatch(!held && !over && !gated && part.kind !== 'about' && !(part.kind === 'note' && quiet), Infinity);
+  // The clock stands still for the lesson, which is read at any speed, while something is heard again, and while the microphone is away.
+  const [played] = useStopwatch(!held && !replaying && !over && !gated && part.kind !== 'about' && !(part.kind === 'note' && quiet), Infinity);
   const left = Math.max(0, total - played);
 
   const keep = (run: EarRun) => {
@@ -131,7 +132,7 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
     return <EarScreen top={top} words={{ say: 'This one needs the mic', sub: 'Without it, a common range is used' }} picture={<VoiceDisc is="off" />} ears="none" acts={go} />;
   }
   const acts = <DrillActs paused={held} coached={coached} onPause={pause} onAgain={onAgain} onSkip={onSkipNext} onEnd={onEnd} />;
-  return <PartRun key={at} part={part} log={log} runs={runs} quiet={quiet} paused={held} past={timed ? played - endsAt : -1} left={left} top={top} acts={acts} title={task.title} onEnd={onEnd} onOver={partOver} onLeft={keep} />;
+  return <PartRun key={at} part={part} log={log} runs={runs} quiet={quiet} paused={held} past={timed ? played - endsAt : -1} left={left} top={top} acts={acts} title={task.title} onEnd={onEnd} onOver={partOver} onLeft={keep} onReplaying={setReplaying} />;
 }
 
 type PartRunProps = {
@@ -150,10 +151,12 @@ type PartRunProps = {
   onOver: (run: EarRun | null) => void;
   /** Broken off: closed, or the microphone went away. */
   onLeft: (run: EarRun) => void;
+  /** Something asked for is sounding again: that costs no time. */
+  onReplaying: (on: boolean) => void;
 };
 
 /** One exercise from its first sound to its last answer. */
-function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title, onEnd, onOver, onLeft }: PartRunProps) {
+function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title, onEnd, onOver, onLeft, onReplaying }: PartRunProps) {
   const [trouble, setTrouble] = useState<string | null>(null);
   const [room] = useState(() => new EarRoom(setTrouble));
   const [stage, setStage] = useState<FindNote | LearnSet | TellSet | TuneHunt | null>(null);
@@ -178,7 +181,7 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
 
   useEffect(() => {
     let live = true;
-    let last = false;
+    let last: (() => void) | undefined;
     let made: NonNullable<typeof stage> | undefined;
     room.open(quiet || !needsMic(part.kind)).then(
       (io) => {
@@ -187,10 +190,15 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
         made = it;
         // The last answer stays up long enough to be read, and heard when it was wrong.
         it.subscribe(() => {
+          onReplaying(it.state.replaying);
+          if (it.state.replaying) {
+            last?.();
+            last = undefined;
+            return;
+          }
           if (last || (it instanceof FindNote ? it.state.phase !== 'done' : it instanceof TuneHunt || !it.state.full)) return;
-          last = true;
           const wrong = it instanceof TellSet ? it.state.verdict === false : it instanceof LearnSet && it.state.verdict?.right === false;
-          io.later(() => live && finish(it), wrong ? HOLD.wrong : HOLD.right);
+          last = io.later(() => live && finish(it), wrong ? HOLD.wrong : HOLD.right);
         });
         setStage(it);
         if (!(it instanceof FindNote)) it.start();
@@ -205,6 +213,7 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
     addEventListener('pagehide', closing);
     return () => {
       live = false;
+      onReplaying(false);
       removeEventListener('pagehide', closing);
       if (made) leave(made);
     };

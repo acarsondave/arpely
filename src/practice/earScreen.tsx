@@ -17,7 +17,7 @@ function Say({ say, sub, tone, go }: Words) {
   }[tone];
   return (
     <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26 short-desk:min-h-19">
-      <p className="flex items-center justify-center gap-2.5 text-title1 leading-tight font-bold tracking-tight flat-phone:text-title2 lg:text-large">
+      <p className="flex items-center justify-center gap-2.5 text-title1 leading-tight font-bold tracking-tight text-balance flat-phone:text-title2 lg:text-large">
         {badge && (
           <span key={say} className={`grid size-8 shrink-0 place-items-center rounded-full lg:size-10 ${badge.look}`} aria-hidden>
             <badge.Icon size={20} weight="bold" />

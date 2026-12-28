@@ -1,5 +1,5 @@
 /* What ear training says while it runs: one short line, and at most one under it. */
-import { INTERVALS, PLAYS, shapeWords, type Spot } from '../ear/notes';
+import { INTERVALS, shapeWords, type Spot } from '../ear/notes';
 import type { FindState, LearnState, TellState, TuneState } from '../ear/stages';
 import { noteName } from '../drills/earPlan';
 
@@ -53,14 +53,14 @@ export function tellWords(s: TellState, same: boolean): Words {
   const { short } = INTERVALS[s.question.interval];
   if (s.verdict) return { say: 'Right', sub: s.gut === s.question.interval ? 'So was your first guess' : 'The song got you there', tone: 'right' };
   if (s.verdict === false) return { say: `It was ${s.question.interval === 'P8' ? 'an' : 'a'} ${short}`, sub: 'Listen to the distance', tone: 'wrong' };
-  if (s.test) return { say: `Question ${s.n} of ${s.of}`, sub: 'You can change your answer' };
-  if (!s.gut) return { say: s.playing ? 'Listen' : 'First guess?', sub: same ? 'Always the same first note' : 'A new first note each time' };
-  return { say: s.plays >= PLAYS && !s.playing ? 'Final answer?' : 'Check with the song', sub: `First guess: ${INTERVALS[s.gut].short}` };
+  if (s.test) return { say: 'Which one is it?', sub: `${s.n} of ${s.of}. Change it until it moves on.` };
+  if (!s.gut) return { say: 'Which one is it?', sub: same ? 'Always the same first note' : 'A new first note each time' };
+  return { say: 'Check with the song', sub: 'Then pick again. The same is fine.' };
 }
 
 export function tuneWords(s: TuneState): Words {
   const start = `Start on ${place(s.start)}`;
   if (s.done) return { say: 'You found it', sub: s.quiet ? 'You said so yourself' : s.peeked ? 'With the tab this time' : 'All by ear', tone: 'right' };
   if (s.last === 'wrong') return { say: 'Not that one', sub: s.at ? 'Keep hunting. You keep your place.' : start, tone: 'nudge' };
-  return { say: s.tune.name, sub: `${start}, ${s.place === 0 ? 'first' : 'little'} finger` };
+  return { say: `Play ${s.tune.name}`, sub: `${start}, ${s.place === 0 ? 'first' : 'little'} finger` };
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { barLines, INTERVALS, PLAYS, type IntervalId, type Spot, type Tune } from '../ear/notes';
 import type { Live, Note } from '../riffs/model';
 import { TabStaff, useWidth } from '../riffs/tab';
@@ -11,7 +11,7 @@ import { ArrowDown, ArrowUp, Check, Microphone, MicrophoneSlash, SpeakerHigh } f
 const NEUTRAL = 7;
 
 /** Two notes as dots; the sounding one ripples. The answer brings the lines, a semitone each, and slides the second note to its height. */
-export function TwoNotes({ semis, sounding, shown, plays }: { semis: number; sounding: 1 | 2 | null; shown: boolean; /** How often it has sounded, of the times it may. */ plays?: number }) {
+export function TwoNotes({ semis, sounding, shown, plays, replay }: { semis: number; sounding: 1 | 2 | null; shown: boolean; /** How often it has sounded, of the times the test allows. */ plays?: number; replay?: ReactNode }) {
   // Half a dot and its ring stay on the card past the outer lines.
   const up = (n: number) => `calc((var(--h) - 2 * var(--pad)) * ${n / 12})`;
   const dot = (n: 1 | 2) => {
@@ -21,30 +21,43 @@ export function TwoNotes({ semis, sounding, shown, plays }: { semis: number; sou
       <span className="ear-dot absolute" style={{ left: n === 1 ? '30%' : '70%', bottom: `calc(var(--pad) + ${up(at)})`, transform: `translate(-50%, calc(50% - ${up((n === 2 && shown ? semis : at) - at)}))` }}>
         {on && <span className="b1-ripple absolute inset-0 rounded-full bg-tint/50" aria-hidden />}
         <span className={`relative grid size-12 place-items-center rounded-full tiny-phone:size-9 flat-phone:size-9 lg:size-16 ${on ? 'bg-tint text-on-tint' : shown && n === 2 ? 'bg-ok text-canvas' : 'bg-cell2 text-label2'}`}>
-          <SpeakerHigh size={20} weight="fill" aria-hidden />
+          {/* First and second: a speaker here would look like something to press. */}
+          <span className="num text-title3 font-bold lg:text-title1">{n}</span>
         </span>
       </span>
     );
   };
   return (
-    <div
-      className="relative h-(--h) w-full rounded-panel bg-cell card-edge [--h:--spacing(44)] [--pad:--spacing(8.25)] tiny-phone:[--h:--spacing(30)] tiny-phone:[--pad:--spacing(6)] flat-phone:[--h:--spacing(33)] flat-phone:[--pad:--spacing(6)] lg:[--h:--spacing(65)] lg:[--pad:--spacing(11)] short-desk:[--h:--spacing(33)] short-desk:[--pad:--spacing(9)]"
-      role="img"
-      aria-label={shown ? `The second note is ${semis} frets higher` : 'First note, then the second'}
-    >
-      {Array.from({ length: 13 }, (_, i) => (
-        <span key={i} className={`absolute inset-x-4 h-px bg-sep transition-opacity duration-(--dur-base) ease-out ${shown ? '' : 'opacity-0'}`} style={{ bottom: `calc(var(--pad) + ${up(i)})` }} aria-hidden />
-      ))}
-      {dot(1)}
-      {dot(2)}
-      {plays !== undefined && (
-        <span className="absolute top-3 right-3.5 flex gap-1.5" role="img" aria-label={`Played ${plays} of ${PLAYS} times`}>
-          {Array.from({ length: PLAYS }, (_, i) => (
-            <span key={i} className={`size-2 rounded-full ${i < plays ? 'bg-label2' : 'bg-cell2 shadow-[inset_0_0_0_1.5px_var(--label3-graphic)]'}`} />
-          ))}
-        </span>
-      )}
+    <div className="flex h-(--h) w-full items-center rounded-panel bg-cell card-edge [--h:--spacing(44)] [--pad:--spacing(8.25)] tiny-phone:[--h:--spacing(30)] tiny-phone:[--pad:--spacing(6)] flat-phone:[--h:--spacing(33)] flat-phone:[--pad:--spacing(6)] lg:[--h:--spacing(65)] lg:[--pad:--spacing(11)] short-desk:[--h:--spacing(33)] short-desk:[--pad:--spacing(9)]">
+      <div className="relative h-full flex-1" role="img" aria-label={shown ? `The second note is ${semis} frets higher` : 'First note, then the second'}>
+        {Array.from({ length: 13 }, (_, i) => (
+          <span key={i} className={`absolute inset-x-4 h-px bg-sep transition-opacity duration-(--dur-base) ease-out ${shown ? '' : 'opacity-0'}`} style={{ bottom: `calc(var(--pad) + ${up(i)})` }} aria-hidden />
+        ))}
+        {dot(1)}
+        {dot(2)}
+        {plays !== undefined && (
+          <span className="absolute top-3 right-3.5 flex gap-1.5" role="img" aria-label={`Played ${plays} of ${PLAYS} times`}>
+            {Array.from({ length: PLAYS }, (_, i) => (
+              <span key={i} className={`size-2 rounded-full ${i < plays ? 'bg-label2' : 'bg-cell2 shadow-[inset_0_0_0_1.5px_var(--label3-graphic)]'}`} />
+            ))}
+          </span>
+        )}
+      </div>
+      {replay}
     </div>
+  );
+}
+
+/** Plays the question again, as often as somebody likes: the biggest thing to press while it is open. */
+export function Replay({ on, off, onClick }: { on: boolean; off: boolean; onClick: () => void }) {
+  return (
+    <button type="button" data-ear-replay aria-disabled={off || undefined} onClick={onClick} className="press mr-3 flex shrink-0 flex-col items-center gap-1.5 text-footnote font-semibold aria-disabled:opacity-40 lg:mr-10 lg:gap-3 lg:text-title3">
+      <span className="relative grid size-20 place-items-center rounded-full bg-tint text-on-tint tiny-phone:size-16 flat-phone:size-16 lg:size-28 short-desk:size-20">
+        {on && <span className="b1-ripple absolute inset-0 rounded-full bg-tint/40" aria-hidden />}
+        <SpeakerHigh size={32} weight="fill" className="relative" aria-hidden />
+      </span>
+      Hear again
+    </button>
   );
 }
 
@@ -75,7 +88,7 @@ const DOT: Record<Mark, string> = {
 /** The questions so far, a dot each: solid for right, hollow for wrong. */
 export function Trail({ marks, label }: { marks: readonly Mark[]; label: string }) {
   return (
-    <span className="flex min-h-3 flex-wrap items-center justify-center gap-1.5 flat-phone:gap-1 lg:max-w-44" role="img" aria-label={label}>
+    <span className="flex min-h-3 flex-wrap items-center justify-center gap-1.5 max-w-44 flat-phone:max-w-none flat-phone:gap-1" role="img" aria-label={label}>
       {marks.map((m, i) => (
         <span key={i} className={`size-3 rounded-full flat-phone:size-2 ${DOT[m]}`} />
       ))}
@@ -84,8 +97,8 @@ export function Trail({ marks, label }: { marks: readonly Mark[]; label: string 
 }
 
 /** How far into a tune the player is; `bare` where the count stands beside it. */
-export function TuneBar({ at, of, bare }: { at: number; of: number; bare?: boolean }) {
-  return (
+export function TuneBar({ at, of, bare, over }: { at: number; of: number; bare?: boolean; /** Starts it over. */ over?: ReactNode }) {
+  const bar = (
     <div className="flex w-full items-center gap-3" role="img" aria-label={`${at} of ${of} notes`}>
       <span className="h-2 flex-1 overflow-hidden rounded-full bg-cell2">
         <span className="block h-full origin-left rounded-full bg-ok transition-transform duration-(--dur-base) ease-out" style={{ transform: `scaleX(${at / of})` }} />
@@ -95,6 +108,12 @@ export function TuneBar({ at, of, bare }: { at: number; of: number; bare?: boole
           {at} of {of}
         </span>
       )}
+    </div>
+  );
+  return (
+    <div className="flex w-full items-center gap-3">
+      {bar}
+      {over}
     </div>
   );
 }

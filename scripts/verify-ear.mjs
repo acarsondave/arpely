@@ -4,7 +4,8 @@ import { mkdirSync } from 'node:fs';
 import { createServer as freePort } from 'node:net';
 import { chromium, webkit } from 'playwright-core';
 import { createServer } from 'vite';
-import { INTERVALS, midiAt, TUNES } from '../src/ear/notes.ts';
+import { INTERVALS, TUNES } from '../src/ear/notes.ts';
+import { answers, done, five, keptRun, laidOut, logOf, press, rootOf, secondsLeft, stored, string, until, voice, words } from './ear-page.mjs';
 import { roomScript } from './ear-room.mjs';
 
 const OUT = process.env.EAR_SHOTS ?? '.verify/ear';
@@ -40,7 +41,7 @@ const SIZES = desk
   : [[320, 568], [390, 844], [568, 320], [844, 390]];
 
 /** The app on one ear task of a routine saved when it was a quiz; `path` opens a page instead of the task. */
-async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, size = desk ? [1440, 900] : [390, 844], theme = 'light', mode = 'task', path = '/practice', prefs = {} } = {}) {
+async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, size = desk ? [1440, 900] : [390, 844], theme = 'light', mode = 'task', then = [], path = '/practice', prefs = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, colorScheme: theme, hasTouch: size[0] < 1024, isMobile: engine === chromium && size[0] < 1024 });
   const page = await ctx.newPage();
   const errors = [];
@@ -49,7 +50,7 @@ async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, siz
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.getElementById('boot'), undefined, { timeout: 60_000 });
   await page.evaluate(
-    async ({ log, seconds, mode, prefs }) => {
+    async ({ log, seconds, mode, then, prefs }) => {
       const db = await new Promise((ok, no) => {
         const r = indexedDB.open('arpely');
         r.onsuccess = () => ok(r.result);
@@ -57,7 +58,7 @@ async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, siz
       });
       const task = { id: 't', title: 'Interval ear', drill: 'ear', seconds, note: '', answer: 'name', intervals: ['P5', 'P4', 'P8'], ways: ['up'] };
       const tx = db.transaction(['routines', 'meta', 'prefs'], 'readwrite');
-      tx.objectStore('routines').put({ id: 'r', name: 'My routine', chords: ['G', 'C', 'D'], tasks: [task], createdAt: 1, updatedAt: 1 }, 'r');
+      tx.objectStore('routines').put({ id: 'r', name: 'My routine', chords: ['G', 'C', 'D'], tasks: [task, ...then], createdAt: 1, updatedAt: 1 }, 'r');
       const meta = tx.objectStore('meta');
       meta.put('r', 'active');
       meta.put({ status: 'completed', step: 3, chords: ['G', 'C', 'D'], heard: [], module: null, mic: true }, 'onboarding');
@@ -67,71 +68,20 @@ async function open({ log = START, seconds = 60, refuse = false, echo = 0.5, siz
       for (const [k, v] of Object.entries({ micTipSeen: true, coachVoice: false, earConfig: { answer: 'sing', intervals: ['P5'], ways: ['down'] }, ...prefs })) tx.objectStore('prefs').put(v, k);
       await new Promise((ok, no) => ((tx.oncomplete = ok), (tx.onerror = () => no(tx.error))));
       db.close();
-      sessionStorage.setItem('arpely.session', JSON.stringify({ mode, routineId: 'r', routineName: 'My routine', tasks: [task], createdAt: Date.now() }));
+      sessionStorage.setItem('arpely.session', JSON.stringify({ mode, routineId: 'r', routineName: 'My routine', tasks: [task, ...then], createdAt: Date.now() }));
     },
-    { log, seconds, mode, prefs },
+    { log, seconds, mode, then, prefs },
   );
   await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.getElementById('boot'), undefined, { timeout: 60_000 });
   if (engine === webkit) await page.locator('h1').first().click({ timeout: 30_000 });
   return { ctx, page, errors };
 }
-const words = (page) => page.locator('[data-ear-words]').first().innerText({ timeout: 500 }).catch(() => '(no words)');
-const until = (page, text, timeout = 15_000) => page.waitForFunction((t) => new RegExp(t, 's').test(document.querySelector('[data-ear-words]')?.textContent ?? ''), text, { timeout }).then(() => true, () => false);
-const press = (page, name) => page.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
-const voice = (page, midi, sec = 0.9) => page.evaluate(([m, s]) => window.__voice(m, s), [midi, sec]);
-const string = (page, midi, sec = 0.7) => page.evaluate(([m, s]) => window.__string(m, s), [midi, sec]);
-const stored = (page, store) =>
-  page.evaluate(async (name) => {
-    const db = await new Promise((ok) => (indexedDB.open('arpely').onsuccess = (e) => ok(e.target.result)));
-    const os = db.transaction(name).objectStore(name);
-    const read = (r) => new Promise((ok) => (r.onsuccess = () => ok(r.result)));
-    const [keys, values] = [read(os.getAllKeys()), read(os.getAll())];
-    const all = Object.fromEntries((await keys).map((k, i) => [k, i]));
-    const list = await values;
-    db.close();
-    return Object.fromEntries(Object.entries(all).map(([k, i]) => [k, list[i]]));
-  }, store);
-const logOf = async (page) => Object.entries(await stored(page, 'meta')).flatMap(([k, v]) => (k.startsWith('earLog:') ? Object.values(v) : []));
 
-/** What must hold on any screen: nothing runs off it, nothing is cut, and what is pressed is big enough to press. */
-const laidOut = (page) =>
-  page.evaluate(() => {
-    const out = [];
-    const [w, h] = [innerWidth, innerHeight];
-    // A list or a tab that scrolls by itself. The page has a scroller too, which must not excuse what is off the screen.
-    const scrolls = (el) => !!el.closest('main .thin-scroll');
-    if (document.documentElement.scrollWidth > w) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
-    for (const el of document.querySelectorAll('main button, main [role=radio], [data-ear-words] p, main h2')) {
-      if (!el.checkVisibility({ checkOpacity: true, visibilityProperty: true }) || el.closest('.sr-only')) continue;
-      const b = el.getBoundingClientRect();
-      const name = (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24);
-      if (!b.width) continue;
-      if (!scrolls(el) && (b.left < -1 || b.right > w + 1 || b.top < -1 || b.bottom > h + 1)) out.push(`"${name}" is off the screen`);
-      if (el.matches('button') && w < 1024 && (b.height < 43.5 || b.width < 43.5)) out.push(`"${name}" is ${Math.round(b.width)}x${Math.round(b.height)}`);
-      if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible') out.push(`"${name}" is cut`);
-    }
-    // A card that hides what runs over it would hide the fault as well.
-    for (const el of document.querySelectorAll('main section *, [data-ear-words] *')) {
-      const card = el.closest('section');
-      const b = el.getBoundingClientRect();
-      const c = card?.getBoundingClientRect();
-      if (c && b.height && !scrolls(el) && !el.closest('.sr-only, [aria-hidden]') && (b.top < c.top - 1 || b.bottom > c.bottom + 1)) {
-        out.push(`"${(el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 24)}" runs over its card`);
-        break;
-      }
-    }
-    // The words, the picture and the tools each have their own ground.
-    const parts = [...document.querySelectorAll('[data-ear-part]')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.earPart, e.getBoundingClientRect()]).filter(([, b]) => b.height > 0);
-    parts.forEach(([a, r], i) => parts.slice(i + 1).forEach(([b, o]) => {
-      if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) out.push(`${a} lies over ${b}`);
-    }));
-    return out;
-  });
 /** The same moment on every screen, light and dark. */
-async function shots(page, name) {
+async function shots(page, name, sizes = SIZES) {
   const was = page.viewportSize();
-  for (const [width, height] of SIZES) {
+  for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(250);
     const wrong = await laidOut(page);
@@ -146,21 +96,13 @@ async function shots(page, name) {
   await page.setViewportSize(was);
 }
 /** Holds the exercise where it is while it is looked at. */
-async function held(page, name) {
+async function held(page, name, sizes) {
   // Space on a focused button presses that button.
   const pause = () => page.evaluate(() => document.activeElement?.blur()).then(() => page.keyboard.press('Space'));
   await pause();
-  await shots(page, name);
+  await shots(page, name, sizes);
   await pause();
 }
-/** The first note, read off the screen as a player would. */
-async function rootOf(page) {
-  await until(page, 'string \\d, fret \\d+');
-  const [, s, f] = /string (\d), fret (\d+)/.exec(await words(page)) ?? [];
-  return midiAt({ string: Number(s), fret: Number(f) });
-}
-const done = (page, timeout = 90_000) => page.getByRole('heading', { name: /Done for today|Nothing answered/ }).waitFor({ timeout }).then(() => true, () => false);
-
 const PARTS = {
   async first() {
     const { ctx, page, errors } = await open({ log: {}, seconds: 200 });
@@ -241,27 +183,72 @@ const PARTS = {
   },
   async tell() {
     const { ctx, page, errors } = await open({ log: go(4), seconds: 60 });
-    await until(page, 'Listen', 30_000);
-    await until(page, 'First guess');
-    const pick = page.getByRole('group', { name: 'Interval' }).getByRole('button');
+    check('it says what to do', await until(page, 'Which one is it', 30_000));
+    await page.waitForTimeout(3000);
+    const pick = answers(page);
     check('two buttons for two intervals', (await pick.count()) === 2);
-    await pick.first().click();
-    check('a first guess, then the song', await until(page, 'Check with the song'), await words(page));
-    await page.waitForTimeout(2600);
     await held(page, 'tell');
     await pick.first().click();
+    check('a first guess, then the song', await until(page, 'Check with the song'), await words(page));
+    await page.waitForTimeout(3500);
+    await pick.first().click();
     check('a verdict', await until(page, 'Right|It was a'), await words(page));
-    await page.screenshot({ path: `${OUT}/tell-verdict.png` });
+    const verdict = await words(page);
+    await page.waitForTimeout(700);
+    await press(page, 'Hear again');
+    await page.waitForTimeout(2400);
+    check('heard again after it, and the next one waits', (await words(page)) === verdict, await words(page));
+    await held(page, 'told');
+    check('then the next', await until(page, 'Which one is it'), await words(page));
+    return { ctx, errors };
+  },
+  async replay() {
+    const { ctx, page, errors } = await open({ log: go(4), seconds: 60 });
+    await until(page, 'Which one is it', 30_000);
+    await page.waitForTimeout(3500);
+    const a = await five(page, 'Hear again', 2.7);
+    check('five times two notes sounded', a.notes === 10, a.notes);
+    check(`it cost ${a.spent} s on the clock`, a.spent <= 3);
+    check('still the first question, not answered', /Which one is it/.test(await words(page)) && (await answers(page).and(page.locator('[aria-pressed=true]')).count()) === 0, await words(page));
+    await answers(page).first().click();
+    await until(page, 'Check with the song');
+    await page.waitForTimeout(3500);
+    await answers(page).first().click();
+    await until(page, 'Right|It was');
+    await page.keyboard.press('Escape');
+    const kept = await keptRun(page, 'tell');
+    check('five are in the log', kept?.replays === 5, JSON.stringify(kept));
+    await ctx.close();
+    const sing = await open({ seconds: 60 });
+    await until(sing.page, 'Humming is fine', 30_000);
+    const b = await five(sing.page, 'Hear again', 1.5);
+    check('singing: the first note sounded five times', b.notes === 5, b.notes);
+    check(`it cost ${b.spent} s on the clock`, b.spent <= 3);
+    check('and it still waits for that note', await until(sing.page, 'Sing this note'), await words(sing.page));
+    return { ctx: sing.ctx, errors: [...errors, ...sing.errors] };
+  },
+  async three() {
+    const { ctx, page, errors } = await open({ log: go(6), seconds: 60 });
+    await until(page, 'Which one is it', 30_000);
+    await page.waitForTimeout(3000);
+    check('three answers', (await answers(page).count()) === 3);
+    const sizes = desk ? SIZES : [...SIZES, [667, 375]];
+    await held(page, 'three', sizes);
+    await answers(page).nth(1).click();
+    await until(page, 'Check with the song');
+    await page.waitForTimeout(3500);
+    await held(page, 'three-check', sizes);
     return { ctx, errors };
   },
   async test() {
     const { ctx, page, errors } = await open({ log: go(7), seconds: 60 });
-    check('the test counts to 20', await until(page, '1 of 20', 30_000), await words(page));
+    check('the test counts to 20', await until(page, 'Which one is it.*1 of 20', 30_000), await words(page));
     await page.waitForTimeout(3000);
-    const pick = page.getByRole('group', { name: 'Interval' }).getByRole('button');
+    const pick = answers(page);
     check('three to pick from', (await pick.count()) === 3);
     await pick.nth(1).click();
     await held(page, 'test');
+    check('it has no replay of its own', (await page.getByRole('button', { name: 'Hear again' }).count()) === 0);
     check('it gives nothing away', !/Right|It was/.test(await words(page)));
     await press(page, 'Next question');
     check('on to the second', await until(page, '2 of 20'), await words(page));
@@ -280,6 +267,12 @@ const PARTS = {
     await page.waitForTimeout(400);
     const at = await page.getByRole('img', { name: / of \d+ notes/ }).first().getAttribute('aria-label');
     check('seven notes on', /^7 of/.test(at ?? ''), at);
+    await five(page, 'First note', 1.4);
+    await press(page, 'Whole tune');
+    await page.waitForTimeout(1500);
+    check('hearing it again keeps the place', /^7 of/.test((await page.getByRole('img', { name: / of \d+ notes/ }).first().getAttribute('aria-label')) ?? ''));
+    await press(page, 'First note');
+    await page.waitForTimeout(2200);
     await press(page, 'Show tab');
     await page.waitForTimeout(300);
     await held(page, 'tab');
@@ -289,16 +282,37 @@ const PARTS = {
     await held(page, 'found');
     return { ctx, errors };
   },
+  async coached() {
+    const { ctx, page, errors } = await open({ log: go(4), seconds: 25, mode: 'coached', then: [{ id: 'u', title: 'Timer', drill: 'none', seconds: 60, note: '' }], prefs: { coachVoice: true } });
+    check('the coach opens it and it starts by itself', await until(page, 'Which one is it', 40_000), await words(page));
+    await page.waitForTimeout(3500);
+    await held(page, 'coached');
+    const a = await five(page, 'Hear again', 2.7);
+    check('it can be heard again in a session too', a.notes === 10 && a.spent <= 3, JSON.stringify(a));
+    await answers(page).first().click();
+    await until(page, 'Check with the song');
+    await page.waitForTimeout(3500);
+    await answers(page).first().click();
+    await until(page, 'Right|It was a');
+    check('it ends by itself', await done(page, 60_000), await words(page));
+    const run = await keptRun(page, 'tell');
+    check('kept with its replays', run?.asked === 1 && run.replays === 5, JSON.stringify(run));
+    await shots(page, 'coached-done');
+    check('then the next task comes by itself', await page.getByText('Timer').first().waitFor({ timeout: 30_000 }).then(() => true, () => false) && !(await done(page, 200)));
+    return { ctx, errors };
+  },
   async leave() {
     const { ctx, page, errors } = await open({ log: go(4), seconds: 60 });
-    const pick = page.getByRole('group', { name: 'Interval' }).getByRole('button');
-    await until(page, 'First guess', 30_000);
+    const pick = answers(page);
+    await until(page, 'Which one is it', 30_000);
+    await page.waitForTimeout(3000);
     await pick.first().click();
     await page.waitForTimeout(3500);
     await pick.first().click();
     await until(page, 'Right|It was a');
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(900);
+    await keptRun(page, 'tell');
+    await page.waitForTimeout(500);
     const kept = (await logOf(page)).filter((r) => r.kind === 'tell');
     check('what was answered is kept, once', kept.length === 1 && kept[0].asked === 1, JSON.stringify(kept));
     return { ctx, errors };
@@ -315,6 +329,8 @@ const PARTS = {
     await press(page, 'I sang it');
     await until(page, 'Check it on the guitar');
     await held(page, 'judge');
+    await press(page, 'Hear again');
+    check('judging himself, he can hear it again', (await until(page, 'Listen')) && (await until(page, 'Check it on the guitar')), await words(page));
     await press(page, 'I had it');
     check('and goes on', await until(page, 'That\u2019s it'), await words(page));
     return { ctx, errors };
@@ -322,9 +338,8 @@ const PARTS = {
   async lost() {
     const { ctx, page, errors } = await open({ seconds: 60 });
     await until(page, 'Sing this note', 30_000);
-    const clock = () => page.evaluate(() => /(\d):(\d\d)/.exec(document.querySelector('main')?.textContent ?? '')?.slice(1).map(Number) ?? []).then(([m, s]) => m * 60 + s);
     await page.waitForTimeout(3000);
-    const before = await clock();
+    const before = await secondsLeft(page);
     await page.evaluate(() => {
       window.__refuse = true;
       window.__lose();
@@ -335,7 +350,7 @@ const PARTS = {
     await page.evaluate(() => (window.__refuse = false));
     await retry.click();
     await until(page, 'Sing along|Listen|Sing this note');
-    const after = await clock();
+    const after = await secondsLeft(page);
     check('the clock kept its time', after <= before && after >= before - 3, `${before} then ${after}`);
     return { ctx, errors };
   },
@@ -346,7 +361,7 @@ const PARTS = {
     await page.getByRole('button', { name: /5th or 4th/ }).click();
     await shots(page, 'setup-picked');
     await page.getByRole('button', { name: /^Start/ }).click();
-    check('a step picked is the one that runs', await until(page, 'First guess|Listen', 30_000), await words(page));
+    check('a step picked is the one that runs', await until(page, 'Which one is it', 30_000), await words(page));
     check('and it is kept', (await logOf(page)).some((r) => r.kind === 'go' && r.to === 4));
     return { ctx, errors };
   },
