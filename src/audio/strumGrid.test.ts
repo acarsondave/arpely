@@ -2,10 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { newGrid, runGrid, type Graph, type Grid } from './strumGrid';
 
 /** Strums the ear reports with the next block, as mic times, and the latency it has found. */
-const ear = vi.hoisted(() => ({ strums: [] as number[], latency: 0.05 as number | null }));
-vi.mock('./groove', () => ({
+const ear = vi.hoisted(() => ({ strums: [] as number[], latency: 0.05 as number | null, deaf: false }));
+const media = vi.hoisted(() => { const target = new EventTarget(); vi.stubGlobal('navigator', { mediaDevices: target }); return target; });
+vi.mock('./groove', async (real) => ({
+  ...(await real<object>()),
   ClickEar: class {
-    deaf = false;
+    get deaf() { return ear.deaf; }
     get latency() { return ear.latency; }
     gap() {}
     expect() {}
@@ -16,20 +18,20 @@ vi.mock('./groove', () => ({
 
 const BEAT = 0.6;
 let now = 0;
-beforeEach(() => { vi.useFakeTimers(); now = 0; ear.latency = 0.05; });
+beforeEach(() => { vi.useFakeTimers(); now = 0; ear.latency = 0.05; ear.deaf = false; });
 afterEach(() => vi.useRealTimers());
 
 /** Runs a stretch of the grid with `perClick` slots to a click; `heard` collects each strum's slot. */
-function play(grid: Grid, heard: number[], perClick = 2) {
+function play(grid: Grid, heard: number[], perClick = 2, said: number | null = null, clicks: string[] = [], lags: number[] = []) {
   type Listener = (b: Float32Array, rate: number, at: number) => void;
   // Keeps its listener on itself, as the app's mic does.
   const mic = { block: (() => {}) as Listener, onBlock(cb: Listener) { this.block = cb; return () => {}; } };
-  const graph = { sampleRate: 48000, now: () => now, click: () => () => {}, latency: () => null } as unknown as Graph;
+  const graph = { sampleRate: 48000, now: () => now, click: () => () => {}, latency: () => said } as unknown as Graph;
   const slot = (t: number) => Math.round(((t - grid.start) / BEAT) * perClick) + 0; // + 0: no -0
-  const stop = runGrid(graph, mic, grid, { beat: BEAT, bar: 4, perClick }, {
+  const stop = runGrid(graph, mic, grid, { beat: BEAT, bar: 4, perClick, plays: () => true }, {
     strum: (t) => heard.push(slot(t)),
     replace: (all) => heard.splice(0, heard.length, ...all.map(slot)),
-    tick: () => {},
+    tick: (_now, latency, click) => { clicks.push(click); lags.push(latency); },
   });
   const to = (t: number) => { for (; now < t; now += 0.01) vi.advanceTimersByTime(10); };
   /** A strum `off` seconds from its slot, reported 40 ms after it is played. */
@@ -90,4 +92,56 @@ it('places the whole take again when the latency is found, each strum once', () 
   strum(3, 0.02);
   to(now + 2);
   expect(heard).toEqual([0, 1, 3]);
+});
+
+it.each([0.02, null])('works out the delay of headphones the mic can’t hear, and places the take again (browser says %s)', (said) => {
+  Object.assign(ear, { latency: null, deaf: true });
+  const heard: number[] = [];
+  const clicks: string[] = [];
+  const { strum, to } = play(newGrid('a'), heard, 1, said, clicks);
+  to(0.1);
+  expect(clicks.at(-1)).toBe(said === null ? 'deaf' : 'heard');
+  // `strum` allows 50 ms for the way back; these take 150 more.
+  for (let i = 0; i < 14; i++) strum(i, 0.15);
+  to(now + 1);
+  expect(heard).toEqual(Array.from({ length: 14 }, (_, i) => i));
+  expect(clicks.at(-1)).toBe('heard');
+  // The next take starts with the delay, and lets go of it when its own strums say otherwise.
+  Object.assign(ear, { latency: null, deaf: false });
+  const lags: number[] = [];
+  const again = play(newGrid('b'), [], 1, said, [], lags);
+  expect(lags.at(-1)).toBeCloseTo(0.2, 2);
+  ear.deaf = true;
+  again.strum(0);
+  again.to(now + 1);
+  expect(lags.at(-1)).toBeCloseTo(said ?? 0, 2);
+  // A click the ear does hear, however late, outranks the strums.
+  ear.latency = 0.12;
+  again.to(now + 0.1);
+  again.strum(1);
+  expect(lags.at(-1)).toBeCloseTo(0.12, 2);
+});
+
+it('drops the strums’ delay for a click the mic hears after all, and other headphones for the next take', () => {
+  const late = () => { for (let i = 0; i < 14; i++) take.strum(i, 0.15); take.to(now + 0.1); };
+  const lags: number[] = [];
+  const next = () => { const seen: number[] = []; play(newGrid('n'), [], 1, 0.02, [], seen); return seen.at(-1); };
+  Object.assign(ear, { latency: null, deaf: true });
+  let take = play(newGrid('a'), [], 1, 0.02, [], lags);
+  late();
+  expect(lags.at(-1)).toBeCloseTo(0.2, 2);
+  ear.latency = 0.12;
+  take.strum(15);
+  take.to(now + 0.1);
+  expect(lags.at(-1)).toBeCloseTo(0.12, 2);
+  Object.assign(ear, { latency: null, deaf: false });
+  expect(next()).toBe(0.02);
+
+  ear.deaf = true;
+  take = play(newGrid('b'), [], 1, 0.02, [], lags);
+  late();
+  ear.deaf = false;
+  expect(next()).toBeCloseTo(0.2, 2);
+  media.dispatchEvent(new Event('devicechange'));
+  expect(next()).toBe(0.02);
 });

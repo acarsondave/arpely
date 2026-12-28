@@ -28,7 +28,7 @@ function Spider() {
 /** Every way a drill clicks, at 60 a minute; each returns its stop. */
 const ways: Record<string, (late: number) => () => void> = {
   metronome: (late) => schedule(clockOf(late), () => ({ bpm: 60, beats: 4 }), 'strum', () => undefined),
-  strums: (late) => runGrid(clockOf(late), { onBlock: () => () => undefined }, newGrid('a'), { beat: 1, bar: 4, perClick: 1 }, { strum: () => undefined, replace: () => undefined, tick: () => undefined }),
+  strums: (late) => runGrid(clockOf(late), { onBlock: () => () => undefined }, newGrid('a'), { beat: 1, bar: 4, perClick: 1, plays: () => true }, { strum: () => undefined, replace: () => undefined, tick: () => undefined }),
   spider: (late) => {
     io.clock = clockOf(late);
     const view = mount(<Spider />);

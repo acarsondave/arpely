@@ -16,12 +16,15 @@ const MAX_LATENCY_SEC = 0.4;
 /** Clicks heard before the ear may say it can't hear them: 15 s at 80 bpm. The phases need at least 10 to clear HEARD_Z. */
 export const DEAF_AFTER = 20;
 /** The ear decides from the latest this many clicks, so a noisy start ages out. */
-const KEEP = 32;
+const KEEP = 64;
 /**
  * Rayleigh statistic the click's phase must reach at one lag: how far the clicks' phases agree beyond
- * chance. Room noise and strums peak near 7 across the window's lags (groove.test.ts).
+ * chance. Noise and strums peak near 7 across the window's lags, but every click is another chance for a lucky peak:
+ * at 10 throughout, strums in headphones passed for the click in two takes of five within the minute. So once
+ * the ear has said it can't hear the click, it takes more to change its mind.
  */
-const HEARD_Z = 10;
+const HEARD_Z = 11;
+const LATE_Z = 15;
 /** Evaluations in a row the same lag (±1 bin) must clear HEARD_Z before the ear locks: one lucky peak isn't a click. */
 const CONFIRM = 3;
 /** The click partial the ear listens for (click.ts puts one at 2600 Hz). */
@@ -104,12 +107,13 @@ export class ClickEar {
   }
 
   /**
-   * The lag bin the heard clicks agree on, or null while none clears HEARD_Z. A click matches itself with a
+   * The lag bin the heard clicks agree on, or null while none agrees enough. A click matches itself with a
    * steady phase wherever it overlaps its own shape, tens of ms either side, so agreement alone can't say
    * where in there the click is: of the lags that clear, the one where the matches add up strongest is it.
    */
   private find(): number | null {
     const lags = this.heard[0]?.phase.re.length ?? 0;
+    const enough = this.clicks > DEAF_AFTER ? LATE_Z : HEARD_Z;
     let best = 0;
     let at: number | null = null;
     for (let l = 0; l < lags; l++) {
@@ -128,7 +132,7 @@ export class ClickEar {
         sumRe += r * s;
         sumIm += i * s;
       }
-      if (!power || (re * re + im * im) / power < HEARD_Z) continue;
+      if (!power || (re * re + im * im) / power < enough) continue;
       const strength = sumRe * sumRe + sumIm * sumIm;
       if (strength > best) {
         best = strength;

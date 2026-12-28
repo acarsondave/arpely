@@ -2,6 +2,7 @@
 import type { audioInput } from './browser';
 import { firstClick } from './countedIn';
 import { ClickEar, StrumEar } from './groove';
+import { delayFrom, type Plays } from './headphoneDelay';
 
 /** How far ahead the metronome books clicks on the context clock: covers a timer that fires late. */
 const LOOKAHEAD_SEC = 0.12;
@@ -10,6 +11,7 @@ const TICK_MS = 25;
 /** No strum for this long counts as quiet time; a take that is mostly quiet isn't kept. */
 const QUIET_MS = 6000;
 
+/** The way from click to mic: known, still being listened for, or given up on with nothing to stand in for it. */
 export type ClickState = 'heard' | 'waiting' | 'deaf';
 
 export type Graph = NonNullable<typeof audioInput.clock>;
@@ -21,12 +23,16 @@ type Raw = { t: number; stretch: Stretch };
  * One take's click grid, kept across a pause so a resumed take skips no clicks. `raw` keeps every strum
  * as heard, so the whole take can be placed again when the ear finds the real latency.
  */
-export type Grid = { key: string; ears: { click: ClickEar; strum: StrumEar } | null; start: number; booked: number; raw: Raw[]; latency: number | null };
+export type Grid = { key: string; ears: { click: ClickEar; strum: StrumEar } | null; start: number; booked: number; raw: Raw[]; latency: number | null; /** The headphones' delay, once the strums have told it. */ told: number | null };
 
-export const newGrid = (key: string): Grid => ({ key, ears: null, start: 0, booked: 0, raw: [], latency: null });
+export const newGrid = (key: string): Grid => ({ key, ears: null, start: 0, booked: 0, raw: [], latency: null, told: null });
 
-/** The click every `beat` seconds, the first of every `bar` accented, with `perClick` slots to strum on from each click to the next. */
-type Metre = { beat: number; bar: number; perClick: number };
+/** What the strums of the last take said, for the next one to start with: its lights would be early until the ear gives up again. Other headphones, or a click the mic hears, end it. */
+let lastTold: number | null = null;
+globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => void (lastTold = null));
+
+/** The click every `beat` seconds, the first of every `bar` accented, with `perClick` slots to strum on from each click to the next, and which of them are played. */
+type Metre = { beat: number; bar: number; perClick: number; plays: Plays };
 
 /**
  * Whether a strum belongs to the take: its nearest slot is the last click's or earlier (`in`), the slot
@@ -43,9 +49,10 @@ function standing({ t, stretch }: Raw, latency: number, { beat, perClick }: Metr
 /**
  * Plays the click on the context clock, finds the speaker-to-mic latency by hearing that click (ClickEar),
  * and hands each strum, latency taken off, to `strum`. Until the ear has heard the click the browser's own
- * latency stands in; with neither, strums wait unscored. Whenever the latency in use changes, `replace` gets
- * the whole take placed again, so one take never mixes two latencies. `tick` runs every scheduler wake with
- * the context time, the latency in use, the click's state and the quiet time since the last wake. Returns the stop.
+ * latency stands in, or the strums' own once the ear gives up (headphones); with neither, strums wait unscored.
+ * Whenever the latency in use changes, `replace` gets the whole take placed again, so one take never mixes two
+ * latencies. `tick` runs every scheduler wake with the context time, the latency in use, the click's state and
+ * the quiet time since the last wake. Returns the stop.
  */
 export function runGrid(
   graph: Graph,
@@ -65,9 +72,11 @@ export function runGrid(
   const stretch: Stretch = { start: grid.start, from: grid.booked, to: grid.booked };
   /** Strums heard so far ahead that their click isn't booked yet. */
   let early: Raw[] = [];
+  /** Strums there were when they were last asked for the delay. */
+  let asked = 0;
   let lastSound = performance.now();
   let quietFrom = lastSound;
-  const latency = () => ears.click.latency ?? graph.latency();
+  const latency = () => ears.click.latency ?? grid.told ?? (ears.click.deaf ? null : lastTold) ?? graph.latency();
   // A resume restarts the clock, so a strum keeps its place among the clicks, not its time.
   const placed = (r: Raw, inUse: number) => r.t - inUse - r.stretch.start + grid.start;
   const tell = (r: Raw, inUse: number) => {
@@ -91,7 +100,7 @@ export function runGrid(
     if (inUse !== null) early = early.filter((r) => tell(r, inUse));
     const t = performance.now();
     const quiet = t - lastSound >= QUIET_MS;
-    on.tick(now, latency() ?? 0, ears.click.latency !== null ? 'heard' : ears.click.deaf ? 'deaf' : 'waiting', quiet ? t - quietFrom : 0);
+    on.tick(now, latency() ?? 0, grid.told !== null || ears.click.latency !== null ? 'heard' : !ears.click.deaf ? 'waiting' : latency() === null ? 'deaf' : 'heard', quiet ? t - quietFrom : 0);
     quietFrom = t;
   };
   const scheduler = setInterval(book, TICK_MS);
@@ -99,6 +108,12 @@ export function runGrid(
 
   const stop = mic.onBlock((block, _rate, at) => {
     ears.click.push(block, at);
+    if (ears.click.latency !== null) lastTold = null;
+    if (ears.click.deaf && grid.told === null && grid.raw.length !== asked) {
+      asked = grid.raw.length;
+      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency());
+      lastTold = grid.told;
+    }
     const now = latency();
     // outputLatency can drift by fractions of a ms; only a real change places the take again.
     if (now !== null && (grid.latency === null || Math.abs(now - grid.latency) > 0.001)) {

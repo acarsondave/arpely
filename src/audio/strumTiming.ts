@@ -3,6 +3,8 @@ import { audioInput, inputScript } from './browser';
 import { useDrillRecord } from './drillRecord';
 import { IN_TIME_MS, PICK_IN_TIME_MS, REPORT_SEC, inTimePercent, tallyStrum, type TimingTally } from './groove';
 import { newPatternTally, patternScore, tallyPatternStrum, type PatternTally, type StrumPattern } from './pattern';
+import { toTheEar } from './headphoneDelay';
+import { isHeadset } from './headset';
 import { newGrid, runGrid, type ClickState, type Graph, type Grid } from './strumGrid';
 
 /** How long the check beside the arrow holds after an in-time strum: under a beat at 200 bpm. */
@@ -20,6 +22,12 @@ function liveClock(): Graph | null {
   const graph = audioInput.clock;
   if (!graph && audioInput.getState().status === 'live') throw new Error('The mic is live but its audio clock is missing');
   return graph;
+}
+
+/** Seconds since the take's first click, as the player hears it. */
+function heardSince(graph: Graph, grid: Grid, now: number, latency: number): number {
+  const mic = audioInput.getState();
+  return now - toTheEar(latency, graph.latency(), mic.status === 'live' && isHeadset(mic.device)) - grid.start;
 }
 
 /** A take keyed by tempo and attempt: a new key starts it over. */
@@ -49,7 +57,6 @@ export type StrumTimingView = {
   at: number;
   /** The last click `percent` counts: a little behind `at`, as its strum may still be on its way. */
   last: number;
-  /** Whether the mic hears the click: heard, still listening for it, or given up. */
   click: ClickState;
   quietMs: number;
 };
@@ -107,13 +114,13 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
     if (!graph) return;
     const log = record.start(() => ({ kind: picks ? 'picking' : 'strum-timing', targets: [], pool: [], capo: null, bpm: Math.round(60 / beat), settings: { inTimeMs } }), { key, epoch });
     let hold: ReturnType<typeof setTimeout> | undefined;
-    const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1 }, {
+    const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1, plays: () => true }, {
       tick: (now, latency, click, quiet) => {
         // The last click whose strum, late but in time, would have been reported by now.
         const last = Math.floor((now - latency - grid.start - inTimeMs / 1000 - REPORT_SEC) / beat);
         const percent = inTimePercent(tally, last, beat, inTimeMs);
         // The beat dots follow the click as it's heard from the speaker, like the pattern's cursor.
-        const heardAt = now - (graph.latency() ?? 0) - grid.start;
+        const heardAt = heardSince(graph, grid, now, latency);
         const at = heardAt < 0 ? -1 : Math.floor(heardAt / beat);
         setView((v) => (v.percent === percent && v.last === last && v.click === click && v.at === at && !quiet ? v : { ...v, percent, last, click, at, quietMs: v.quietMs + quiet }));
       },
@@ -205,10 +212,10 @@ export function useStrumPattern(pattern: StrumPattern, bpm: number, { running, c
     const graph = liveClock();
     if (!graph) return;
     const log = record.start(() => ({ kind: 'strum-pattern', targets: [], pool: [], capo: null, bpm, settings: { pattern: pattern.name, strokes: pattern.strokes.join(''), perClick: pattern.perClick } }), { key, epoch });
-    const stop = runGrid(graph, audioInput, grid, { beat, bar, perClick: pattern.perClick }, {
+    const stop = runGrid(graph, audioInput, grid, { beat, bar, perClick: pattern.perClick, plays: (slot) => pattern.strokes[((slot % n) + n) % n] !== 'rest' }, {
       tick: (now, latency, click, quiet) => {
         // The cursor follows the click as it's heard from the speaker; scoring waits for that slot's strum to come back.
-        const heardAt = now - (graph.latency() ?? 0) - grid.start;
+        const heardAt = heardSince(graph, grid, now, latency);
         const slot = heardAt < 0 ? -1 : Math.floor(heardAt / step) % n;
         const at = heardAt < 0 ? -1 : Math.floor(heardAt / beat);
         const score = patternScore(tally, pattern, Math.floor((now - latency - grid.start) / step) - 1, step);
