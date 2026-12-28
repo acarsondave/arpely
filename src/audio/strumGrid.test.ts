@@ -3,6 +3,7 @@ import { newGrid, runGrid, type Graph, type Grid } from './strumGrid';
 
 /** Strums the ear reports with the next block, as mic times, and the latency it has found. */
 const ear = vi.hoisted(() => ({ strums: [] as number[], latency: 0.05 as number | null, deaf: false }));
+const media = vi.hoisted(() => { const target = new EventTarget(); vi.stubGlobal('navigator', { mediaDevices: target }); return target; });
 vi.mock('./groove', async (real) => ({
   ...(await real<object>()),
   ClickEar: class {
@@ -119,4 +120,28 @@ it.each([0.02, null])('works out the delay of headphones the mic can’t hear, a
   again.to(now + 0.1);
   again.strum(1);
   expect(lags.at(-1)).toBeCloseTo(0.12, 2);
+});
+
+it('drops the strums’ delay for a click the mic hears after all, and other headphones for the next take', () => {
+  const late = () => { for (let i = 0; i < 14; i++) take.strum(i, 0.15); take.to(now + 0.1); };
+  const lags: number[] = [];
+  const next = () => { const seen: number[] = []; play(newGrid('n'), [], 1, 0.02, [], seen); return seen.at(-1); };
+  Object.assign(ear, { latency: null, deaf: true });
+  let take = play(newGrid('a'), [], 1, 0.02, [], lags);
+  late();
+  expect(lags.at(-1)).toBeCloseTo(0.2, 2);
+  ear.latency = 0.12;
+  take.strum(15);
+  take.to(now + 0.1);
+  expect(lags.at(-1)).toBeCloseTo(0.12, 2);
+  Object.assign(ear, { latency: null, deaf: false });
+  expect(next()).toBe(0.02);
+
+  ear.deaf = true;
+  take = play(newGrid('b'), [], 1, 0.02, [], lags);
+  late();
+  ear.deaf = false;
+  expect(next()).toBeCloseTo(0.2, 2);
+  media.dispatchEvent(new Event('devicechange'));
+  expect(next()).toBe(0.02);
 });

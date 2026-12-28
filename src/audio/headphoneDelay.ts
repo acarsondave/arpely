@@ -11,8 +11,11 @@ const LONGEST_SEC = 0.4;
 const PLAYER_SEC = 0.12;
 /** The furthest ahead of the click a player is taken to be, steadily. */
 const AHEAD_SEC = 0.1;
-/** Another reading of the strums is as good when it puts this share as many in time. */
-const AS_GOOD = 0.85;
+/**
+ * Another reading of the strums is as good when it puts this share as many in time. The question is put again with every
+ * strum, so one lucky run is enough to get past a higher one; old faithful read a slot out has two thirds in time.
+ */
+const AS_GOOD = 0.7;
 /** A shift this close to whole slots may be the right strums on the wrong counts. */
 const SLOT_SEC = 0.03;
 /** What a delay is taken to be, for that question only, when the browser gives none. */
