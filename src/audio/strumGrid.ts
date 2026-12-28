@@ -27,8 +27,9 @@ export type Grid = { key: string; ears: { click: ClickEar; strum: StrumEar } | n
 
 export const newGrid = (key: string): Grid => ({ key, ears: null, start: 0, booked: 0, raw: [], latency: null, told: null });
 
-/** What the strums of the last take said, for the next one to start with: its lights would be early until the ear gives up again. */
+/** What the strums of the last take said, for the next one to start with: its lights would be early until the ear gives up again. Other headphones, or a click the mic hears, end it. */
 let lastTold: number | null = null;
+globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => void (lastTold = null));
 
 /** The click every `beat` seconds, the first of every `bar` accented, with `perClick` slots to strum on from each click to the next, and which of them are played. */
 type Metre = { beat: number; bar: number; perClick: number; plays: Plays };
@@ -75,8 +76,7 @@ export function runGrid(
   let asked = 0;
   let lastSound = performance.now();
   let quietFrom = lastSound;
-  // The strums' word stands: by then the ear had given up, and what it finds later is a strum.
-  const latency = () => grid.told ?? ears.click.latency ?? (ears.click.deaf ? null : lastTold) ?? graph.latency();
+  const latency = () => ears.click.latency ?? grid.told ?? (ears.click.deaf ? null : lastTold) ?? graph.latency();
   // A resume restarts the clock, so a strum keeps its place among the clicks, not its time.
   const placed = (r: Raw, inUse: number) => r.t - inUse - r.stretch.start + grid.start;
   const tell = (r: Raw, inUse: number) => {
@@ -108,6 +108,7 @@ export function runGrid(
 
   const stop = mic.onBlock((block, _rate, at) => {
     ears.click.push(block, at);
+    if (ears.click.latency !== null) lastTold = null;
     if (ears.click.deaf && grid.told === null && grid.raw.length !== asked) {
       asked = grid.raw.length;
       grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency());

@@ -32,13 +32,15 @@ describe('ClickEar', () => {
     expect(ear.deaf).toBe(true);
   });
 
-  it('does not come to mistake them later in the take either', () => {
-    // Every further click is another chance for a lucky match: eight takes of a minute.
-    const fooled = Array.from({ length: 8 }, (_, n) => {
-      const mic = take({ beats: 80, latency: 0.08, clickGain: 0, noiseGain: 0.02, strums: (k) => ((k * (13 + 2 * n)) % 41) - 20 });
-      return hear(mic, 80).latency;
-    }).filter((l) => l !== null);
-    expect(fooled).toEqual([]);
+  // Each further click is another chance for a lucky match: these four fool the ear by the minute if late finds need no more proof.
+  it.each([10, 14, 16, 18])('does not come to mistake them later in the take either (%d)', (n) => {
+    const mic = take({ beats: 80, latency: 0.08, clickGain: 0, noiseGain: 0.02, strums: (k) => ((k * k * n) % 41) - 20 });
+    expect(hear(mic, 80).latency).toBeNull();
+  });
+
+  it('still finds a very quiet click late in the take', () => {
+    const mic = take({ beats: 64, latency: 0.137, clickGain: 0.01, noiseGain: 0.02, strums: (k) => ((k * 13) % 41) - 20 });
+    expect(hear(mic, 64).latency).toBeCloseTo(0.137, 2);
   });
 });
 

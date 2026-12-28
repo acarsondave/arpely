@@ -1,14 +1,18 @@
 /*
  * The delay of headphones, from the strums themselves. The mic can't hear a click that plays in someone's ears, and a
- * browser can leave out a wireless link's fifth of a second. Then every right strum looks late by the same amount. Nobody
- * plays a tenth of a second behind the click and stays that steady, so strums that do are telling the delay.
+ * browser can leave out a wireless link's fifth of a second. Then every right strum looks late by the same amount. Hardly anybody
+ * plays an eighth of a second behind the click and stays that steady, so strums that do are telling the delay.
  */
 import { IN_TIME_MS } from './groove';
 
 /** The longest delay looked for, as ClickEar's. */
 const LONGEST_SEC = 0.4;
 /** Less than this past the browser's own figure may be the player, and is scored as such. */
-const PLAYER_SEC = 0.1;
+const PLAYER_SEC = 0.12;
+/** The furthest ahead of the click a player is taken to be, steadily. */
+const AHEAD_SEC = 0.1;
+/** Another reading of the strums is as good when it puts this share as many in time. */
+const AS_GOOD = 0.85;
 /** A shift this close to whole slots may be the right strums on the wrong counts. */
 const SLOT_SEC = 0.03;
 /** What a delay is taken to be, for that question only, when the browser gives none. */
@@ -44,14 +48,20 @@ export function delayFrom(strums: readonly number[], step: number, plays: Plays,
   // The first delay that fits is the edge of those that do; the middle strum is the delay itself.
   const offs = asked.map((t) => off(t, best.delay)).filter((o) => Math.abs(o) < 2 * (IN_TIME_MS / 1000)).sort((a, b) => a - b);
   const delay = best.delay + (offs[offs.length >> 1] ?? 0);
-  const past = delay - (said ?? USUAL_SEC);
+  const usual = said ?? USUAL_SEC;
+  const past = delay - usual;
   if (said !== null && past < PLAYER_SEC) return null;
   const slots = Math.round(past / step);
-  return slots !== 0 && Math.abs(past - slots * step) < SLOT_SEC ? null : delay;
+  if (slots !== 0 && Math.abs(past - slots * step) < SLOT_SEC) return null;
+  // Where every slot is played, a little early looks the same as a slot late. The player's own reading comes first.
+  for (let own = delay - step; own > usual - AHEAD_SEC; own -= step) {
+    if (own < usual + PLAYER_SEC && inTime(own).length >= best.n * AS_GOOD) return null;
+  }
+  return delay;
 }
 
 /**
  * Seconds from a click being booked to the player hearing it, for the lights to keep to. `latency` runs on to the mic. A
- * wired or built-in mic adds next to nothing; a wireless one (`wireless`) takes about as long again as the way out.
+ * wired or built-in mic adds next to nothing; a wireless one (`wireless`) takes about as long again as the way out, whatever less the browser says.
  */
-export const toTheEar = (latency: number, said: number | null, wireless: boolean) => (wireless ? (said ?? latency / 2) : latency);
+export const toTheEar = (latency: number, said: number | null, wireless: boolean) => (wireless ? Math.min(latency, Math.max(said ?? 0, latency / 2)) : latency);

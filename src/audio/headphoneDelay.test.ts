@@ -29,5 +29,14 @@ it('does not take the pattern played a count late for a delay', () => {
 });
 
 it('times the lights by the way out alone when the mic is wireless too', () => {
-  expect([toTheEar(0.2, 0.02, false), toTheEar(0.35, 0.2, true), toTheEar(0.4, null, true)]).toEqual([0.2, 0.2, 0.2]);
+  expect([toTheEar(0.2, 0.02, false), toTheEar(0.35, 0.2, true), toTheEar(0.4, null, true), toTheEar(0.4, 0.015, true)]).toEqual([0.2, 0.2, 0.2, 0.2]);
+});
+
+it.each([-0.045, -0.06, -0.08])('scores a player steadily %f s ahead as ahead, where every slot is played', (ahead) => {
+  for (const [step, said] of [[1 / 3, 0.015], [0.4, 0.015], [0.25, 0.015]] as const) {
+    const strums = Array.from({ length: 30 }, (_, k) => k * step + 0.03 + ahead + (k % 2 ? 0.01 : -0.01));
+    expect(delayFrom(strums, step, () => true, said)).toBeNull();
+    // With no figure from the browser only steadiness is judged, but the lights don't move a slot.
+    expect(delayFrom(strums, step, () => true, null) ?? 0).toBeLessThan(0.05);
+  }
 });

@@ -105,12 +105,6 @@ it.each([0.02, null])('works out the delay of headphones the mic can’t hear, a
   to(now + 1);
   expect(heard).toEqual(Array.from({ length: 14 }, (_, i) => i));
   expect(clicks.at(-1)).toBe('heard');
-  // What the ear makes of later strums doesn't move the take.
-  ear.latency = 0.17;
-  strum(16, 0.15);
-  to(now + 1);
-  expect(heard.at(-1)).toBe(16);
-  expect(heard).toHaveLength(15);
   // The next take starts with the delay, and lets go of it when its own strums say otherwise.
   Object.assign(ear, { latency: null, deaf: false });
   const lags: number[] = [];
@@ -120,4 +114,9 @@ it.each([0.02, null])('works out the delay of headphones the mic can’t hear, a
   again.strum(0);
   again.to(now + 1);
   expect(lags.at(-1)).toBeCloseTo(said ?? 0, 2);
+  // A click the ear does hear, however late, outranks the strums.
+  ear.latency = 0.12;
+  again.to(now + 0.1);
+  again.strum(1);
+  expect(lags.at(-1)).toBeCloseTo(0.12, 2);
 });
