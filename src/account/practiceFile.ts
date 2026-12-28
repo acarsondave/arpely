@@ -38,7 +38,7 @@ const PREF: Partial<Record<string, Check>> = {
 } satisfies Record<Exclude<keyof Prefs, (typeof DEVICE_PREFS)[number]>, Check>;
 const META: Partial<Record<string, Check>> = {
   active: str, onboarding: isObj, quick: isObj, quickMinutes: num, nudgeDismissed: str, footageTakes: num,
-  knownChords: list, jotterOffered: str, film: (v) => v === 'on' || v === 'off', finder: isObj, playback: isObj, quiz: isObj,
+  knownChords: list, jotterOffered: str, film: (v) => v === 'on' || v === 'off', finder: isObj, playback: isObj, quiz: isObj, circle: isObj,
   legacy: (v) => isObj(v) && num(v.at) && str(v.day) && list(v.ids) && v.ids.every(str) && (v.note === undefined || typeof v.note === 'boolean') && [v.days, v.routines, v.bare].every((l) => l === undefined || (list(l) && l.every(str))),
 } satisfies Record<Exclude<keyof Meta, 'undo'>, Check>;
 /** A score's reps are drawn letter by letter, so they must be letters, one a counted rep. */

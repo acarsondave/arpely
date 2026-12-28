@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useShortcuts } from '../app/shortcuts';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { SrLive } from '../ui/feedback';
-import { useDesktop } from '../ui/media';
-import { circleIndex, NATURALS, nextQuestion, type Natural, type Question } from '../drills/circleQuiz';
-import { Wheel } from '../drills/Wheel';
-import { useCircleFit } from './circleFit';
+import { useDesktop, useDeskStep } from '../ui/media';
+import { askOf, isRight, question, spoken, STAGES, type Question } from '../drills/circleQuiz';
+import { Run, type Memory, type Recall } from '../drills/recall';
+import { keepCircle, readCircle } from '../store/circleRecall';
+import { AskedWheel, type Asked } from './AskedWheel';
+import { useCircleSize } from './circleFit';
+import { CirclePad } from './CirclePad';
 import { useStopwatch } from './clock';
-import { BestTrack, Count, Verdict } from './drill';
+import { BestTrack, Count } from './drill';
 import type { SessionBar } from './coachBar';
 import { DrillActs } from './drillFoot';
 import { DeskDrill, mmss, Page, ResultTop, RunLog, SideCard, Top, type LogRow } from './frame';
@@ -16,15 +19,15 @@ import { MissedList } from './MissedList';
 import { AUTO_NEXT, Result, ResultActions, SaveNote, useAutoNext, useOnEnd } from './result';
 
 const TITLE = 'Note circle';
-export const CIRCLE_UNIT = 'right';
-/** A question unanswered this long shows its answer and moves on, counted as missed. */
-const SLOW_MS = 8000;
-/** How long a verdict stays before the next question: a right answer is a glance, a miss needs reading. */
-const RIGHT_HOLD_MS = 700;
-const MISS_HOLD_MS = 1600;
-/** What happened to the question on screen: open, answered right, answered wrong, or left too long. */
-type State = { q: Question; status: 'ask' | 'right' | 'wrong' | 'slow'; picked?: Natural; beat: number };
-type Missed = { ask: string; answer: Natural };
+/** Not "right": those scores came from an easier circle, with the names printed and no sharps, and stay out of this one's best. */
+export const CIRCLE_UNIT = 'named';
+/** A question unanswered this long shows its answer and counts as missed: long enough to count round in your head. */
+const SLOW_MS = 12_000;
+/** How long an answer stays: a right one is a glance at its place, a miss needs reading. */
+const RIGHT_HOLD_MS = 800;
+const MISS_HOLD_MS = 2200;
+
+type State = Asked & { beat: number };
 
 type CircleProps = {
   task: Task;
@@ -40,54 +43,80 @@ type CircleProps = {
   note?: string | null;
 };
 
-type Phase = 'running' | 'paused';
+/** Note circle: one note is named, the rest of the circle is blank, and the player names the note asked for. */
+export function NoteCircle(props: CircleProps) {
+  const [recall, setRecall] = useState<Recall | null>(null);
+  useEffect(() => {
+    let gone = false;
+    readCircle()
+      .catch((err: unknown) => {
+        console.warn('What is remembered of the note circle could not be read; starting fresh.', err);
+        return {};
+      })
+      .then((r) => { if (!gone) setRecall(r); });
+    return () => {
+      gone = true;
+    };
+  }, []);
+  return recall ? <CircleRun {...props} recall={recall} /> : <Page>{null}</Page>;
+}
 
-/** Note circle: one question at a time ("After F"), answered from a tray of the naturals, scored by answers right. */
-export function NoteCircle({ task, coached, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note }: CircleProps) {
+function CircleRun({ task, coached, nextLabel, session, last, best, onSettle, onNext, onSkipNext, onEnd, note, recall }: CircleProps & { recall: Recall }) {
   const desk = useDesktop();
-  const fit = useCircleFit();
+  const wide = useDeskStep() >= 2;
+  const size = useCircleSize();
   const total = task.seconds;
-  const [held, setPhase] = useState<Phase>('running');
+  const [held, setHeld] = useState<'running' | 'paused'>('running');
   const [played, reset] = useStopwatch(held === 'running', total);
   const left = Math.max(0, total - played);
   const over = played >= total;
   const running = held === 'running' && !over;
 
-  const [state, setState] = useState<State>(() => ({ q: nextQuestion(null), status: 'ask', beat: 0 }));
+  const known = useRef(recall);
+  const [first] = useState(() => new Run(STAGES, recall, Date.now()));
+  const run = useRef(first);
+  const [state, setState] = useState<State>(() => ({ q: question(first.current), status: 'ask', beat: 0 }));
   const [right, setRight] = useState(0);
   const [answered, setAnswered] = useState(0);
-  const [missed, setMissed] = useState<Missed[]>([]);
-  /** Every tapped answer, newest first, for the desktop's session log. */
+  const [missed, setMissed] = useState<Question[]>([]);
+  /** Every answer given, newest first, for the desktop's session log. */
   const [log, setLog] = useState<LogRow[]>([]);
+  const askedAt = useRef(0);
 
-  const ask = () => setState((s) => ({ q: nextQuestion(s.q), status: 'ask', beat: s.beat + 1 }));
+  const ask = () => setState((s) => ({ q: question(run.current.current), status: 'ask', beat: s.beat + 1 }));
 
-  // An open question times out into the answer; a shown verdict holds, then the next question comes.
-  // Both timers only run while the clock does, so a pause freezes the question where it is.
+  /** Each answer is kept as it lands, so a skip or a closed tab still remembers what was missed. */
+  const settle = (ok: boolean) => {
+    const { q } = state;
+    const memory: Memory | null = run.current.answer(ok, performance.now() - askedAt.current > q.slowMs, Date.now());
+    if (memory) {
+      known.current = { ...known.current, [q.id]: memory };
+      keepCircle(q.id, memory).catch((err: unknown) => console.warn('A note circle answer was not remembered.', err));
+    }
+    if (!ok) setMissed((m) => [...m, q]);
+  };
+  const tooSlow = useEffectEvent(() => {
+    settle(false);
+    setState((s) => ({ ...s, status: 'slow' }));
+  });
+  const next = useEffectEvent(ask);
+
+  // Both waits only run while the clock does, so a pause freezes the question where it is.
   useEffect(() => {
     if (!running) return;
-    if (state.status === 'ask') {
-      const id = setTimeout(() => {
-        setMissed((m) => [...m, { ask: state.q.ask, answer: state.q.answer }]);
-        setState((s) => ({ ...s, status: 'slow' }));
-      }, SLOW_MS);
-      return () => clearTimeout(id);
-    }
-    const id = setTimeout(() => setState((s) => ({ q: nextQuestion(s.q), status: 'ask', beat: s.beat + 1 })), state.status === 'right' ? RIGHT_HOLD_MS : MISS_HOLD_MS);
+    if (state.status === 'ask') askedAt.current = performance.now();
+    const id = state.status === 'ask' ? setTimeout(tooSlow, SLOW_MS) : setTimeout(next, state.status === 'right' ? RIGHT_HOLD_MS : MISS_HOLD_MS);
     return () => clearTimeout(id);
-  }, [running, state.status, state.beat, state.q]);
+  }, [running, state.status, state.beat]);
 
-  const pick = (n: Natural) => {
+  const pick = (said: string) => {
     if (!running || state.status !== 'ask') return;
+    const ok = isRight(state.q, said);
+    settle(ok);
     setAnswered((a) => a + 1);
-    setLog((l) => [{ left, chord: n, ok: n === state.q.answer }, ...l]);
-    if (n === state.q.answer) {
-      setRight((r) => r + 1);
-      setState((s) => ({ ...s, status: 'right', picked: n }));
-    } else {
-      setMissed((m) => [...m, { ask: state.q.ask, answer: state.q.answer }]);
-      setState((s) => ({ ...s, status: 'wrong', picked: n }));
-    }
+    setLog((l) => [{ left, chord: said, ok }, ...l]);
+    if (ok) setRight((r) => r + 1);
+    setState((s) => ({ ...s, status: ok ? 'right' : 'wrong', picked: said }));
   };
 
   const result = answered === 0 ? 'zero' : best === undefined ? 'first' : right > best ? 'best' : 'normal';
@@ -97,7 +126,7 @@ export function NoteCircle({ task, coached, nextLabel, session, last, best, onSe
 
   const [auto, restartAuto] = useAutoNext(coached && over && !note, onNext);
 
-  const pause = () => setPhase((p) => (p === 'running' ? 'paused' : 'running'));
+  const pause = () => setHeld((h) => (h === 'running' ? 'paused' : 'running'));
   const again = () => {
     reset();
     setRight(0);
@@ -105,21 +134,21 @@ export function NoteCircle({ task, coached, nextLabel, session, last, best, onSe
     setMissed([]);
     setLog([]);
     restartAuto();
-    setPhase('running');
+    setHeld('running');
+    run.current = new Run(STAGES, known.current, Date.now());
     ask();
   };
   const skip = coached ? { s: onSkipNext } : {};
   useShortcuts(over ? { a: again, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { Space: pause, Escape: onEnd, ...skip }, { modal: false });
 
   if (over) {
-    // A question asked twice and missed twice is one thing to learn, listed once.
-    const list = missed.filter((m, i) => missed.findIndex((o) => o.ask === m.ask) === i);
-    const sr = result === 'zero' ? 'Nothing answered.' : `${right} right.${list.length ? ` Missed ${list.length}.` : ''}${result === 'best' ? ` New best, up from ${best}.` : ''}`;
-    const extra = list.length ? <MissedList rows={list} /> : undefined;
+    // A question missed twice is one thing to learn, listed once.
+    const list = missed.filter((m, i) => missed.findIndex((o) => o.id === m.id) === i).map((m) => ({ ask: askOf(m), answer: m.answer }));
+    const sr = result === 'zero' ? 'Nothing answered.' : `${right} named.${list.length ? ` Missed ${list.length}.` : ''}${result === 'best' ? ` New best, up from ${best}.` : ''}`;
     return (
       <Page>
         {session ? session.top : <ResultTop title={TITLE} onClose={onEnd} />}
-        <Result kind={result} value={right} unit={CIRCLE_UNIT} last={last} best={best} sr={sr} zeroLine="Nothing answered" extra={result === 'zero' ? undefined : extra} />
+        <Result kind={result} value={right} unit={CIRCLE_UNIT} last={last} best={best} sr={sr} zeroLine="Nothing answered" extra={result === 'zero' || !list.length ? undefined : <MissedList rows={list} />} />
         <SaveNote note={note} />
         {coached && nextLabel !== undefined ? <ResultActions coached next={nextLabel ?? 'Finish'} left={auto} of={AUTO_NEXT} onAgain={again} onNext={onNext} onSkip={onSkipNext} /> : <ResultActions onAgain={again} onDone={onNext} />}
       </Page>
@@ -127,93 +156,45 @@ export function NoteCircle({ task, coached, nextLabel, session, last, best, onSe
   }
 
   const { q, status, picked, beat } = state;
-  const shown = status !== 'ask';
-  const fx = status === 'right' ? 'heard' : status === 'wrong' ? 'wrong' : 'listening';
   const paused = held === 'paused';
-  const sr = paused ? 'Paused.' : status === 'right' ? `Right, ${q.answer}. ${right} right.` : status === 'wrong' ? `Not ${picked}. ${q.ask} is ${q.answer}.` : status === 'slow' ? `The answer was ${q.answer}.` : `${q.ask}?`;
-  const wheel = (size: number) => <Wheel size={size} hi={shown ? [q.from, q.answer] : [q.from]} arc={shown ? { from: circleIndex(q.from), to: circleIndex(q.answer), dir: q.dir } : undefined} />;
-  const tray = (
-    <div className={`grid grid-cols-7 ${desk ? 'w-full max-w-(--circle-tray-desk) gap-2' : 'gap-1.25 slim-phone:grid-cols-8 sideways:grid-cols-8'}`} role="group" aria-label="Answers">
-      {NATURALS.map((n) => {
-        const isAnswer = n === q.answer && shown;
-        const mine = n === picked && status === 'wrong';
-        const look =
-          isAnswer && status === 'right'
-            ? 'fx-pop bg-ok text-canvas'
-            : isAnswer
-              ? 'bg-transparent text-tint-text shadow-[inset_0_0_0_2.5px_var(--tint)]'
-              : mine
-                ? 'bg-cell2 text-label3 line-through decoration-bad decoration-2'
-                : `press ${desk ? 'desk-hover-lift bg-canvas' : 'bg-cell'} text-label shadow-[inset_0_0_0_1px_var(--sep)]`;
-        return (
-          <button key={n} type="button" disabled={!running || shown} aria-label={n} onClick={() => pick(n)} className={`grid place-items-center rounded-xl font-bold disabled:cursor-default ${desk ? 'h-20 text-title1' : 'h-14 text-title3 slim-phone:col-span-2 slim-phone:nth-5:col-start-2 slim-phone:tiny-phone:h-11 sideways:col-span-2 sideways:nth-5:col-start-2 sideways:h-11'} ${look}`}>
-            {n}
-          </button>
-        );
-      })}
-    </div>
-  );
-  const read = (width: number) => (
-    <div className="flex flex-col items-end" style={{ width }}>
-      <Count value={right} />
-      <div className="mt-3 w-full">
-        <BestTrack value={right} last={last} best={best} big={desk} newBest={best !== undefined && right > best} />
-      </div>
-    </div>
-  );
-  const actions = (
-    <DrillActs paused={paused} coached={coached} onPause={pause} onAgain={again} onSkip={onSkipNext} onEnd={onEnd} />
-  );
+  const sr = paused ? 'Paused.' : status === 'right' ? `Right, ${q.answer}. ${right} named.` : status === 'ask' ? `${askOf(q)}?` : `${status === 'wrong' ? `Not ${picked}. ` : ''}${askOf(q)} is ${q.answer}.`;
+  const wheel = <AskedWheel size={size} q={q} beat={beat} status={status} picked={picked} />;
+  const pad = <CirclePad key={beat} open={running && status === 'ask'} none={q.id.startsWith('gap')} picked={picked} right={status === 'right'} onPick={pick} />;
+  const track = <BestTrack value={right} last={last} best={best} big={desk} newBest={best !== undefined && right > best} />;
+  const actions = <DrillActs paused={paused} coached={coached} onPause={pause} onAgain={again} onSkip={onSkipNext} onEnd={onEnd} />;
+  const top = { title: TITLE, clock: mmss(left), clockLabel: `${left} seconds left`, rail: session?.rail(total ? played / total : 0) };
 
   if (desk) {
     return (
       <Page>
-        <SrLive>{sr}</SrLive>
-        <Top title={TITLE} clock={mmss(left)} clockLabel={`${left} seconds left`} rail={session?.rail(total ? played / total : 0)} />
+        <SrLive>{spoken(sr)}</SrLive>
+        <Top {...top} />
         <DeskDrill
-          label={q.ask}
-          log={fit.wide && <RunLog rows={log} />}
-          stage={
-            <>
-              <div className="relative">
-                <h2 key={`q${beat}`} className="leading-none font-bold tracking-tight" style={{ fontSize: 'clamp(72px, min(7vw, 14vh), 140px)' }}>
-                  {q.ask}
-                </h2>
-                <div className="absolute inset-y-0 left-full ml-6 flex items-center">
-                  <Verdict fx={fx} beat={beat} big heardAs={picked} />
-                </div>
-              </div>
-              {tray}
-            </>
-          }
+          label={TITLE}
+          log={wide && <RunLog rows={log} />}
+          stage={<>{wheel}{pad}</>}
           side={
-            <>
-              <SideCard className="flex flex-1 flex-col justify-end [&>div]:w-full!">{read(240)}</SideCard>
-              <SideCard className="flex justify-center">{wheel(232)}</SideCard>
-            </>
+            <SideCard className="flex flex-1 flex-col items-end justify-center gap-3">
+              <Count value={right} />
+              {track}
+            </SideCard>
           }
         />
         {actions}
       </Page>
     );
   }
-
   return (
     <Page>
-      <SrLive>{sr}</SrLive>
-      <Top title={TITLE} clock={mmss(left)} clockLabel={`${left} seconds left`} end={{ label: 'End', onClick: onEnd }} rail={session?.rail(total ? played / total : 0)} />
-      <div className={`flex min-h-0 flex-1 flex-col justify-evenly sideways:grid sideways:grid-cols-2 sideways:content-center sideways:items-center sideways:gap-x-6 ${fit.tight ? 'gap-2 py-1' : 'gap-4 py-2 tiny-phone:gap-2 tiny-phone:py-1'}`}>
-        <div className={`flex flex-col ${fit.tight ? 'gap-3' : 'gap-5'}`}>
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <h2 className={`${fit.type} font-bold whitespace-nowrap`}>{q.ask}</h2>
-              <Verdict fx={fx} beat={beat} heardAs={picked} />
-            </div>
-            {read(fit.read)}
-          </div>
-          {tray}
+      <SrLive>{spoken(sr)}</SrLive>
+      <Top {...top} end={{ label: 'End', onClick: onEnd }} />
+      <div className="grid min-h-0 flex-1 content-evenly justify-items-center gap-3 py-2 tiny-phone:gap-1 tiny-phone:py-1 sideways:grid-cols-[auto_1fr] sideways:items-center sideways:gap-x-8">
+        <div className="flex w-full items-center gap-4 sideways:col-start-2">
+          <Count value={right} />
+          <div className="min-w-0 flex-1 pt-5">{track}</div>
         </div>
-        <div className="flex justify-center">{wheel(fit.wheel)}</div>
+        <div className="sideways:col-start-1 sideways:row-span-2 sideways:row-start-1">{wheel}</div>
+        {pad}
       </div>
       {actions}
     </Page>

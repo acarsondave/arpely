@@ -1,20 +1,15 @@
-import { BP, useDeskStep, useLowPhone, useMedia, useShortPhone } from '../ui/media';
-import { useSidewaysPhone } from '../ui/orientation';
+import { useDesktop, useMedia, useShortPhone, useLowPhone } from '../ui/media';
+import { useFlatPhone, useSidewaysPhone } from '../ui/orientation';
 
-/**
- * How the note circle drill fits its screen. On a phone the question ("Before D") and a miss chip stay on one line
- * beside the count, so no question moves the answers. The circle gives up height on a short phone, and on a slim one
- * up to 720 high, where the answers take two rows; 164 and 148 are the least that keep about 1px between its notes.
- * On its side the phone gives this column half its width, so it takes the slim sizes and the two rows of answers.
- */
-export function useCircleFit() {
-  const slim = useMedia(`(width < ${BP.slim}px)`);
-  const roomy = useMedia(`(width >= ${BP.roomy}px)`);
+/** How wide the note circle draws. It holds the question, so it takes the height the count and the keys leave. */
+export function useCircleSize(): number {
+  const desk = useDesktop();
+  const [tall, roomy] = [useMedia('(min-height: 860px)'), useMedia('(min-height: 720px)')];
   const short = useShortPhone();
   const low = useLowPhone();
   const sideways = useSidewaysPhone();
-  // Widths checked in Roboto and San Francisco, the two faces phones draw this in.
-  const ask = slim || sideways ? { type: 'text-title1', read: 96 } : { type: roomy ? 'text-display-s' : 'text-large', read: 120 };
-  const wheel = slim ? (short ? 148 : low ? 164 : 236) : short ? 176 : 236;
-  return { wide: useDeskStep() >= 2, wheel, tight: (slim && low) || sideways, ...ask };
+  const flat = useFlatPhone();
+  if (desk) return tall ? 460 : roomy ? 380 : 312;
+  if (sideways) return flat ? 180 : 220;
+  return short ? 212 : low ? 244 : 288;
 }

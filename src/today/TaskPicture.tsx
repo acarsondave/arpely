@@ -57,7 +57,7 @@ export function TaskPicture({ task }: { task: Task }) {
     case 'circle':
       return (
         <Card>
-          <Wheel size={224} />
+          <Wheel size={240} label="The twelve notes in a circle" />
         </Card>
       );
     case 'ear':

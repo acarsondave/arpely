@@ -3,6 +3,7 @@
  * the streak, missed days, Quick Paths' selection and the routine JSON format.
  */
 
+import type { Recall } from '../drills/recall';
 import type { Matching } from './prefTypes';
 import { lineAt, taskLines, type ImportResult } from './routineImport';
 
@@ -167,6 +168,8 @@ export type Meta = {
   playback: { at: number; pips: number };
   /** The ear quiz by kind: the level, right answers in a row, and the items missed still to come back. */
   quiz: Partial<Record<'chordtype' | 'nextchord', { at: number; pips: number; missed: string[] }>>;
+  /** What is remembered of the note circle, by question id. */
+  circle: Recall;
   /** Where bringing Daily Fret practice across last stopped: the old document's `updatedAt`, its latest day,
       that day's ticks and whether it had a note, and all days (absent in older records) and routines seen;
       whether the strums and the scores earlier conversions dropped have been looked for, and the strum tasks
