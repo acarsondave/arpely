@@ -3,6 +3,7 @@ import { Filming, useRec } from './film';
 import { useAccount } from '../account/session';
 import { prefetchInstall } from '../app/installEntry';
 import { countFinishedSession } from '../app/installState';
+import { useKeepAwake } from '../app/keepAwake';
 import { navigate, ROUTES } from '../app/router';
 import { useInputState, useMicLease } from '../audio/browser';
 import { sleepCoach, wakeCoach } from '../audio/coach';
@@ -183,6 +184,8 @@ function Session({ plan }: { plan: SessionPlan }) {
 
   const task = plan.tasks[run.at];
   const listens = !!task && LISTENS.has(task.drill);
+  // A long task may pass without a touch, so its own length comes on top.
+  useKeepAwake(!!task && stage !== 'resume' && stage !== 'summary', `${stage} ${run.at}`, 20 + (task?.seconds ?? 0) / 60);
   const waits = useLibraryWait(lib.status, task?.drill, byEar);
 
   useEffect(() => {
@@ -369,15 +372,11 @@ function Session({ plan }: { plan: SessionPlan }) {
         plan={plan}
         run={run}
         onExit={exit}
-        onResume={() => {
-          setCount(0);
-          setStage('intro');
-        }}
+        onResume={toIntro}
         onRestart={() => {
           clearRun();
           setRun(newRun(plan));
-          setCount(0);
-          setStage('intro');
+          toIntro();
         }}
       />
     );
