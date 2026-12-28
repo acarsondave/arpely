@@ -53,8 +53,10 @@ type EarPathProps = {
 export function EarPath(p: EarPathProps) {
   const [take, setTake] = useState(0);
   const quiet = useEarQuiet();
+  // Going on without the microphone is for this sitting. Only the switch in the setup is remembered.
+  const [without, setWithout] = useState(false);
   if (quiet.on === null) return <DrillLoading title={p.task.title} onClose={p.onEnd} />;
-  return <Sitting key={take} {...p} quiet={quiet.on} onQuiet={() => quiet.set(true)} onAgain={() => setTake((n) => n + 1)} />;
+  return <Sitting key={take} {...p} quiet={quiet.on || without} onQuiet={() => setWithout(true)} onAgain={() => setTake((n) => n + 1)} />;
 }
 
 function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session, onSettle, onNext, onSkipNext, onEnd, note, quiet, onQuiet, onAgain }: EarPathProps & { quiet: boolean; onQuiet: () => void; onAgain: () => void }) {

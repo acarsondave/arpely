@@ -5,7 +5,7 @@ import { createServer as freePort } from 'node:net';
 import { chromium, webkit } from 'playwright-core';
 import { createServer } from 'vite';
 import { INTERVALS, TUNES } from '../src/ear/notes.ts';
-import { answers, done, five, keptRun, laidOut, logOf, press, rootOf, secondsLeft, stored, string, until, voice, words } from './ear-page.mjs';
+import { answers, done, five, keptRun, laidOut, logOf, press, rootOf, secondsLeft, stepAndStart, stored, string, until, voice, words } from './ear-page.mjs';
 import { roomScript } from './ear-room.mjs';
 
 const OUT = process.env.EAR_SHOTS ?? '.verify/ear';
@@ -333,6 +333,12 @@ const PARTS = {
     check('judging himself, he can hear it again', (await until(page, 'Listen')) && (await until(page, 'Check it on the guitar')), await words(page));
     await press(page, 'I had it');
     check('and goes on', await until(page, 'That\u2019s it'), await words(page));
+    // Going on without it was for that sitting only.
+    check('no choice was saved', !(await stored(page, 'prefs')).earQuiet);
+    await page.addInitScript(() => (window.__refuse = false));
+    await page.goto(`${BASE}/practice`, { waitUntil: 'domcontentloaded' });
+    check('with the mic allowed next time, it listens', await until(page, 'Humming is fine', 40_000), await words(page));
+    check('and nobody has to judge himself', (await page.getByRole('button', { name: 'I sang it' }).count()) === 0);
     return { ctx, errors };
   },
   async lost() {
@@ -363,6 +369,14 @@ const PARTS = {
     await page.getByRole('button', { name: /^Start/ }).click();
     check('a step picked is the one that runs', await until(page, 'Which one is it', 30_000), await words(page));
     check('and it is kept', (await logOf(page)).some((r) => r.kind === 'go' && r.to === 4));
+    if (!desk) {
+      // Opened small: the shots above open tall and shrink, which hides where the list starts out.
+      const small = await open({ path: '/drills?d=ear', size: [568, 320], log: go(5) });
+      const [step, start] = await stepAndStart(small.page);
+      check('the step you are on is clear of Start', step.y > 0 && step.y + step.height <= start.y, JSON.stringify(step));
+      await small.page.screenshot({ path: `${OUT}/setup-opened-568.png` });
+      await small.ctx.close();
+    }
     return { ctx, errors };
   },
 };

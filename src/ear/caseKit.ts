@@ -85,3 +85,14 @@ export function room(mic = true) {
   return { io, wait, played, sing: (midi: number, sec = 0.9) => ears.held?.(voice(midi, sec)), play: (midi: number, sec?: number) => ears.held?.(string(midi, sec)), pick: (midi: number) => ears.picked?.(midi) };
 }
 export const LEARN: Part = { kind: 'learn', on: 'P5', level: 0, seconds: 300, why: '' };
+
+/** The step reached after 60 days of so few answers a day, all right. */
+export function shortDays(asked: number): number {
+  let log = addRuns({}, START);
+  for (let day = 1; day <= 60; day++) {
+    const part = today(log, MONDAY + day * DAY, 60)[0]!;
+    const run = { at: MONDAY + day * DAY, level: part.level, right: asked, asked };
+    log = addRuns(log, [part.kind === 'tune' ? { ...run, kind: 'tune', tune: part.tune!, place: part.place! } : { ...run, kind: part.kind as 'learn', on: part.on!, gut: asked, mixed: 0 }]);
+  }
+  return standing(log, MONDAY + 60 * DAY).step;
+}

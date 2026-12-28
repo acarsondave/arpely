@@ -89,3 +89,10 @@ export async function rootOf(page) {
   return midiAt({ string: Number(s), fret: Number(f) });
 }
 export const done = (page, timeout = 90_000) => page.getByRole('heading', { name: /Done for today|Nothing answered/ }).waitFor({ timeout }).then(() => true, () => false);
+/** Where the setup shows the step you are on, and its Start button. */
+export async function stepAndStart(page) {
+  const start = page.getByRole('button', { name: /^Start/ });
+  await start.waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+  return Promise.all([page.locator('[aria-current=step]').boundingBox(), start.boundingBox()]);
+}

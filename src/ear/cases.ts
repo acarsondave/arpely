@@ -3,7 +3,7 @@ import { INTERVALS, ORDER, TUNES, TuneFollower, barLines, learnQuestion, midiAt,
 import { LEARN_LEVELS, STEPS, addRuns, mergeLogs, readRun, songFor, standing, today, type EarRun, type Part } from './path';
 import { FindNote, LearnSet, TellSet, TuneHunt, type EarIo, type Ears } from './stages';
 import { Turn, judgeSung, offBy, type Held } from './turn';
-import { C3, DAY, LEARN, MONDAY, QUICK, SLOW, START, STEADY, at, learned, ok, room, same, seeded, simulate, string, turn, voice } from './caseKit';
+import { C3, DAY, LEARN, MONDAY, QUICK, SLOW, START, STEADY, at, learned, ok, room, same, seeded, shortDays, simulate, string, turn, voice } from './caseKit';
 
 export const cases: readonly (readonly [string, () => void])[] = [
   ['C on string 5, fret 3 goes to G on string 4, fret 5', () => { same(C3.next, { string: 4, fret: 5 }); same([C3.rootMidi, C3.nextMidi], [48, 55]); }],
@@ -168,7 +168,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     same(ears.guitarNext?.(), true);
   }],
   ['nothing sung is not right', () => { const t = new Turn(C3); t.skip(); t.skip(); t.skip(); same([t.phase, t.verdict().right, t.verdict().guitar], ['done', false, null]); }],
-
   ['a whole question: the song, the note, the voice, the guitar, then the next one', () => {
     const r = room(), set = new LearnSet(r.io, LEARN, { lo: 43, hi: 62 }, 'twinkle'), seen: string[] = [];
     set.subscribe(() => { if (seen.at(-1) !== set.state.phase) seen.push(set.state.phase); });
@@ -299,7 +298,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     const peek = new TuneHunt(r.io, { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' });
     peek.peek(); r.pick(60); same(peek.run(1)!.peeked, true);
   }],
-
   ['the first day explains the idea, then finds the voice', () => same(today({}, MONDAY, 600).map((p) => p.kind), ['about', 'note'])],
   ['ten minutes is half singing, half a tune; three minutes takes turns', () => {
     const log = addRuns({}, START);
@@ -339,6 +337,11 @@ export const cases: readonly (readonly [string, () => void])[] = [
     same([today(after, MONDAY + 2 * DAY, 600)[0]!.kind, today(after, MONDAY + 2 * DAY, 600)[0]!.on], ['learn', 'P5']);
     const both = addRuns(after, [{ at: MONDAY + 2 * DAY, kind: 'learn', on: 'P5', level: 3, right: 7, asked: 8 }]);
     same(today(both, MONDAY + 3 * DAY, 600)[0]!.kind, 'tell');
+  }],
+  ['one or two answers a day still get somewhere', () => {
+    for (const asked of [1, 2]) ok(shortDays(asked) >= 3, `${asked} a day: step ${shortDays(asked)}`);
+    const half = [0, 2].map((right, n): EarRun => ({ at: MONDAY + n * DAY, kind: 'learn', on: 'P5', level: 0, right, asked: 2 }));
+    same(standing(addRuns({}, [...START, ...half]), MONDAY + DAY).level, 0, 'half right is not good');
   }],
   ['a test that went badly is followed by practice, not by another test', () => {
     const go: EarRun = { at: MONDAY, kind: 'go', to: 7 };

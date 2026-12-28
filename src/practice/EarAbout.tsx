@@ -22,7 +22,7 @@ type PageOf = { say: string; sub: string; picture: ReactNode; notes: Sound[] };
 const PAGES: readonly [PageOf, PageOf, PageOf] = [
   { say: 'The root is home', sub: 'Any note can be the root. Here it is C, string 5, fret 3.', picture: <EarNeck dots={dots(C).slice(0, 1)} from={2} />, notes: [{ midi: midiAt(C.root), at: 0, sec: 1.4 }] },
   { say: 'Count names, not frets', sub: 'The root is 1. From C, the 5th is G.', picture: <CountNames />, notes: pair(C) },
-  { say: 'One shape that moves', sub: 'Next string, 2 frets up. The same distance every time.', picture: <EarNeck dots={[...dots(C), ...dots(D)]} from={2} />, notes: [...pair(C), ...pair(D, 2.6)] },
+  { say: 'One shape that moves', sub: 'Next string, 2 frets up. It moves along the neck.', picture: <EarNeck dots={[...dots(C), ...dots(D)]} from={2} />, notes: [...pair(C), ...pair(D, 2.6)] },
 ];
 
 type AboutProps = { top: ReactNode; /** The last page's button. */ done: string; onDone: () => void; /** Desktop ends a session here; elsewhere the top bar does. */ end?: { coached: boolean; onClick: () => void }; /** Esc, where nothing else on the screen has it. */ onClose?: () => void };
