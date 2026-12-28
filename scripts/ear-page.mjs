@@ -27,14 +27,16 @@ export async function keptRun(page, kind) {
     await page.waitForTimeout(100);
   }
 }
-/** Presses `name` five times, letting each sound out. How many notes the app started, and what it cost on the clock. */
-export async function five(page, name, sec) {
-  const [from, clock] = [await page.evaluate(() => window.__plays.length), await secondsLeft(page)];
+/** Presses `name` five times, letting each sound out. How many times it sounded, at `each` notes a time, and what it cost on the clock. */
+export async function five(page, name, sec, each = 1) {
+  // Safari on a Mac plays a file a time, everything else its notes.
+  const sounded = () => page.evaluate((n) => window.__plays.length / n + window.__files.filter((f) => f.said === 'ok').length, each);
+  const [from, clock] = [await sounded(), await secondsLeft(page)];
   for (let i = 0; i < 5; i++) {
     await press(page, name);
     await page.waitForTimeout(sec * 1000 + 300);
   }
-  return { notes: (await page.evaluate(() => window.__plays.length)) - from, spent: clock - (await secondsLeft(page)) };
+  return { times: (await sounded()) - from, spent: clock - (await secondsLeft(page)) };
 }
 export const answers = (page) => page.getByRole('group', { name: 'Interval' }).getByRole('button');
 

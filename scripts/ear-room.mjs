@@ -8,7 +8,6 @@ export function roomScript({ echo, refuse }) {
   const connect = AudioNode.prototype.connect;
   let mic = null;
   const speakers = new Map();
-  window.__room = { heard: 0, played: [] };
   const open = () => {
     if (mic) return mic;
     const ctx = Object.assign(new AudioContext(), { isRoom: true }), out = ctx.createMediaStreamDestination(), bus = ctx.createGain();
@@ -29,8 +28,18 @@ export function roomScript({ echo, refuse }) {
     gain.gain.value = echo;
     connect.call(connect.call(mic.ctx.createMediaStreamSource(stream), gain), mic.bus);
   };
+  /** A file the app plays, at the microphone too. */
+  const overhear = async (el) => {
+    const { ctx, bus } = mic, src = ctx.createBufferSource(), gain = ctx.createGain();
+    src.buffer = await ctx.decodeAudioData(await (await fetch(el.src)).arrayBuffer());
+    gain.gain.value = echo;
+    connect.call(connect.call(src, gain), bus);
+    if (el.paused) return;
+    src.start(0, el.currentTime);
+    el.addEventListener('pause', () => src.stop(), { once: true });
+  };
   AudioNode.prototype.connect = function (to, ...rest) {
-    if (to === this.context.destination && !(mic && this.context === mic.ctx)) {
+    if (to === this.context.destination && !(this.context instanceof OfflineAudioContext) && !(mic && this.context === mic.ctx)) {
       if (!speakers.has(this.context)) {
         const tap = this.context.createMediaStreamDestination();
         tap.isTap = true;
@@ -48,6 +57,19 @@ export function roomScript({ echo, refuse }) {
   AudioBufferSourceNode.prototype.start = function (...when) {
     if (!this.context.isRoom && !(this.context instanceof OfflineAudioContext) && this.buffer?.duration > 1) window.__plays.push(this.context.currentTime);
     return begin.apply(this, when);
+  };
+  // Safari on a Mac plays each sound as a file instead (src/audio/files.ts): one for a question, however many notes it has.
+  window.__files = [];
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    const file = { at: performance.now(), sec: this.duration, said: 'no answer' };
+    window.__files.push(file);
+    const playing = play.call(this);
+    playing.then(() => {
+      file.said = 'ok';
+      if (mic) overhear(this);
+    }, (e) => (file.said = String(e)));
+    return playing;
   };
   navigator.mediaDevices ??= {};
   // On the prototype where there is one: WebKit may hand out a new mediaDevices object, without what was put on the old.

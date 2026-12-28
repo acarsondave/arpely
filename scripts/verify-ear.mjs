@@ -206,8 +206,8 @@ const PARTS = {
     const { ctx, page, errors } = await open({ log: go(4), seconds: 60 });
     await until(page, 'Which one is it', 30_000);
     await page.waitForTimeout(3500);
-    const a = await five(page, 'Hear again', 2.7);
-    check('five times two notes sounded', a.notes === 10, a.notes);
+    const a = await five(page, 'Hear again', 2.7, 2);
+    check('both notes sounded five times', a.times === 5, a.times);
     check(`it cost ${a.spent} s on the clock`, a.spent <= 3);
     check('still the first question, not answered', /Which one is it/.test(await words(page)) && (await answers(page).and(page.locator('[aria-pressed=true]')).count()) === 0, await words(page));
     await answers(page).first().click();
@@ -222,7 +222,7 @@ const PARTS = {
     const sing = await open({ seconds: 60 });
     await until(sing.page, 'Humming is fine', 30_000);
     const b = await five(sing.page, 'Hear again', 1.5);
-    check('singing: the first note sounded five times', b.notes === 5, b.notes);
+    check('singing: the first note sounded five times', b.times === 5, b.times);
     check(`it cost ${b.spent} s on the clock`, b.spent <= 3);
     check('and it still waits for that note', await until(sing.page, 'Sing this note'), await words(sing.page));
     return { ctx: sing.ctx, errors: [...errors, ...sing.errors] };
@@ -287,8 +287,8 @@ const PARTS = {
     check('the coach opens it and it starts by itself', await until(page, 'Which one is it', 40_000), await words(page));
     await page.waitForTimeout(3500);
     await held(page, 'coached');
-    const a = await five(page, 'Hear again', 2.7);
-    check('it can be heard again in a session too', a.notes === 10 && a.spent <= 3, JSON.stringify(a));
+    const a = await five(page, 'Hear again', 2.7, 2);
+    check('it can be heard again in a session too', a.times === 5 && a.spent <= 3, JSON.stringify(a));
     await answers(page).first().click();
     await until(page, 'Check with the song');
     await page.waitForTimeout(3500);
