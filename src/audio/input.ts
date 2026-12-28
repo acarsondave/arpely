@@ -1,15 +1,16 @@
 import { InputAnalysis, listen, type BlockListener, type PitchListener } from './analysis';
 import type { AudioEnv, AudioGraph } from './inputEnv';
 import { idle, messageOf, stateForMediaError, type InputState, type Permission } from './inputState';
-import { askMic, idOf, offHeadset, openMic, stopAll, type OpenedMic } from './openMic';
-import { describeMic, newSession, type MicInfo, type Session } from './session';
+import { askMic, GONE, idOf, stopAll } from './askMic';
+import { betterMic, openMic, type OpenedMic } from './openMic';
+import { describeMic, type MicInfo } from './micInfo';
+import { newSession, type Session } from './session';
 import { silenceCheck } from './silence';
 import { trackName } from './trackName';
 import { wake } from './wake';
 
 export type { AudioEnv, AudioGraph } from './inputEnv';
 export type { InputState, Permission } from './inputState';
-export type { MicInfo } from './session';
 
 /**
  * How long a muted track may stay muted, in front, before the mic is asked for again. iOS mutes the track for
@@ -19,9 +20,6 @@ const MUTE_GRACE_MS = 1500;
 
 /** Requests for the mic, MUTE_GRACE_MS apart, before a refusal shows: Siri can hold it for several seconds. */
 const REACQUIRE_TRIES = 8;
-
-/** Tries to leave a headset in one session: past this the phone keeps handing the sound back, or its own mic keeps refusing. */
-const MOVES = 4;
 
 /**
  * The microphone as the app sees it: permission, the AudioContext lifecycle, the live level and
@@ -180,7 +178,7 @@ export class AudioInput {
     let mic: OpenedMic;
     try {
       mic = early ?? (await ask());
-      ({ stream: session.stream, insteadOf: session.insteadOf } = mic);
+      ({ stream: session.stream, insteadOf: session.insteadOf, ours: session.ours } = mic);
     } catch (err) {
       return fail(stateForMediaError(err));
     }
@@ -210,32 +208,32 @@ export class AudioInput {
     // Unplugged while connecting: the track's ended handler already let go of the session and said so.
     if (this.session !== session) return;
 
-    const watches = [this.env.onVisible(() => this.recover(session)), graph.onStopped(() => this.recover(session)), this.env.devices.onChange(() => void this.leaveHeadset(session))];
+    const watches = [this.env.onVisible(() => this.recover(session)), graph.onStopped(() => this.recover(session)), this.env.devices.onChange(() => void this.fitMic(session))];
     session.unwatch = () => watches.forEach((stop) => stop());
     this.opened = true;
     this.set({ status: 'live', device: trackName(track) });
     // Headphones that connected while the capture was starting.
-    if (session.look) void this.leaveHeadset(session);
+    if (session.look) void this.fitMic(session);
   }
 
-  /** Headphones connected mid-session can take over the mic (an iPhone moves the running track to them): move back to the device's own. */
-  private async leaveHeadset(session: Session) {
+  /** Headphones came or went mid-session, which can move the running track too: on to the mic that suits now (headset.ts). */
+  private async fitMic(session: Session) {
     session.look = session.reacquiring || session.retrying || this.state.status === 'starting';
     const live = () => this.session === session && this.state.status === 'live';
     if (session.look || !live() || !session.stream) return;
     session.reacquiring = true;
-    const own = await offHeadset(this.env, session.stream, session.picked, this.silent, () => live() && ++session.moves <= MOVES);
+    const other = await betterMic(this.env, session.stream, session.picked, this.silent, live, session);
     session.reacquiring = false;
-    if (!live()) return stopAll(own?.stream);
-    const moved = own?.stream.getAudioTracks()[0];
-    if (own && moved) {
-      session.insteadOf = own.insteadOf;
-      this.use(session, own.stream, moved, own.unproven);
+    if (!live()) return stopAll(other?.stream);
+    const moved = other?.stream.getAudioTracks()[0];
+    if (other && moved) {
+      ({ insteadOf: session.insteadOf, ours: session.ours } = other);
+      this.use(session, other.stream, moved, other.unproven);
     }
     await this.settle(session, moved);
   }
 
-  /** The device's own mic is there but dead (a closed laptop's, an empty jack's): back to the browser's choice, and from there to another of its own if it has one. While another request runs, the next block asks again. */
+  /** The mic Arpely chose is there but dead (a closed laptop's, an empty jack's): back to the browser's choice, and from there to another if one suits. While another request runs, the next block asks again. */
   private async leaveSilent(session: Session) {
     const live = () => this.session === session && this.state.status === 'live';
     if (!live() || session.reacquiring || session.retrying) return;
@@ -262,7 +260,7 @@ export class AudioInput {
     if (moved?.muted) return this.retry(session, REACQUIRE_TRIES);
     // It stayed, but the sound may come from another mic now.
     if (!moved) this.set({ status: 'live', device: trackName(track) });
-    if (session.look) await this.leaveHeadset(session);
+    if (session.look) await this.fitMic(session);
   }
 
   /** Feeds a fresh stream into the running graph in place of the session's old one. A mic still being checked is checked afresh. */
@@ -299,7 +297,7 @@ export class AudioInput {
     });
     // Safari's word that the running track now comes from another microphone.
     track.addEventListener('configurationchange', () => {
-      if (mine()) void this.leaveHeadset(session);
+      if (mine()) void this.fitMic(session);
     });
   }
 
@@ -308,7 +306,7 @@ export class AudioInput {
     const track = session.stream?.getAudioTracks()[0];
     if (track && (track.readyState === 'ended' || track.muted)) return void this.reacquire(session);
     this.resumeStopped(session);
-    if (session.look) void this.leaveHeadset(session);
+    if (session.look) void this.fitMic(session);
   }
 
   /**
@@ -321,12 +319,12 @@ export class AudioInput {
     const live = () => this.session === session && this.state.status === 'live';
     if (!live() || session.reacquiring || session.retrying) return;
     session.reacquiring = true;
-    // `exact`: an unplugged device must stay lost rather than quietly switch to the built-in mic.
+    // `exact`: an unplugged device must stay lost rather than quietly switch to the built-in mic, unless the player didn't choose it.
     const deviceId = idOf(session.stream?.getAudioTracks()[0]);
     let stream: MediaStream | null = null;
     let error: unknown = null;
     try {
-      stream = await askMic(this.env, deviceId);
+      stream = await askMic(this.env, deviceId).catch((err: unknown) => ((session.ours || (this.env.devices.handheld && !session.picked)) && GONE.has((err as Error)?.name) && live() ? askMic(this.env) : Promise.reject(err as Error)));
     } catch (err) {
       error = err;
     }
@@ -342,8 +340,8 @@ export class AudioInput {
     }
     this.use(session, stream as MediaStream, track);
     if (track.muted && tries > 1) await this.retry(session, tries - 1);
-    // The device asked for can be "the default", and that may be a headset by now.
-    await this.leaveHeadset(session);
+    // The device asked for can be "the default", and that may be another one by now.
+    await this.fitMic(session);
   }
 
   /**
@@ -359,7 +357,7 @@ export class AudioInput {
     }
     const track = session.stream?.getAudioTracks()[0];
     if (track && (track.readyState === 'ended' || track.muted) && this.env.visible()) await this.reacquire(session, tries);
-    else if (session.look && this.env.visible()) await this.leaveHeadset(session);
+    else if (session.look && this.env.visible()) await this.fitMic(session);
   }
 
   private async lose(session: Session, state: InputState) {

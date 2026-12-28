@@ -1,37 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ownMicAhead, ownMicInstead } from './headset';
-import { FakeTrack, fakeStream, mediaError, setup } from './input.fixture';
+import { browser, mics } from './headset.fixture';
+import { FakeTrack, fakeStream, mediaError } from './input.fixture';
+import { micAhead, micInstead } from './micChoice';
 
-/** Microphones as a browser lists them; the label doubles as the id, except for Chrome's "default". */
-const mics = (...labels: string[]) => labels.map((label) => ({ deviceId: label.startsWith('Default') ? 'default' : label, label }));
-const IPHONE = ['iPhone Microphone', 'Dave’s AirPods Pro'];
+const MACBOOK = ['MacBook Pro Microphone (Built-in)', 'Dave’s AirPods Pro'];
 
-/** A browser with these microphones, the first one its default. Returns every id it was asked for. */
-function browser(labels: string[], opts: Parameters<typeof setup>[0] = {}) {
-  const present = [...labels];
-  const tracks: FakeTrack[] = [];
-  const asked: unknown[] = [];
-  const getUserMedia = async (c: MediaStreamConstraints) => {
-    const want = (c.audio as MediaTrackConstraints).deviceId as { exact?: string } | undefined;
-    asked.push(want);
-    // Like Chrome, which passes over an `ideal` id for its own choice.
-    if (want?.exact && !present.includes(want.exact)) throw mediaError('OverconstrainedError');
-    const id = want?.exact ?? present[0];
-    if (!id) throw mediaError('NotFoundError');
-    const track = new FakeTrack(id);
-    tracks.push(track);
-    return fakeStream(track);
-  };
-  return { present, tracks, asked, ...setup({ getUserMedia, microphones: async () => mics(...present), handheld: true, ...opts }) };
-}
-
-describe('wireless headphones and the mic', () => {
-  it('uses the phone’s own mic when the headset is the default, and turns the headset’s off', async () => {
-    const { input, tracks, graphs } = browser([...IPHONE].reverse());
+describe('wireless headphones and a computer’s mic', () => {
+  it('uses the computer’s own mic when the headset is the default, and turns the headset’s off', async () => {
+    const { input, tracks, graphs } = browser([...MACBOOK].reverse());
     const seen: string[] = [];
     input.subscribe(() => seen.push(input.getState().status));
     await input.start();
-    expect(input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' });
+    expect(input.getState()).toEqual({ status: 'live', device: 'MacBook Pro Microphone (Built-in)' });
     expect(input.micInfo()?.insteadOf).toBe('Dave’s AirPods Pro');
     expect(tracks.map((t) => t.stopped)).toEqual([true, false]);
     // One start, as far as any screen can tell.
@@ -39,29 +19,29 @@ describe('wireless headphones and the mic', () => {
     expect(graphs).toHaveLength(1);
   });
 
-  it('goes straight to the phone’s own mic the next time, so the headphones never enter call mode', async () => {
-    const { input, asked } = browser([...IPHONE].reverse());
+  it('goes straight to the computer’s own mic the next time, so the headphones never enter call mode', async () => {
+    const { input, asked } = browser([...MACBOOK].reverse());
     await input.start();
     await input.stop();
     asked.length = 0;
     await input.start();
-    expect(asked).toEqual([{ exact: 'iPhone Microphone' }]);
+    expect(asked).toEqual([{ exact: 'MacBook Pro Microphone (Built-in)' }]);
   });
 
   it('keeps a headset the player picked, but not one that opened because the picked mic is gone', async () => {
-    const picked = browser(IPHONE);
+    const picked = browser(MACBOOK);
     await picked.input.start('Dave’s AirPods Pro');
     picked.microphonesChanged();
     await new Promise((done) => setTimeout(done, 0));
     expect(picked.input.getState()).toEqual({ status: 'live', device: 'Dave’s AirPods Pro' });
     expect(picked.asked).toHaveLength(1);
-    const gone = browser([...IPHONE].reverse());
+    const gone = browser([...MACBOOK].reverse());
     await gone.input.start('USB Audio Interface');
-    expect(gone.input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' });
+    expect(gone.input.getState()).toEqual({ status: 'live', device: 'MacBook Pro Microphone (Built-in)' });
   });
 
   it('moves back when headphones connected mid-session take over the running track, and asks for the same mic after a call', async () => {
-    const { input, tracks, graphs, asked, present, microphonesChanged } = browser(['iPhone Microphone']);
+    const { input, tracks, graphs, asked, present, microphonesChanged } = browser(['MacBook Pro Microphone (Built-in)']);
     const seen = new Set<string>();
     await input.start();
     input.subscribe(() => seen.add(input.getState().status));
@@ -72,16 +52,16 @@ describe('wireless headphones and the mic', () => {
     first.dispatchEvent(new Event('configurationchange'));
     microphonesChanged();
     await vi.waitFor(() => expect(graphs[0]?.swapped).toHaveLength(1));
-    expect(input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' });
+    expect(input.getState()).toEqual({ status: 'live', device: 'MacBook Pro Microphone (Built-in)' });
     expect(first.stopped).toBe(true);
     expect([...seen]).toEqual(['live']);
     tracks.at(-1)?.end();
     await vi.waitFor(() => expect(graphs[0]?.swapped).toHaveLength(2));
-    expect(asked.at(-1)).toEqual({ exact: 'iPhone Microphone' });
+    expect(asked.at(-1)).toEqual({ exact: 'MacBook Pro Microphone (Built-in)' });
   });
 
-  it('gives up after a few moves when the phone keeps handing the sound back', async () => {
-    const { input, tracks, asked, present } = browser(['iPhone Microphone']);
+  it('gives up after a few moves when the computer keeps handing the sound back', async () => {
+    const { input, tracks, asked, present } = browser(['MacBook Pro Microphone (Built-in)']);
     await input.start();
     present.push('AirPods');
     for (let i = 0; i < 10; i++) {
@@ -101,7 +81,7 @@ describe('wireless headphones and the mic', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const headset = new FakeTrack('AirPods');
     const getUserMedia = async (c: MediaStreamConstraints) => ((c.audio as MediaTrackConstraints).deviceId ? Promise.reject(mediaError('NotReadableError')) : fakeStream(headset));
-    const busy = browser(IPHONE, { getUserMedia });
+    const busy = browser(MACBOOK, { getUserMedia });
     await busy.input.start();
     expect(busy.input.getState()).toEqual({ status: 'live', device: 'AirPods' });
     expect(headset.stopped).toBe(false);
@@ -116,7 +96,7 @@ describe('wireless headphones and the mic', () => {
       if (held && id !== 'AirPods') throw mediaError('NotReadableError');
       return fakeStream(new FakeTrack(id));
     };
-    const { input } = browser(IPHONE, { getUserMedia });
+    const { input } = browser(MACBOOK, { getUserMedia });
     await input.start();
     await input.stop();
     held = true;
@@ -125,7 +105,7 @@ describe('wireless headphones and the mic', () => {
   });
 
   it('names the mic the sound really comes from when it can’t move back', async () => {
-    const { input, tracks, present } = browser(['iPhone Microphone']);
+    const { input, tracks, present } = browser(['MacBook Pro Microphone (Built-in)']);
     await input.start();
     present.splice(0, 1, 'AirPods');
     const track = tracks[0] as FakeTrack;
@@ -134,15 +114,15 @@ describe('wireless headphones and the mic', () => {
     await vi.waitFor(() => expect(input.getState()).toEqual({ status: 'live', device: 'AirPods' }));
   });
 
-  it('asks again when the phone’s own mic arrives muted, as it does during Siri', async () => {
+  it('asks again when the computer’s own mic arrives muted, as it does during Siri', async () => {
     const tracks: FakeTrack[] = [];
     const getUserMedia = async (c: MediaStreamConstraints) => {
-      const track = new FakeTrack(((c.audio as MediaTrackConstraints).deviceId as { exact: string } | undefined)?.exact ?? 'iPhone Microphone');
+      const track = new FakeTrack(((c.audio as MediaTrackConstraints).deviceId as { exact: string } | undefined)?.exact ?? 'MacBook Pro Microphone (Built-in)');
       track.muted = tracks.length === 1;
       tracks.push(track);
       return fakeStream(track);
     };
-    const { input, graphs } = browser(IPHONE, { getUserMedia, wait: async () => undefined });
+    const { input, graphs } = browser(MACBOOK, { getUserMedia, wait: async () => undefined });
     await input.start();
     const track = tracks[0] as FakeTrack;
     track.label = 'AirPods';
@@ -153,10 +133,10 @@ describe('wireless headphones and the mic', () => {
 
   it('moves off headphones that connected while the mic was being asked for again', async () => {
     const waits: (() => void)[] = [];
-    const track = new FakeTrack('iPhone Microphone');
+    const track = new FakeTrack('MacBook Pro Microphone (Built-in)');
     let busy = false;
-    const getUserMedia = async () => (busy ? Promise.reject(mediaError('NotReadableError')) : fakeStream(track.stopped || track.muted || track.label === 'AirPods' ? new FakeTrack('iPhone Microphone') : track));
-    const { input, graphs } = browser(IPHONE, { getUserMedia, wait: () => new Promise((done) => waits.push(done)) });
+    const getUserMedia = async () => (busy ? Promise.reject(mediaError('NotReadableError')) : fakeStream(track.stopped || track.muted || track.label === 'AirPods' ? new FakeTrack('MacBook Pro Microphone (Built-in)') : track));
+    const { input, graphs } = browser(MACBOOK, { getUserMedia, wait: () => new Promise((done) => waits.push(done)) });
     await input.start();
     busy = true;
     track.mute();
@@ -168,11 +148,11 @@ describe('wireless headphones and the mic', () => {
     busy = false;
     waits.shift()?.();
     await vi.waitFor(() => expect(graphs[0]?.swapped).toHaveLength(1));
-    expect(input.getState()).toEqual({ status: 'live', device: 'iPhone Microphone' });
+    expect(input.getState()).toEqual({ status: 'live', device: 'MacBook Pro Microphone (Built-in)' });
   });
 
   it('goes back to the picked mic when headphones take over its track', async () => {
-    const { input, tracks, present } = browser(['iPhone Microphone', 'Scarlett 2i2 USB']);
+    const { input, tracks, present } = browser(['MacBook Pro Microphone (Built-in)', 'Scarlett 2i2 USB']);
     await input.start('Scarlett 2i2 USB');
     present.push('AirPods');
     const track = tracks[0] as FakeTrack;
@@ -185,13 +165,13 @@ describe('wireless headphones and the mic', () => {
   it('asks for nothing when the screen closes before a later start knows the mics', async () => {
     let list: (m: ReturnType<typeof mics>) => void = () => undefined;
     let slow = false;
-    const { input, asked } = browser(['iPhone Microphone'], { microphones: () => (slow ? new Promise((done) => (list = done)) : Promise.resolve(mics(...IPHONE))) });
+    const { input, asked } = browser(['MacBook Pro Microphone (Built-in)'], { microphones: () => (slow ? new Promise((done) => (list = done)) : Promise.resolve(mics(...MACBOOK))) });
     await input.start();
     await input.stop();
     slow = true;
     const starting = input.start();
     await input.stop();
-    list(mics(...IPHONE));
+    list(mics(...MACBOOK));
     await starting;
     expect(asked).toHaveLength(1);
   });
@@ -204,7 +184,7 @@ describe('wireless headphones and the mic', () => {
       headset.end();
       throw mediaError('NotReadableError');
     };
-    const { input } = browser(IPHONE, { getUserMedia });
+    const { input } = browser(MACBOOK, { getUserMedia });
     await input.start();
     expect(input.getState()).toEqual({ status: 'device-lost' });
     warn.mockRestore();
@@ -218,11 +198,11 @@ describe('wireless headphones and the mic', () => {
 
   it('turns both mics off when the screen closes during the move', async () => {
     let list: (m: ReturnType<typeof mics>) => void = () => undefined;
-    const { input, tracks } = browser([...IPHONE].reverse(), { microphones: () => new Promise((done) => (list = done)) });
+    const { input, tracks } = browser([...MACBOOK].reverse(), { microphones: () => new Promise((done) => (list = done)) });
     const starting = input.start();
     await vi.waitFor(() => expect(tracks).toHaveLength(1));
     await input.stop();
-    list(mics(...IPHONE));
+    list(mics(...MACBOOK));
     await starting;
     expect(tracks.map((t) => t.stopped)).toEqual([true]);
     expect(input.getState()).toEqual({ status: 'prompt' });
@@ -234,10 +214,10 @@ describe('telling a headset from the device’s own mic', () => {
   it.each<[string, string[], { label: string; sampleRate?: number; deviceId?: string }, boolean, string | undefined]>([
     ['Chrome on a Mac', ['Default - AirPods (Bluetooth)', 'AirPods (Bluetooth)', ...MAC], { deviceId: 'default', label: 'Default - AirPods (Bluetooth)' }, false, MAC[0]],
     ['Chrome after the default moved to the headset', ['Default - AirPods (Bluetooth)', 'AirPods (Bluetooth)', ...MAC], { deviceId: 'default', label: `Default - ${MAC[0]}` }, false, MAC[0]],
-    ['a renamed headset, by its call-mode rate', ['iPhone Microphone', 'Dave'], { label: 'Dave', sampleRate: 16000 }, true, 'iPhone Microphone'],
-    ['Safari in French', ['Micro de l’iPhone', 'AirPods'], { label: 'AirPods' }, true, 'Micro de l’iPhone'],
+    ['a renamed headset, by its call-mode rate', ['iPhone Microphone', 'Dave'], { label: 'Dave', sampleRate: 16000 }, true, undefined],
+    ['Safari in French', ['Micro de l’iPhone', 'AirPods'], { label: 'Micro de l’iPhone' }, true, 'AirPods'],
     ['Windows', ['Headset (WH-1000XM4 Hands-Free AG Audio)', 'Microphone Array (Realtek(R) Audio)'], { label: 'Headset (WH-1000XM4 Hands-Free AG Audio)' }, false, 'Microphone Array (Realtek(R) Audio)'],
-    ['Android, whose default has no name', ['Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'], { deviceId: 'default', label: 'Default' }, true, 'Speakerphone'],
+    ['Android, whose default has no name', ['Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'], { deviceId: 'default', label: 'Default' }, true, undefined],
     ['Android with a wire plugged in too', ['Default', 'Speakerphone', 'Wired headset', 'Bluetooth headset'], { deviceId: 'default', label: 'Default' }, true, undefined],
     ['a USB interface', ['Scarlett 2i2 USB (1235:8210)', 'AirPods (Bluetooth)', ...MAC], { label: 'Scarlett 2i2 USB (1235:8210)' }, false, undefined],
     ['a USB interface still recording after headphones became the default', ['Default - AirPods (Bluetooth)', 'AirPods (Bluetooth)', 'Scarlett 2i2 USB (1235:8210)', ...MAC], { deviceId: 'default', label: 'Default - Scarlett 2i2 USB (1235:8210)' }, false, undefined],
@@ -247,16 +227,17 @@ describe('telling a headset from the device’s own mic', () => {
     ['a slow USB webcam', ['HD Webcam (046d:0825)', ...MAC], { label: 'HD Webcam (046d:0825)', sampleRate: 16000 }, false, undefined],
     ['a wired headset', ['External Microphone (Built-in)', ...MAC], { label: 'External Microphone (Built-in)', sampleRate: 44100 }, false, undefined],
     ['a Mac with no mic of its own: an iPhone nearby isn’t it', ['AirPods', 'Dave’s iPhone Microphone'], { label: 'AirPods' }, false, undefined],
-    ['its own mic', ['iPhone Microphone', 'AirPods'], { label: 'iPhone Microphone', sampleRate: 16000 }, true, undefined],
+    ['an iPhone listening on itself with headphones on', ['iPhone Microphone', 'AirPods'], { label: 'iPhone Microphone', sampleRate: 48000 }, true, 'AirPods'],
+    ['an iPhone with nothing connected', ['iPhone Microphone'], { label: 'iPhone Microphone' }, true, undefined],
   ])('%s', (_name, labels, opened, handheld, own) => {
-    expect(ownMicInstead(mics(...labels), { deviceId: opened.label, ...opened }, handheld)?.own).toBe(own);
+    expect(micInstead(mics(...labels), { deviceId: opened.label, ...opened }, handheld)?.id).toBe(own);
   });
 
   it('decides before opening only when nothing else could be the browser’s choice', () => {
-    expect(ownMicAhead(mics('Default - AirPods (Bluetooth)', 'AirPods (Bluetooth)', 'MacBook Pro Microphone (Built-in)'), false)).toBe('MacBook Pro Microphone (Built-in)');
-    expect(ownMicAhead(mics('AirPods (Bluetooth)', 'MacBook Pro Microphone (Built-in)', 'Scarlett 2i2 USB (1235:8210)'), false)).toBeUndefined();
-    expect(ownMicAhead(mics('iPhone Microphone'), true)).toBeUndefined();
+    expect(micAhead(mics('Default - AirPods (Bluetooth)', 'AirPods (Bluetooth)', 'MacBook Pro Microphone (Built-in)'), false)).toBe('MacBook Pro Microphone (Built-in)');
+    expect(micAhead(mics('AirPods (Bluetooth)', 'MacBook Pro Microphone (Built-in)', 'Scarlett 2i2 USB (1235:8210)'), false)).toBeUndefined();
+    expect(micAhead(mics('iPhone Microphone'), true)).toBeUndefined();
     // Before the mic is allowed the names are blank.
-    expect(ownMicAhead(mics('', ''), true)).toBeUndefined();
+    expect(micAhead(mics('', ''), true)).toBeUndefined();
   });
 });

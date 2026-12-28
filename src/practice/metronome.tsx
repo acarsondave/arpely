@@ -30,7 +30,7 @@ export type DrillTempo = {
 const failed = (what: string) => (err: unknown) => console.error(`Metronome: couldn't ${what}`, err);
 
 /** How long a drill waits on its past runs before it plays at the starting tempo anyway. */
-export const READ_TIMEOUT_MS = 3000;
+const READ_TIMEOUT_MS = 3000;
 
 /**
  * A drill's metronome setting: whether it's on and the tempo, both remembered per drill (`key`), the
@@ -146,10 +146,8 @@ type ViewProps = {
   bpm: number;
   auto: boolean;
   on: boolean;
-  /** The mic is live: the click runs on its clock, so without it the toggle is disabled rather than silently on. */
+  /** The click can sound: a drill that listens runs it on the mic's clock, so without the mic the toggle is disabled rather than silently on. */
   live: boolean;
-  /** For a drill that doesn't listen: the toggle stays reachable while the mic is off and opens it. */
-  wake?: () => void;
   beat: number | null;
   onToggle: () => void;
   onStep: (d: number) => void;
@@ -168,7 +166,7 @@ type ViewProps = {
  * desktop. The toggle starts and stops the click; − and + step the tempo; the dots show the beat as heard.
  * A tempo the rules picked carries a quiet "auto" until the player changes it.
  */
-export function MetronomeView({ bpm, auto, on, live, wake, beat, onToggle, onStep, range = { min: MIN_BPM, max: MAX_BPM, step: STEP }, bar, beats = BEATS, fill }: ViewProps) {
+export function MetronomeView({ bpm, auto, on, live, beat, onToggle, onStep, range = { min: MIN_BPM, max: MAX_BPM, step: STEP }, bar, beats = BEATS, fill }: ViewProps) {
   const desk = useDesktop();
   // The number is played only while a click sounds: on and live but paused, it is still the tempo to come.
   const sounding = on && live && beat !== null;
@@ -177,7 +175,7 @@ export function MetronomeView({ bpm, auto, on, live, wake, beat, onToggle, onSte
     onStep(d);
     setSaid(`${Math.min(range.max, Math.max(range.min, bpm + d))} bpm`);
   };
-  const toggleButton = <MetronomeToggle on={on && live} beat={beat} beats={beats} big={desk} disabled={!live && !wake} onClick={live ? onToggle : (wake ?? onToggle)} />;
+  const toggleButton = <MetronomeToggle on={on && live} beat={beat} beats={beats} big={desk} disabled={!live} onClick={onToggle} />;
   const hero = desk && !bar && fill;
   const tempoRow = (big: boolean) => (
     <div className={`flex items-center ${hero ? 'justify-center gap-4' : big ? 'justify-between' : 'gap-1'}`} role="group" aria-label={`Tempo, ${bpm} bpm${auto ? ', set from your last runs' : ''}`}>
@@ -211,13 +209,13 @@ export function MetronomeView({ bpm, auto, on, live, wake, beat, onToggle, onSte
 }
 
 /** MetronomeView with its own click, for a drill that has no clock of its own. Chord drills pass the `chord` tone. */
-export function MetronomeControl({ tempo, running, live, wake, run, tone = 'chord', bar }: { tempo: DrillTempo; running: boolean; live: boolean; wake?: () => void; run: number; tone?: ClickTone; bar?: boolean }) {
-  const beat = useMetronome(tempo.on && running && live, tempo.bpm, BEATS, run, tone);
+export function MetronomeControl({ tempo, running, live, alone, run, tone = 'chord', bar }: { tempo: DrillTempo; running: boolean; live: boolean; /** The drill doesn't listen, so the click needs no mic; told when the browser won't start it. */ alone?: (stuck: boolean) => void; run: number; tone?: ClickTone; bar?: boolean }) {
+  const beat = useMetronome(tempo.on && running && live, tempo.bpm, BEATS, run, tone, alone);
   const { sounded, restart } = tempo;
   // Again starts a new take: clicks from the one left part-way don't count toward it.
   useEffect(() => restart(), [run, restart]);
   useEffect(() => {
     if (beat !== null) sounded();
   }, [beat, sounded]);
-  return <MetronomeView bpm={tempo.bpm} auto={tempo.auto} on={tempo.on} live={live} wake={wake} beat={beat} onToggle={tempo.toggle} onStep={tempo.nudge} bar={bar} />;
+  return <MetronomeView bpm={tempo.bpm} auto={tempo.auto} on={tempo.on} live={live} beat={beat} onToggle={tempo.toggle} onStep={tempo.nudge} bar={bar} />;
 }
