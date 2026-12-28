@@ -15,10 +15,11 @@ import type { SessionBar } from './coachBar';
 import { DrillActs, Foot } from './drillFoot';
 import { mmss, Page, ResultTop, Top } from './frame';
 import { MetronomeControl, useDrillTempo } from './metronome';
+import { scaleTempo } from './tempoKeys';
 import { Said, type Says } from './playbackParts';
 import { AUTO_NEXT, Result, ResultActions, SaveNote, useAutoNext, useOnEnd } from './result';
 import { missDot, runDot, ScaleNeck, type NeckDot } from '../drills/scaleNeck';
-import { cleanOf, evenness, freshPass, gapsOf, hear, nextPass, playedBpm, SCALE_BPM, scaleName, scaleSequence, spoken, spotName, type Pass, type ScaleConfig } from '../drills/scales';
+import { cleanOf, evenness, freshPass, gapsOf, hear, nextPass, playedBpm, scaleName, scaleSequence, spoken, spotName, type Pass, type ScaleConfig } from '../drills/scales';
 
 const TITLE = 'Scales';
 export const SCALES_UNIT = 'notes';
@@ -70,7 +71,8 @@ export function Scales({ task, cfg, coached, nextLabel, session, last, best, onS
   }, [running, record, task.id, epoch, seq, cfg]);
 
   // A click a note, the bar line accented, at a tempo kept per scale and position (the rules in tempo.ts).
-  const tempo = useDrillTempo(`scales:${cfg.scale}-${cfg.key}-${cfg.position}`, SCALE_BPM, cfg.click);
+  const pace = scaleTempo(cfg);
+  const tempo = useDrillTempo(pace.key, pace.start, cfg.click);
   const micLive = useInputState().status === 'live';
 
   const onNote = (midi: number, _cents: number, at: number) => {

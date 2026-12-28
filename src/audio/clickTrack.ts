@@ -4,6 +4,7 @@
  */
 import { clickWave, type ClickTone } from './click';
 import { coachSpeaker } from './coach';
+import { beatIn } from './countedIn';
 import { MAX_SEC, openFile, playsFiles, render, sleep, type FileSound } from './files';
 import { openOutput } from './output';
 import { claimSpeaker } from './speaker';
@@ -100,7 +101,7 @@ export function fileClicks(pace: () => Pace, tone: ClickTone, onBeat: (beat: num
       if (ahead && !fits) ahead.sound.stop();
       const sound = ahead && fits ? ahead.sound : await open(index, n, p);
       // Drawn too late for its place, as the first always is: it joins where the beat has got to.
-      if (index === 0) due = Math.max(due, now() + LEAD_SEC);
+      if (index === 0) due = now() + (beatIn(LEAD_SEC, beat) ?? LEAD_SEC);
       if (stopped) return sound.stop();
       await sleep(Math.max(0, (due - LEAD_SEC - now()) * 1000));
       if (stopped) return sound.stop();

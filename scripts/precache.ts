@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import count from '../src/audio/coachCount.json' with { type: 'json' };
 import coach from '../src/audio/coachVoices.json' with { type: 'json' };
 
 /** Files the browser never requests from the site, so the service worker must not precache them. */
 const NOT_SERVED = new Set(['/sw.js', '/_headers', '/.assetsignore']);
 /** The store screenshots only show in the browser's install sheet, which is online by definition. */
 const STORE_ONLY = /^\/app\/screenshots\//;
-/** The coach's other voices are saved only when picked in Settings, into their own cache (src/app/coachVoices.ts). */
+/** The coach's other voices are saved only when picked in Settings, into their own cache (src/app/coachVoices.ts); the count-in ships for all of them. */
 const shipped = (coach.voices as Record<string, { dir: string } | undefined>)[coach.default]?.dir;
 /* Until the default voice is published nothing under /coach/ is precached; the coach stays quiet. Shipping
    without it fails src/audio/coachVoices.test.ts, not the dev server. */
-const onDemand = (url: string) => url.startsWith('/coach/') && (!shipped || !url.startsWith(`/coach/${shipped}/`));
+const onDemand = (url: string) => url.startsWith('/coach/') && !url.startsWith(`/coach/${count.dir}/`) && (!shipped || !url.startsWith(`/coach/${shipped}/`));
 
 /**
  * Sounds and pictures wait for the background fill: they are most of the bytes and no first screen
