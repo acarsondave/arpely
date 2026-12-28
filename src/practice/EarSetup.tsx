@@ -67,7 +67,7 @@ export function EarSetup({ task, onStart, onClose }: { task: Task; onStart: () =
               const here = n === step;
               const met = n < own;
               return (
-                <li key={name} ref={here ? showStep : undefined} className="flex scroll-mb-28">
+                <li key={name} ref={here ? showStep : undefined} className="flex">
                   <button type="button" aria-current={here ? 'step' : undefined} onClick={() => setPicked(n === own ? null : n)} className={`press flex min-h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-subhead font-semibold lg:min-h-14 lg:text-body ${here ? 'bg-tint/15 text-tint-text shadow-[inset_0_0_0_2px_var(--tint)]' : 'bg-cell text-label shadow-[inset_0_0_0_1px_var(--sep)]'}`}>
                     <span className="num grid size-5 shrink-0 place-items-center text-label2">{met ? <Check size={18} weight="bold" className="text-ok" aria-label="Done" /> : n + 1}</span>
                     <span className="min-w-0 leading-tight">{name}</span>

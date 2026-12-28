@@ -340,8 +340,8 @@ export const cases: readonly (readonly [string, () => void])[] = [
   }],
   ['one or two answers a day still get somewhere', () => {
     for (const asked of [1, 2]) ok(shortDays(asked) >= 3, `${asked} a day: step ${shortDays(asked)}`);
-    const half = [0, 2].map((right, n): EarRun => ({ at: MONDAY + n * DAY, kind: 'learn', on: 'P5', level: 0, right, asked: 2 }));
-    same(standing(addRuns({}, [...START, ...half]), MONDAY + DAY).level, 0, 'half right is not good');
+    const level = (...sets: Partial<EarRun>[]) => standing(addRuns({}, [...START, ...sets.map((r, n): EarRun => ({ at: MONDAY + n * DAY, kind: 'learn', on: 'P5', level: 0, asked: 2, ...r }))]), MONDAY + 3 * DAY).level;
+    same([level({ right: 0 }, { right: 2 }), level({ right: 2 }, { right: 2 }), level({ right: 2 }, { kind: 'go', to: 2 }, { right: 1, asked: 1 })], [0, 1, 0], 'half right is not good, and a step picked by hand starts afresh');
   }],
   ['a test that went badly is followed by practice, not by another test', () => {
     const go: EarRun = { at: MONDAY, kind: 'go', to: 7 };
