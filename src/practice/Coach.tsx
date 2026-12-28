@@ -4,6 +4,7 @@ import { useShortcuts } from '../app/shortcuts';
 import { Plaque } from '../ui/Plaque';
 import { useDeskStep, useDesktop, useShortPhone } from '../ui/media';
 import { Ring } from '../ui/Ring';
+import { isSpiderWalk } from '../ui/SpiderCue';
 import { type Run, placeIn, railView, stepAt } from '../plan/run';
 import type { SessionPlan } from '../plan/session';
 import { runsOf } from '../store/model';
@@ -149,7 +150,7 @@ export function Rest({ plan, run, left, total, voice, onSkip, onExit }: { plan: 
   const next = plan.tasks[run.at];
   const upNext = placeIn(plan, run).name;
   const short = total <= 10;
-  const size = (desk ? REST_RING[step] : cue ? 152 : shortPhone ? 200 : 220) * (short ? 0.62 : 1);
+  const size = (desk ? REST_RING[step] : cue ? 152 : shortPhone ? (next && (next.chords?.length || isSpiderWalk(next)) ? 144 : 200) : 220) * (short ? 0.62 : 1);
   const chordW = desk ? REST_CHORD[step] : (cue ?? 96);
   return (
     <Page sr={`Rest, ${left} seconds.${next ? ` Next: ${upNext.pair ?? upNext.step}.` : ''}`}>
@@ -162,7 +163,7 @@ export function Rest({ plan, run, left, total, voice, onSkip, onExit }: { plan: 
           {next && (
             <div className="flex max-w-full min-w-0 flex-col items-center gap-4 sideways:gap-2 flat-phone:gap-1">
               <span className="text-callout font-semibold text-label2">Next</span>
-              <span className="text-center text-title2 font-bold">{upNext.pair ?? upNext.step}</span>
+              <span className="text-center text-title2 font-bold flat-phone:line-clamp-1">{upNext.pair ?? upNext.step}</span>
               <TaskCue task={next} big={desk} width={chordW} />
             </div>
           )}
@@ -200,7 +201,10 @@ export function Resume({ plan, run, onResume, onRestart, onExit }: { plan: Sessi
       <Page sr={sr}>
         <ResultTop title={plan.routineName} actions={isQuick(plan) ? <QuickTag /> : undefined} onClose={onExit} />
         <CoachStage plan={plan} run={run} label="Where you stopped">
-          <h2 className="text-center text-large font-bold">{place.name.step}</h2>
+          <div className="flex max-w-full items-center gap-2">
+            <h2 className="min-w-0 text-center text-large font-bold">{place.name.step}</h2>
+            <NoteTip task={task} />
+          </div>
           <TaskCue task={task} big width={RESUME_CHORD[deskStep]} />
           {actions}
         </CoachStage>
@@ -222,7 +226,11 @@ export function Resume({ plan, run, onResume, onRestart, onExit }: { plan: Sessi
           </div>
         )}
         <Rail plan={plan} run={run} className="shrink-0" />
-        <div className="flex justify-center">
+        <div className="flex flex-col items-center gap-4 sideways:gap-2 flat-phone:gap-1">
+          <div className="flex max-w-full items-center gap-2">
+            <h2 className="min-w-0 text-center text-title2 font-bold flat-phone:line-clamp-1">{place.name.pair ?? place.name.step}</h2>
+            <NoteTip task={task} />
+          </div>
           <TaskCue task={task} big={false} width={cue} />
         </div>
       </div>

@@ -191,9 +191,10 @@ function Bar({ title, tip, clock, clockLabel, extra, capo, end, under }: TopBar 
       {/* Rolling: the pill takes the title's slot (the recording is the news). Else the title wraps, never "G Chord Perf…". */}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         {rec ? (
-          <div className="flex justify-center sideways:-my-1.5">
+          <div className="flex items-center justify-center gap-1.5 sideways:-my-1.5">
             <h1 className="sr-only">{title}</h1>
             <RecPill rec={rec} />
+            {tip}
           </div>
         ) : (
           <div className="flex min-w-0 items-center gap-1.5">
@@ -329,7 +330,8 @@ export function PreviewGlyph({ children, label }: { children: ReactNode; label: 
 
 /** What the task is about, shown rather than described: a spider walk as its pictogram, chords as shapes. Nothing for a task with neither. */
 export function TaskCue({ task, big, width }: { task: Task; big: boolean; /** Chord width when the caller scales it with the window. */ width?: number }) {
-  if (isSpiderWalk(task)) return <SpiderCue big={big} />;
+  // Boxed: beside the timer's ring, the drawing's auto margins would push the pair apart.
+  if (isSpiderWalk(task)) return <div className="max-w-full min-w-0"><SpiderCue big={big} /></div>;
   return task.chords?.length ? <ChordCue names={task.chords} drill={task.drill} width={width ?? (big ? 150 : 104)} /> : null;
 }
 

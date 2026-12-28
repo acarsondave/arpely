@@ -13,7 +13,8 @@ import { Result, ResultActions } from './result';
 import { Setup } from './setup';
 
 // `view.desk` flips the screens to desktop, where the key hints show; `view.bound` collects what they bind.
-const view = vi.hoisted(() => ({ desk: false, bound: new Set<string>() }));
+const view = vi.hoisted(() => ({ desk: false, rec: false, bound: new Set<string>() }));
+vi.mock('./film', async (real) => ({ ...(await real<object>()), useRec: () => (view.rec ? { seconds: 5, saving: false, stop: async () => true } : null) }));
 vi.mock('../ui/media', () => ({ BP: {}, useMedia: () => false, useDesktop: () => view.desk, useFullNav: () => false, useDeskStep: () => 0, useShortPhone: () => false, motionTiming: () => ({ duration: 0, easing: 'linear' }) }));
 vi.mock('../app/shortcuts', () => ({
   useShortcuts: (map: Record<string, unknown>) => Object.entries(map).forEach(([k, run]) => run && view.bound.add(k)),
@@ -137,6 +138,19 @@ describe('task cue', () => {
       expect(page).toContain('Fingers 1 to 4');
     }
     expect(Object.values(screens).map((page) => page.includes('aria-label="Your note"'))).toEqual([true, false, true]);
+    // Filming puts its pill where the title was; the note stays in reach.
+    view.rec = true;
+    const filmed = html(<Timed task={own} uncounted={false} coached={false} onSettle={noop} onNext={noop} onSkipNext={noop} onEnd={noop} />);
+    view.rec = false;
+    expect(filmed).toContain('Stop recording');
+    expect(filmed).toContain('aria-label="Your note"');
+  });
+
+  it('names the task a session stopped at, on the phone too', () => {
+    const plan: SessionPlan = { mode: 'coached', routineId: 'r', routineName: 'R', tasks: [{ ...task('Strum timing'), chords: undefined }], createdAt: 1 };
+    const page = html(<Resume plan={plan} run={newRun(plan)} onResume={noop} onRestart={noop} onExit={noop} />);
+    expect(page).toContain('Strum timing');
+    expect(page).toContain('aria-label="Your note"');
   });
 });
 
