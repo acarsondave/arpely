@@ -74,7 +74,8 @@ export function useCoach(stage: Stage, plan: SessionPlan, run: Run, voiceOn: boo
     // A line slow to load has what's left of the rest (the voice can come on part way); after the summary's nothing follows.
     if (stage === 'rest') say(restLines(at.plan, at.run), { room: rested ? restAfter(rested) * 1000 - (performance.now() - restFrom.current) : 0 });
     else if (stage === 'summary') say([plan.mode === 'quick' ? 'quick_end' : 'session_end', ...streakLine], { room: Infinity });
-    else if (stage !== 'intro') stopCoach();
+    // The drill opens on the count's last word, which ends by itself.
+    else if (stage !== 'intro') stopCoach(stage === 'task');
   }, [stage, voiceOn, plan.mode]);
   // Load the next intro's lines while there's time before it: a rest or the resume card (both its ways on). At a rest
   // with the mic live, read ahead its tempo move too; off the mic, a timing task runs on the clock, which never moves.

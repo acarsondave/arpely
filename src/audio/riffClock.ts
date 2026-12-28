@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput } from './browser';
+import { firstClick, wasSpoken } from './countedIn';
 
 /** How far ahead clicks are booked on the context clock: covers a timer that fires late. */
 const LOOKAHEAD_SEC = 0.12;
@@ -57,13 +58,15 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     if (!on || !graph) return;
     const len = to - from;
     const start = ++starts.current;
-    const { countIn } = pace.current;
+    // The coach's count is the count-in: the span starts on the beat it led to. One only seen leads to these clicks.
+    const counted = firstClick(graph, clickEvery * pace.current.slotSec);
+    const countIn = counted !== null && wasSpoken() ? 0 : pace.current.countIn;
     // Clicks are numbered from the first count-in click; the span's first slot is click `countIn`. Each
     // click's time runs from an anchor (click `k` at time `t`, `slot` seconds a slot), moved to the next
     // unbooked click on a tempo change, so the pulse carries on unbroken. The anchor before it still times
     // notes heard just before the change.
     type Anchor = { k: number; t: number; slot: number };
-    let anchor: Anchor = { k: countIn, t: graph.now() + LOOKAHEAD_SEC + countIn * clickEvery * pace.current.slotSec, slot: pace.current.slotSec };
+    let anchor: Anchor = { k: countIn, t: (counted ?? graph.now() + LOOKAHEAD_SEC) + countIn * clickEvery * pace.current.slotSec, slot: pace.current.slotSec };
     let before: Anchor | null = null;
     const clickAt = (k: number) => anchor.t + (k - anchor.k) * clickEvery * anchor.slot;
     // Slots since the span's first slot at context time `t`, negative while counting in.
@@ -73,6 +76,8 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     };
     exact.current = (t = graph.now()) => slotsAt(t - (graph.latency() ?? 0));
     let booked = 0;
+    /** The first click is booked well ahead, so leaving before it takes it back. */
+    let first = { at: 0, stop: (): void => undefined };
     let stood = { at: NaN, ticks: 0 };
     const book = () => {
       const now = graph.now();
@@ -90,7 +95,8 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
         // A stalled timer would book the missed clicks in the past as one burst: they're skipped.
         if (t >= now && (counting || click)) {
           const slot = (booked - countIn) * clickEvery;
-          graph.click(t, counting ? booked === 0 : (from + slot) % bar === 0);
+          const stop = graph.click(t, counting ? booked === 0 : (from + slot) % bar === 0);
+          if (booked === 0) first = { at: t, stop };
         }
         booked++;
       }
@@ -108,6 +114,7 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     book();
     return () => {
       clearInterval(timer);
+      if (first.at > graph.now()) first.stop();
       last.current = '';
       setAt(null);
       setStalled(false);

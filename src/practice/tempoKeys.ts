@@ -1,4 +1,5 @@
 import type { StrumPattern } from '../audio/pattern';
+import { SCALE_BPM, type ScaleConfig } from '../drills/scales';
 import { PATTERN_BPM, type Task } from '../store/model';
 import { useDrillTempo } from './metronome';
 
@@ -6,14 +7,16 @@ import { useDrillTempo } from './metronome';
 export const TIMING_BPM = 80;
 /** A task run on the clock names no tempo of its own unless the routine set one: a slow, even pulse to start from. */
 export const TIMED_BPM = 60;
+/** Slow enough to change shape on the bar at. */
+const CHORDS_BPM = 60;
 export { PATTERN_BPM };
 
 /** Where a drill keeps its tempo runs, and the tempo it starts from. */
 export type TempoAt = { key: string; start: number };
 
 /*
- * Read by the drill and, at the rest before it, by the coach (coachTempo.ts): one place for the key, so
- * what the coach says can't drift from the tempo the drill then picks.
+ * Read by the drill and, before it, by the coach (coachTempo.ts) and the count-in (countTempo.ts): one place for
+ * the key, so what the player hears first can't drift from the tempo the drill then picks.
  */
 /** A task on the clock keeps its tempo by its name. Picking shares it: off the mic it runs on the clock, and before it was scored it always did. */
 export const timedTempo = (task: Pick<Task, 'drill' | 'title' | 'tempo'>): TempoAt => ({ key: `timed:${task.drill}:${task.title}`, start: task.tempo ?? TIMED_BPM });
@@ -25,6 +28,10 @@ export function timingTempo(task: Pick<Task, 'drill' | 'title' | 'tempo'>): Temp
 }
 /** Strum patterns keep theirs per pattern. */
 export const patternTempo = (task: Pick<Task, 'tempo'>, pattern: StrumPattern): TempoAt => ({ key: `patterns:${pattern.name}`, start: task.tempo ?? PATTERN_BPM });
+/** Each chord drill and chord set keeps its own: a G to C change runs at its own pace, not at D to A's. */
+export const chordTempo = (task: Pick<Task, 'drill' | 'chords'>): TempoAt => ({ key: `${task.drill}:${(task.chords ?? []).join('-')}`, start: CHORDS_BPM });
+/** A scale keeps one per scale, key and position. */
+export const scaleTempo = (cfg: Pick<ScaleConfig, 'scale' | 'key' | 'position'>): TempoAt => ({ key: `scales:${cfg.scale}-${cfg.key}-${cfg.position}`, start: SCALE_BPM });
 
 // In both, the click is the drill, so it starts on; the tempo is moved by the rules in tempo.ts.
 const useTempoAt = (at: TempoAt) => useDrillTempo(at.key, at.start, true);

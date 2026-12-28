@@ -99,7 +99,7 @@ The still of a guitar lesson in the introduction to importing, and beside the li
 
 ## Coach voices
 
-Generated offline with open speech models; the app ships only the finished clips (AAC 32k mono, one folder per voice under `public/coach/`). The default voice downloads with the app's background download; the others save on pick. Credits are in Terms (`src/settings/legalText.ts`).
+Generated offline with open speech models; the app ships only the finished clips (AAC 32k mono, one folder per voice under `public/coach/`). The default voice downloads with the app's background download; the others save on pick. The count-in, three words in each voice, ships with the app for all of them (`public/coach/count.*`, made by `scripts/coach/count.py`). Credits are in Terms (`src/settings/legalText.ts`).
 
 | Voice | Model | Model licence | Speaker | Delivery |
 |---|---|---|---|---|

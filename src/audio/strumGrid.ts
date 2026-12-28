@@ -1,5 +1,6 @@
 /* The metronome under both strum drills: books the clicks, hears the way back to the mic, and says which strums belong to the take. */
 import type { audioInput } from './browser';
+import { firstClick } from './countedIn';
 import { ClickEar, StrumEar } from './groove';
 
 /** How far ahead the metronome books clicks on the context clock: covers a timer that fires late. */
@@ -59,7 +60,7 @@ export function runGrid(
   grid.ears ??= { click: new ClickEar(graph.sampleRate, beat), strum: new StrumEar(graph.sampleRate) };
   const ears = grid.ears;
   // A resumed take carries on the same grid: the next click keeps its index, so a pause skips no clicks.
-  let next = graph.now() + LOOKAHEAD_SEC;
+  let next = (grid.booked === 0 ? firstClick(graph, beat) : null) ?? graph.now() + LOOKAHEAD_SEC;
   grid.start = next - grid.booked * beat;
   const stretch: Stretch = { start: grid.start, from: grid.booked, to: grid.booked };
   /** Strums heard so far ahead that their click isn't booked yet. */

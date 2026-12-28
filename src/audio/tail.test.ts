@@ -23,3 +23,11 @@ it('waits longer for a speaker that says it is slower, and a second cut never sh
   tail.cutShort();
   expect([tail.inTail(5.69, 5), tail.inTail(5.71, 5)]).toEqual([true, false]);
 });
+
+it('hears the first note after a count, a little early or on a slow speaker, and not the last word', () => {
+  // The word ends 1 s from now and the beat is at 1.2 s, both as sent.
+  tail.diesOut(1, 1.2);
+  expect([tail.inTail(6.1, 5), tail.inTail(6.14, 5)]).toEqual([true, false]);
+  tail.diesOut(1, 1.2, 0.3);
+  expect([tail.inTail(6.39, 5), tail.inTail(6.44, 5)]).toEqual([true, false]);
+});

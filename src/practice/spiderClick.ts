@@ -6,7 +6,7 @@ const SLOTS_PER_CLICK = 2;
 
 /**
  * Spider's click: a quarter to each note, the string's first accented. A bar of count-in leads into the set
- * tempo (and back in after a pause); a ramp step or a hand-set − / + retunes the click where it stands.
+ * tempo (and back in after a pause), unless the coach has just counted; a ramp step or a hand-set − / + retunes the click where it stands.
  * `beat` is the click within the bar, for the metronome's dots.
  */
 export function useSpiderClick(run: Run, on: boolean, epoch: number) {

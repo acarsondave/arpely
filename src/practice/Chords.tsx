@@ -12,6 +12,7 @@ import { packReps, repSentence, splitReps, unitWord, type RunGrades } from '../s
 import { Chord, hasChord } from '../ui/Chord';
 import { useDeskStep, useDesktop, useLowPhone, useShortPhone } from '../ui/media';
 import { MetronomeControl, useDrillTempo } from './metronome';
+import { chordTempo } from './tempoKeys';
 import { Blocks, PerShape, RingPath } from './chordRows';
 import { useStopwatch } from './clock';
 import { DrillBody } from './drill';
@@ -22,8 +23,6 @@ import { StatusLine } from './StatusLine';
 import { AUTO_NEXT, Result, ResultActions, SaveNote, useAutoNext, useOnEnd } from './result';
 
 type Kind = 'changes' | 'rotation' | 'trainer';
-/** A first tempo slow enough to change shape on the bar at: the rules in tempo.ts move it from there. */
-const START_BPM = 60;
 const KINDS: ReadonlySet<Task['drill']> = new Set<Kind>(['changes', 'rotation', 'trainer']);
 
 /**
@@ -115,8 +114,8 @@ export function ChordDrill({ task, coached, nextLabel, session, last, best, onSe
   const micLive = mic.status === 'live';
   const step = mode === 'clean' ? Math.min(ring.length - 1, Math.floor((played * ring.length) / total)) : 0;
   const view = useChordDrill(ring, { pitch, mode, matching: match, running: phase === 'running' && micLive, epoch, step, over: phase === 'ended' });
-  // Each drill and chord set keeps its own tempo: a G to C change runs at its own pace, not at D to A's.
-  const tempo = useDrillTempo(`${kind}:${ring.join('-')}`, START_BPM);
+  const pace = chordTempo(task);
+  const tempo = useDrillTempo(pace.key, pace.start);
 
   // A run the mic stopped hearing part-way, or that was mostly silence, is shown but not kept: the best stays honest.
   const [dropped, setDropped] = useState(false);
