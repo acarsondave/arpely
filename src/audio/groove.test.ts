@@ -31,6 +31,15 @@ describe('ClickEar', () => {
     expect(ear.latency).toBeNull();
     expect(ear.deaf).toBe(true);
   });
+
+  it('does not come to mistake them later in the take either', () => {
+    // Every further click is another chance for a lucky match: eight takes of a minute.
+    const fooled = Array.from({ length: 8 }, (_, n) => {
+      const mic = take({ beats: 80, latency: 0.08, clickGain: 0, noiseGain: 0.02, strums: (k) => ((k * (13 + 2 * n)) % 41) - 20 });
+      return hear(mic, 80).latency;
+    }).filter((l) => l !== null);
+    expect(fooled).toEqual([]);
+  });
 });
 
 describe('inTimePercent', () => {
