@@ -8,7 +8,7 @@ import { useDesktop } from '../ui/media';
 import { Wheel } from '../drills/Wheel';
 import { RungLadder } from './Finder';
 import { INTERVALS, LOW_FROM, picked, playable, semisOf, type EarConfig, type IntervalId, type Way } from '../drills/earQuiz';
-import { CIRCLE } from '../drills/circleQuiz';
+import { askOf, question } from '../drills/circleQuiz';
 import { RUNGS, type Ladder } from '../drills/finderQuiz';
 import { fitted, useRow } from './chordRow';
 import { PreviewGlyph } from './frame';
@@ -360,9 +360,10 @@ function ClickPulse({ picks }: { picks: boolean }) {
   );
 }
 
-/** Note circle: nothing to pick, so the setup shows the circle it asks about. */
+/** Note circle: nothing to pick, so the setup is the circle to learn, and how it will be asked. */
 function CircleSetup({ task, onStart, onClose }: Props) {
   const desk = useDesktop();
+  const ask = question('next:up:5');
   return (
     <Setup
       title="Note circle"
@@ -370,23 +371,15 @@ function CircleSetup({ task, onStart, onClose }: Props) {
       onClose={onClose}
       onStart={() => onStart({ task })}
       preview={
-        <>
-          <h2 className="text-setup-note leading-none font-bold">
-            After F
-          </h2>
-          <div className="grid w-full max-w-(--setup-form-w) grid-cols-7 gap-1.5" aria-hidden>
-            {['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((n) => (
-              <span key={n} className="grid h-16 place-items-center rounded-xl bg-canvas text-title2 font-bold shadow-[inset_0_0_0_1px_var(--sep)]">
-                {n}
-              </span>
-            ))}
-          </div>
-        </>
+        <Wheel size={380} shown={{ [ask.from]: ask.note }} label={askOf(ask)}>
+          <span className="text-title2 font-semibold text-label2">{ask.lead}</span>
+          <span className="text-display-m leading-tight font-bold">{ask.note}</span>
+        </Wheel>
       }
       form={
         <div className="flex justify-center">
           {/* 288 fits a 320 phone's content width; 300 overflowed it. */}
-          <Wheel size={desk ? 380 : 288} label={`The ${CIRCLE.length} notes in a circle`} />
+          <Wheel size={desk ? 380 : 288} label="The twelve notes in a circle" />
         </div>
       }
     />

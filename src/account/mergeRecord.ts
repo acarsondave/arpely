@@ -1,4 +1,5 @@
 /* How one record held on two sides becomes one: what a file import and account sync both merge by. */
+import { mergeRecall } from '../drills/recall';
 import type { Prefs, SavedSong, UserRiff } from '../store/db';
 import type { ImportRecord } from '../store/lessonSong';
 import type { DayLog, Meta } from '../store/model';
@@ -56,6 +57,7 @@ export function mergeRecord(store: Store, mine: unknown, theirs: unknown, live: 
   if (store === 'riffs' && mine && theirs) return mergeRiff(mine as UserRiff, theirs as UserRiff);
   if (store === 'songs' && mine && theirs) return mergeSong(mine as SavedSong, theirs as SavedSong);
   if (store === 'lessons' && mine && theirs) return mergeImport(mine as ImportRecord, theirs as ImportRecord);
+  if (store === 'meta' && key === 'circle') return mergeRecall(mine, theirs);
   if (store === 'meta' && key === 'legacy') return mergeCursor(mine as Meta['legacy'], theirs as Meta['legacy']);
   const a = when?.mine ?? stamp(mine);
   const b = when?.theirs ?? stamp(theirs);
