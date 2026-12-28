@@ -14,7 +14,7 @@ type Hold = { /** Somebody is still playing: the idle time starts over. */ alive
  * Holds the screen on. The browser drops the hold whenever the page is hidden and refuses one while the battery is low,
  * so it is asked for again when the page comes back and at each touch.
  */
-export function keepAwake(): Hold {
+function keepAwake(): Hold {
   // Browsers without it (Safari before 16.4) keep the phone's own sleep setting.
   if (!('wakeLock' in navigator)) return { alive: () => undefined, release: () => undefined };
   let lock: WakeLockSentinel | null = null;
