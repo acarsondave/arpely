@@ -33,6 +33,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
   const talkMs = useRef(SAY_MS);
   const stepMs = useRef(COUNT_STEP_MS);
   const booked = useRef(false);
+  const spoken = useRef(false);
 
   // The talking time is fixed when the intro starts, with the travelling light: a voice toggle at any
   // point must not move the beats still due, or the count lands wherever the light happens to be.
@@ -52,7 +53,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
       setRetimed((n) => n + 1);
     };
     loadCount();
-    booked.current = false;
+    booked.current = spoken.current = false;
     stepMs.current = COUNT_STEP_MS;
     talkMs.current = talk ? talk(skipped, late) || SAY_MS : COUNT_STEP_MS;
     step().then(
@@ -67,14 +68,15 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     if (!clear || booked.current) return;
     booked.current = true;
     const wait = sayCount(inMs, stepMs.current);
-    if (wait <= 0) return;
+    spoken.current = wait !== null;
+    if (!wait) return;
     talkMs.current += wait;
     setRetimed((n) => n + 1);
   });
   const beat = useEffectEvent(() => {
     if (count === 0 && !clear) onBlocked();
     else if (count >= 3) {
-      countInto(startedAt.current + talkMs.current + 3 * stepMs.current);
+      countInto(startedAt.current + talkMs.current + 3 * stepMs.current, spoken.current);
       onStart();
     } else setCount(count + 1);
   });
@@ -91,7 +93,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     const due = startedAt.current + talkMs.current + count * stepMs.current;
     const left = () => Math.max(0, due - Date.now());
     const booking = count === 0 ? setTimeout(() => book(left()), Math.max(0, left() - BOOK_MS)) : undefined;
-    const early = count === 3 ? Math.min(OPEN_MS, stepMs.current / 2) : 0;
+    const early = count === 3 ? Math.min(OPEN_MS, (stepMs.current * 2) / 3) : 0;
     const id = setTimeout(beat, Math.max(0, left() - early));
     return () => {
       clearTimeout(id);

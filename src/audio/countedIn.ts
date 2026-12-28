@@ -11,11 +11,16 @@ const LATE_MS = 600;
 const SOON_SEC = 0.02;
 
 let due = -Infinity;
+let aloud = false;
 
-/** Call as the drill opens: `at` is when the beat after the count's last falls, on Date.now(). */
-export function countInto(at: number) {
+/** Call as the drill opens: `at` is when the beat after the count's last falls, on Date.now(); `spoken` when the count was heard, not only seen. */
+export function countInto(at: number, spoken: boolean) {
   due = at;
+  aloud = spoken;
 }
+
+/** Whether the last count was heard, so a drill with clicks of its own to count in needs none. */
+export const wasSpoken = () => aloud;
 
 /** Seconds to the count's beat, or to the first one after it that is at least `minSec` away. Null when no count led here. */
 export function beatIn(minSec: number, beatSec: number): number | null {

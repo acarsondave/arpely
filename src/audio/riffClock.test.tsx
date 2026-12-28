@@ -9,7 +9,7 @@ const clock = { t: 10, clicks: [] as number[] };
 vi.mock('./browser', () => ({
   audioInput: {
     get clock() {
-      return { now: () => clock.t, latency: () => 0, click: (at: number) => void clock.clicks.push(at) };
+      return { now: () => clock.t, latency: () => 0, click: (at: number) => (clock.clicks.push(at), () => undefined) };
     },
   },
 }));

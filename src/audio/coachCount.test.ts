@@ -33,14 +33,14 @@ it('holds nothing up when it cannot be heard: files missing, another voice picke
   files.there = false;
   loadCount();
   await flush();
-  expect(sayCount(400, 600)).toBe(0);
+  expect(sayCount(400, 600)).toBeNull();
   files.there = true;
   loadCount();
   await flush();
   voice.dir = 'v2.abc';
-  expect(sayCount(400, 600)).toBe(0);
+  expect(sayCount(400, 600)).toBeNull();
   expect(said).toEqual([]);
   voice.dir = 'v8.abc';
   speaker.wait = null;
-  expect(sayCount(400, 600)).toBe(0);
+  expect(sayCount(400, 600)).toBeNull();
 });

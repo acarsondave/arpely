@@ -6,15 +6,15 @@ import { useIntroCount } from './introCount';
 
 const booked = vi.hoisted(() => [] as { first: number; step: number }[]);
 /** How far the speaker is behind: its words come this much later than asked. */
-const speaker = vi.hoisted(() => ({ behind: 0 }));
+const speaker = vi.hoisted(() => ({ behind: 0 as number | null }));
 vi.mock('../audio/coachCount', () => ({
   loadCount: () => undefined,
-  sayCount: (inMs: number, step: number) => (booked.push({ first: Date.now() + inMs + speaker.behind, step }), speaker.behind),
+  sayCount: (inMs: number, step: number) => (booked.push({ first: Date.now() + inMs + (speaker.behind ?? 0), step }), speaker.behind),
 }));
 
 /** The beat the drill's first click is told to land on. */
-const into = vi.hoisted(() => ({ at: 0 }));
-vi.mock('../audio/countedIn', () => ({ countInto: (at: number) => void (into.at = at) }));
+const into = vi.hoisted(() => ({ at: 0, spoken: false }));
+vi.mock('../audio/countedIn', () => ({ countInto: (at: number, spoken: boolean) => void Object.assign(into, { at, spoken }) }));
 
 const TALK_MS = 3000;
 const lit: number[] = [];
@@ -91,4 +91,12 @@ it('keeps words and beats together when the tempo is read too late to use', asyn
   const [{ first, step }] = booked as [{ first: number; step: number }];
   expect(step).not.toBe(300);
   expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
+it.each([[0, true], [null, false]])('tells the drill whether the count was heard (speaker %s: %s)', async (behind, spoken) => {
+  speaker.behind = behind;
+  show();
+  await wait(6000);
+  expect(into.spoken).toBe(spoken);
+  expect(lit).toHaveLength(3);
 });

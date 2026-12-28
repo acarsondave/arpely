@@ -37,9 +37,10 @@ export function loadCount() {
 
 /**
  * Books the count: the first word in `inMs`, then one every `stepMs`. Returns how much later than that it comes, in ms,
- * for the beats to wait as long, or 0 when it is silent: the voice is off, or the words aren't here yet.
+ * for the beats to wait as long, or null when it is silent: the voice is off, or the words aren't here yet.
  */
-export function sayCount(inMs: number, stepMs: number): number {
-  if (!coachVoice.get() || !ready || ready.voice !== voiceInUse()) return 0;
-  return (bookLine(ready.words, inMs / 1000, stepMs / 1000) ?? 0) * 1000;
+export function sayCount(inMs: number, stepMs: number): number | null {
+  if (!coachVoice.get() || !ready || ready.voice !== voiceInUse()) return null;
+  const wait = bookLine(ready.words, inMs / 1000, stepMs / 1000);
+  return wait === null ? null : wait * 1000;
 }
