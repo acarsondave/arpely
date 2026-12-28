@@ -15,6 +15,7 @@ import {
   CaretLeft,
 } from '../ui/icons';
 import { backOr, cameFrom, ROUTES } from '../app/router';
+import { useKeepAwake } from '../app/keepAwake';
 import { useInputLevel, useInputState, useMicLease } from '../audio/browser';
 import type { InputState } from '../audio/input';
 import { usePitchFrames } from '../audio/pitch';
@@ -362,6 +363,7 @@ export function Tuner() {
     setTuner((shown) => (sameView(shown, next) ? shown : next));
   };
   const live = state.status === 'live';
+  useKeepAwake(live, tuner);
   const mode: Mode = tuner.pinned === null ? 'auto' : 'string';
 
   const listen = () => {
