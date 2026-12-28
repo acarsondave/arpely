@@ -131,7 +131,7 @@
     "src/app/installEntry.tsx": 105,
     "src/app/installState.test.ts": 152,
     "src/app/installState.ts": 272,
-    "src/app/keepAwake.test.tsx": 88,
+    "src/app/keepAwake.test.tsx": 103,
     "src/app/keepAwake.ts": 77,
     "src/app/known.ts": 6,
     "src/app/launch.test.ts": 66,
