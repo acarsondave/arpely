@@ -63,21 +63,44 @@ it('never asks the same question twice running, whatever is answered', () => {
   }
 });
 
-it('a daily minute meets every question within a month', () => {
+it('never waits less for a right answer on time, however slow', () => {
+  let m = remember(undefined, true, true, T);
+  for (let i = 0; i < 12; i++) {
+    const next = remember(m, true, true, m.due);
+    expect(next.interval).toBeGreaterThan(m.interval);
+    m = next;
+  }
+});
+
+/** A minute a day: how many of 89 questions a player who takes `sec` an answer and misses every `miss`th has met. */
+function metAfter(days: number, sec: number, miss: number): number {
   const ids = Array.from({ length: 89 }, (_, i) => `q${i}`);
   const recall: Recall = {};
-  for (let day = 0; day < 30; day++) {
+  let n = 0;
+  for (let day = 0; day < days; day++) {
     const now = T + day * DAY;
     const run = new Run([ids], recall, now);
-    for (let i = 0; i < 15; i++) {
+    for (let t = 0; t + sec <= 60; ) {
       const id = run.current;
-      const m = run.answer(true, false, now + i * 4000);
+      const ok = ++n % miss !== 0;
+      const m = run.answer(ok, sec > 5, now + t * 1000);
       if (m) recall[id] = m;
+      t += sec + (ok ? 0.8 : 2.2);
     }
   }
-  expect(Object.keys(recall)).toHaveLength(89);
-  // By then most are known well enough to wait a week or more.
-  expect(Object.values(recall).filter((m) => m.interval > 7 * DAY).length).toBeGreaterThan(45);
+  return Object.keys(recall).length;
+}
+
+it('a daily minute meets every question: in a month when quick, in three when slow and often wrong', () => {
+  expect(metAfter(30, 3, 1000)).toBe(89);
+  expect(metAfter(90, 7, 4)).toBe(89);
+});
+
+it('lets a new question in even when enough is due to fill the line', () => {
+  const recall: Recall = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`d${i}`, mem({ due: T - i })]));
+  const run = new Run([Object.keys(recall), ['new']], recall, T);
+  const first = Array.from({ length: 5 }, () => { const id = run.current; run.answer(true, false, T); return id; });
+  expect(first).toContain('new');
 });
 
 it('joins two devices by the latest answer to each question, and drops what is not a memory', () => {

@@ -30,7 +30,7 @@ export type Question = {
   to: number;
   dir: 1 | -1;
   answer: string;
-  /** Right after this long is right but not yet known by heart. */
+  /** Right after this long, two taps for a black key included, is right but not yet known by heart. */
   slowMs: number;
 };
 
@@ -40,11 +40,12 @@ const places = Array.from({ length: NOTES }, (_, i) => i);
 const natural = (i: number) => nameAt(i, 1).length === 1;
 const both = (kind: Kind, of: readonly number[]) => of.flatMap((i) => [`${kind}:up:${i}`, `${kind}:down:${i}`]);
 /**
- * Every question, in the order they are met: the steps upwards and the two places with no note between, then the way
+ * Every question, in the order they are met: the two places with no note between, then every step upwards, the way
  * down and the second names, then semitones and tones, which are those same steps under their own names.
  */
 export const STAGES: readonly (readonly string[])[] = [
-  [...places.filter(natural).map((i) => `gap:up:${i}`), ...places.map((i) => `next:up:${i}`)],
+  places.filter((i) => natural(i) && natural(i + 1)).map((i) => `gap:up:${i}`),
+  [...places.filter((i) => natural(i) && !natural(i + 1)).map((i) => `gap:up:${i}`), ...places.map((i) => `next:up:${i}`)],
   [...places.map((i) => `previous:down:${i}`), ...both('same', places.filter((i) => !natural(i)))],
   [...both('semitone', places), ...both('tone', places)],
 ];
@@ -61,18 +62,18 @@ export function question(id: string): Question {
     case 'gap': {
       const between = fold(from + 1);
       const to = natural(between) ? between : fold(from + 2);
-      return { ...base, lead: 'Between', note: `${note} and ${nameAt(to, 1)}`, to, answer: natural(between) ? NONE : nameAt(between, 1), slowMs: 3500 };
+      return { ...base, lead: 'Between', note: `${note} and ${nameAt(to, 1)}`, to, answer: natural(between) ? NONE : nameAt(between, 1), slowMs: 5000 };
     }
     // The other name of the place it stands on, so there is no step to draw.
     case 'same':
-      return { ...base, lead: 'Same as', to: from, answer: nameAt(from, dir === 1 ? -1 : 1), slowMs: 4500 };
+      return { ...base, lead: 'Same as', to: from, answer: nameAt(from, dir === 1 ? -1 : 1), slowMs: 6000 };
     case 'next':
     case 'previous':
-      return { ...base, lead: dir === 1 ? 'After' : 'Before', to: fold(from + dir), answer: nameAt(from + dir, dir), slowMs: 3500 };
+      return { ...base, lead: dir === 1 ? 'After' : 'Before', to: fold(from + dir), answer: nameAt(from + dir, dir), slowMs: 5000 };
     case 'semitone':
     case 'tone': {
       const to = from + dir * (kind === 'tone' ? 2 : 1);
-      return { ...base, lead: `${kind === 'tone' ? 'Tone' : 'Semitone'} ${side}`, to: fold(to), answer: nameAt(to, dir), slowMs: 4500 };
+      return { ...base, lead: `${kind === 'tone' ? 'Tone' : 'Semitone'} ${side}`, to: fold(to), answer: nameAt(to, dir), slowMs: 6000 };
     }
   }
 }

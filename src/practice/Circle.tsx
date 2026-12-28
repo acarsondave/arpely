@@ -26,6 +26,7 @@ const SLOW_MS = 12_000;
 /** How long an answer stays: a right one is a glance at its place, a miss needs reading. */
 const RIGHT_HOLD_MS = 800;
 const MISS_HOLD_MS = 2200;
+const LATE_KEY_MS = 1000;
 
 type State = Asked & { beat: number };
 
@@ -81,14 +82,16 @@ function CircleRun({ task, coached, nextLabel, session, last, best, onSettle, on
   const [missed, setMissed] = useState<Question[]>([]);
   /** Every answer given, newest first, for the desktop's session log. */
   const [log, setLog] = useState<LogRow[]>([]);
-  const askedAt = useRef(0);
+  /** How long the question or its answer has been up, less any pause, and since when it has been counting. */
+  const up = useRef({ ms: 0, since: 0 });
+  const endedAt = useRef(0);
 
   const ask = () => setState((s) => ({ q: question(run.current.current), status: 'ask', beat: s.beat + 1 }));
 
   /** Each answer is kept as it lands, so a skip or a closed tab still remembers what was missed. */
   const settle = (ok: boolean) => {
     const { q } = state;
-    const memory: Memory | null = run.current.answer(ok, performance.now() - askedAt.current > q.slowMs, Date.now());
+    const memory: Memory | null = run.current.answer(ok, up.current.ms + performance.now() - up.current.since > q.slowMs, Date.now());
     if (memory) {
       known.current = { ...known.current, [q.id]: memory };
       keepCircle(q.id, memory).catch((err: unknown) => console.warn('A note circle answer was not remembered.', err));
@@ -101,12 +104,20 @@ function CircleRun({ task, coached, nextLabel, session, last, best, onSettle, on
   });
   const next = useEffectEvent(ask);
 
-  // Both waits only run while the clock does, so a pause freezes the question where it is.
+  useEffect(() => {
+    up.current.ms = 0;
+  }, [state.status, state.beat]);
+  // Both waits only run while the clock does: a pause freezes the question, and Resume gives it the time it had left.
   useEffect(() => {
     if (!running) return;
-    if (state.status === 'ask') askedAt.current = performance.now();
-    const id = state.status === 'ask' ? setTimeout(tooSlow, SLOW_MS) : setTimeout(next, state.status === 'right' ? RIGHT_HOLD_MS : MISS_HOLD_MS);
-    return () => clearTimeout(id);
+    const shown = up.current;
+    shown.since = performance.now();
+    const limit = state.status === 'ask' ? SLOW_MS : state.status === 'right' ? RIGHT_HOLD_MS : MISS_HOLD_MS;
+    const id = setTimeout(state.status === 'ask' ? tooSlow : next, Math.max(0, limit - shown.ms));
+    return () => {
+      clearTimeout(id);
+      shown.ms += performance.now() - shown.since;
+    };
   }, [running, state.status, state.beat]);
 
   const pick = (said: string) => {
@@ -121,6 +132,7 @@ function CircleRun({ task, coached, nextLabel, session, last, best, onSettle, on
 
   const result = answered === 0 ? 'zero' : best === undefined ? 'first' : right > best ? 'best' : 'normal';
   useOnEnd(over, () => {
+    endedAt.current = performance.now();
     onSettle('done', total, result === 'zero' ? undefined : { value: right, unit: CIRCLE_UNIT, best: result === 'best' });
   });
 
@@ -138,8 +150,10 @@ function CircleRun({ task, coached, nextLabel, session, last, best, onSettle, on
     run.current = new Run(STAGES, known.current, Date.now());
     ask();
   };
+  // A is a note until the clock runs out: one typed on the last beat is an answer come late, not a wish to start over.
+  const againKey = () => performance.now() - endedAt.current > LATE_KEY_MS && again();
   const skip = coached ? { s: onSkipNext } : {};
-  useShortcuts(over ? { a: again, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { Space: pause, Escape: onEnd, ...skip }, { modal: false });
+  useShortcuts(over ? { a: againKey, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { Space: pause, Escape: onEnd, ...skip }, { modal: false });
 
   if (over) {
     // A question missed twice is one thing to learn, listed once.

@@ -4,8 +4,10 @@ import { askOf, isRight, NONE, question, STAGES } from './circleQuiz';
 const answer = (id: string) => `${askOf(question(id))}: ${question(id).answer}`;
 
 it('has no note between B and C or E and F, and one between every other pair of letters', () => {
-  const gaps = (STAGES[0] ?? []).filter((id) => id.startsWith('gap')).map(answer);
-  expect(gaps).toEqual(['Between C and D: C♯', 'Between D and E: D♯', `Between E and F: ${NONE}`, 'Between F and G: F♯', 'Between G and A: G♯', 'Between A and B: A♯', `Between B and C: ${NONE}`]);
+  const gaps = STAGES.flat().filter((id) => id.startsWith('gap')).map(answer);
+  // The two with nothing between are the first questions a player ever meets.
+  expect(gaps).toEqual([`Between E and F: ${NONE}`, `Between B and C: ${NONE}`, 'Between C and D: C♯', 'Between D and E: D♯', 'Between F and G: F♯', 'Between G and A: G♯', 'Between A and B: A♯']);
+  expect(STAGES[0]).toHaveLength(2);
 });
 
 it('steps through all twelve notes both ways, in sharps going up and flats coming down', () => {

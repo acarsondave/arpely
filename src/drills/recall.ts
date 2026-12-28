@@ -26,6 +26,7 @@ const EASE = { start: 2.2, min: 1.3, max: 2.8 };
 /** A little under a day, so tomorrow's practice meets it even when it starts earlier. */
 const FIRST_WAIT = 20 * HOUR;
 const SECOND_WAIT = 3 * DAY;
+const LEAST_GROWTH = 1.4;
 const MISS_WAIT = 10 * MINUTE;
 const MAX_WAIT = 180 * DAY;
 
@@ -56,7 +57,9 @@ export function remember(prev: Memory | undefined, ok: boolean, slow: boolean, n
   const streak = m.streak + 1;
   const ease = clamp(m.ease + (slow ? -0.1 : 0.05), EASE.min, EASE.max);
   const wait = streak === 1 ? FIRST_WAIT : streak === 2 ? SECOND_WAIT : Math.round(m.interval * ease);
-  const interval = Math.min(MAX_WAIT, slow ? Math.max(FIRST_WAIT, Math.round(wait * 0.6)) : wait);
+  // Right on time never waits less than last time: slow answers that did kept a slow player on the same thirty questions.
+  const least = Math.max(FIRST_WAIT, Math.round(m.interval * LEAST_GROWTH));
+  const interval = Math.min(MAX_WAIT, Math.max(least, slow ? Math.round(wait * 0.6) : wait));
   return { streak, ease, interval, due: now + interval, last: now, seen, lapses: m.lapses };
 }
 
@@ -85,6 +88,8 @@ function shuffled<T>(ids: readonly T[], rand: () => number): T[] {
 const BATCH = 10;
 const WEAK_EACH = 3;
 const NEW_EACH = 5;
+/** Where in the line a new question goes even when enough is due to fill it, so learning never stops at what is already met. */
+const NEW_AT = [3, 7];
 
 /**
  * The next questions: what is due, longest overdue first, then the weakest of those missed before, then new ones a few
@@ -99,7 +104,9 @@ function pick(stages: readonly (readonly string[])[], recall: Recall, now: numbe
   const early = shuffled(met.filter(({ m }) => m.due > now), rand).sort((a, b) => strength(a.m) - strength(b.m));
   const weak = early.filter(({ m }) => m.lapses > 0 && m.streak < 3).slice(0, WEAK_EACH);
   const fresh = left.flatMap((s) => shuffled(s.filter((id) => !recall[id]), rand));
-  const line = [...due.map((x) => x.id), ...weak.map((x) => x.id), ...fresh.slice(0, NEW_EACH), ...early.map((x) => x.id), ...fresh];
+  const line = [...due.map((x) => x.id), ...weak.map((x) => x.id)];
+  NEW_AT.forEach((at, i) => { const id = fresh[i]; if (id && line.length > at) line.splice(at, 0, id); });
+  line.push(...fresh.slice(0, NEW_EACH), ...early.map((x) => x.id), ...fresh);
   return [...new Set(line)].slice(0, BATCH);
 }
 
