@@ -7,6 +7,9 @@ import { useKeepAwake } from './keepAwake';
 type Lock = { released: boolean; release: () => Promise<void> };
 let locks: Lock[] = [];
 let refuse = false;
+/** Set to hold every request open until it is called. */
+let grant: (() => void) | null = null;
+let slow = false;
 let root: Root;
 const held = () => locks.filter((l) => !l.released).length;
 
@@ -22,9 +25,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   locks = [];
   refuse = false;
+  slow = false;
+  grant = null;
   seen('visible');
   const request = async () => {
     if (refuse) throw new DOMException('Not now', 'NotAllowedError');
+    if (slow) await new Promise<void>((go) => (grant = go));
     const lock: Lock = { released: false, release: async () => void (lock.released = true) };
     locks.push(lock);
     return lock;
@@ -85,4 +91,13 @@ test('a refusal is asked again at the next tap', async () => {
   refuse = false;
   await act(async () => void window.dispatchEvent(new Event('click')));
   expect(held()).toBe(1);
+});
+
+test('a hold granted after leaving is let go at once', async () => {
+  slow = true;
+  await show({});
+  await show({ on: false });
+  await act(async () => grant?.());
+  expect(locks).toHaveLength(1);
+  expect(held()).toBe(0);
 });
