@@ -22,20 +22,25 @@ export function headphonesOf(list: readonly Device[], mic: string, handheld: boo
   return inUse && (isHeadset(inUse) || ON_HEAD.test(inUse)) ? inUse : null;
 }
 
-let name: string | null = null;
-let silent = false;
+/** Whether the output in use is known not to be headphones, so an unheard click is only a quiet one. */
+function isLoud(list: readonly Device[], mic: string, handheld: boolean) {
+  return handheld ? isOwn(mic, true) : /speaker|hdmi|display/i.test(list.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default')?.label ?? '');
+}
+
+let now = { name: null as string | null, loud: false, worn: false, silent: false };
 const listeners = new Set<() => void>();
-const set = (to: { name?: string | null; silent?: boolean }) => {
-  if ((to.name ?? null) === name && (to.silent ?? silent) === silent) return;
-  name = to.name ?? null;
-  silent = to.silent ?? silent;
-  listeners.forEach((l) => l());
+const set = (to: Partial<typeof now>) => {
+  const was = now;
+  now = { ...was, ...to };
+  if (now.name !== was.name || now.loud !== was.loud || now.worn !== was.worn || now.silent !== was.silent) listeners.forEach((l) => l());
 };
 /** The headphones the sound goes to, as last read; '' for some the browser doesn't name, null for a speaker. */
-export const headphones = () => name ?? (silent ? '' : null);
+export const headphones = () => now.name ?? (now.silent && !now.loud ? '' : null);
+/** Whether the mic in use is the headphones' own. A phone in headphones always listens there, whatever it calls the mic. */
+export const micIsWorn = () => now.worn;
 export const onHeadphones = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 /** A drill's ear couldn't hear its own click, or could: in a browser that names no output that is what tells. */
-export const clickUnheard = (is: boolean) => set({ name, silent: is });
+export const clickUnheard = (is: boolean) => set({ silent: is });
 globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => clickUnheard(false));
 
 let looks = 0;
@@ -50,5 +55,7 @@ async function read(mic: string, handheld: boolean) {
   const look = ++looks;
   // A browser that won't list them leaves the drill to find out by ear.
   const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-  if (look === looks) set({ name: headphonesOf(list, mic, handheld) });
+  if (look !== looks) return;
+  const name = headphonesOf(list, mic, handheld);
+  set({ name, loud: isLoud(list, mic, handheld), worn: handheld ? name !== null : isHeadset(mic) });
 }

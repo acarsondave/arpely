@@ -7,18 +7,32 @@ import { getPref, setPref } from '../store/prefs';
 import { audioInput } from './browser';
 import { headphones, headphonesRead, onHeadphones } from './soundOut';
 
-let delays: Record<string, number | null> = {};
+type Delays = Record<string, number | null>;
+/** Kept for good. */
+let delays: Delays = {};
+/** Kept until a device comes or goes, for wireless headphones without a name of their own: the next pair has the same one. */
+let sitting: Delays = {};
+const NAMELESS = /^(bluetooth (headset|headphones?))?\|/i;
+/** Until the kept ones are read, no pair can be told to be new. */
+let known = false;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 
 const load = getPref('headphoneDelays').then(
   (kept) => {
     delays = { ...kept, ...delays };
-    tell();
   },
   // Unread, every pair counts as new: the check is offered again.
   (err: unknown) => console.warn('The headphones’ delays could not be read.', err),
-);
+).then(() => {
+  known = true;
+  tell();
+});
+globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => {
+  sitting = {};
+  tell();
+});
+const delayOf = (pair: string) => (NAMELESS.test(pair) ? sitting : delays)[pair];
 
 /** The key the pair in use is kept under; null on a speaker or with the mic off. */
 export function pairInUse(): string | null {
@@ -28,21 +42,23 @@ export function pairInUse(): string | null {
 }
 
 /** Seconds measured for the pair in use; null on a speaker, for a new pair, or a skipped one. */
-export const measuredDelay = () => delays[pairInUse() ?? ''] ?? null;
+export const measuredDelay = () => delayOf(pairInUse() ?? '') ?? null;
 
 /** Whether headphones are in use that were neither measured nor skipped. */
 export const isNewPair = () => {
   const pair = pairInUse();
-  return pair !== null && delays[pair] === undefined;
+  return known && pair !== null && delayOf(pair) === undefined;
 };
 
 /** Done once the devices and the kept delays have been read, so isNewPair can be trusted. */
 export const pairsRead = () => Promise.all([load, headphonesRead()]);
 
 export function keepDelay(pair: string, delay: number | null): Promise<void> {
-  delays = { ...delays, [pair]: delay };
+  const short = NAMELESS.test(pair);
+  if (short) sitting = { ...sitting, [pair]: delay };
+  else delays = { ...delays, [pair]: delay };
   tell();
-  return setPref('headphoneDelays', delays);
+  return short ? Promise.resolve() : setPref('headphoneDelays', delays);
 }
 
 function subscribe(l: () => void) {

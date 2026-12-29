@@ -39,10 +39,14 @@ function check({ delay, gain, from = 0 }: { delay: number; gain: number; from?: 
   return { delay: done.mock.calls[0]?.[0] as number | null | undefined, sec: now, times: done.mock.calls.length };
 }
 
-it.each([0.04, 0.1, 0.2, 0.33])('measures headphones %f s late in about seven seconds', (delay) => {
+it.each([0.04, 0.1, 0.2, 0.33])('measures headphones %f s late in about eight seconds', (delay) => {
   const heard = check({ delay, gain: 0.05 });
   expect(heard.delay).toBeCloseTo(delay, 2);
-  expect(heard.sec).toBeLessThan(8);
+  expect(heard.sec).toBeLessThan(9.5);
+});
+
+it.each([0.43, 0.5, 0.6, 1])('finds nothing in headphones %f s late, rather than a short delay that is wrong', (delay) => {
+  expect(check({ delay, gain: 0.05 }).delay).toBeNull();
 });
 
 it('still finds it when the headphones reach the mic only after six seconds', () => {

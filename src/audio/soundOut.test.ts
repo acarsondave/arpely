@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { headphonesOf } from './soundOut';
+import { expect, it, vi } from 'vitest';
+import { headphonesOf, lookForHeadphones, micIsWorn } from './soundOut';
 
 const input = (...labels: string[]) => labels.map((label) => ({ kind: 'audioinput' as const, deviceId: label === 'Default' ? 'default' : label, label }));
 /** Chrome's list of outputs: the one in use under "default", then each by itself. */
@@ -26,4 +26,14 @@ it('goes by the microphone on a phone', () => {
   // Android's default has no name to go by, but the list has.
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'), 'Default', true)).toBe('Bluetooth headset');
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece'), 'Default', true)).toBeNull();
+});
+
+it('knows an Android phone in headphones listens through them, though it calls the mic Default', async () => {
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('Default', 'Speakerphone', 'Bluetooth headset')) } });
+  await lookForHeadphones('Default', true);
+  expect(micIsWorn()).toBe(true);
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(outputs('AirPods Pro (Bluetooth)')) } });
+  await lookForHeadphones('MacBook Pro Microphone (Built-in)', false);
+  expect(micIsWorn()).toBe(false);
+  vi.unstubAllGlobals();
 });

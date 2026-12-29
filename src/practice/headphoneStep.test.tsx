@@ -5,7 +5,7 @@ import { mount } from '../app/testDom';
 import { HeadphoneStep } from './HeadphoneStep';
 
 type On = { click: (n: number) => void; done: (delay: number | null) => void };
-const io = vi.hoisted(() => ({ on: undefined as On | undefined, runs: 0, kept: vi.fn<(pair: string, delay: number | null) => Promise<void>>(() => Promise.resolve()) }));
+const io = vi.hoisted(() => ({ pair: 'Buds|Built-in Microphone' as string | null, isNew: true, on: undefined as On | undefined, runs: 0, kept: vi.fn<(pair: string, delay: number | null) => Promise<void>>(() => Promise.resolve()) }));
 vi.mock('../audio/browser', () => ({ audioInput: { clock: {} } }));
 vi.mock('../audio/hearDelay', () => ({
   hearDelay: (_graph: unknown, _mic: unknown, on: On) => {
@@ -14,7 +14,7 @@ vi.mock('../audio/hearDelay', () => ({
     return () => void (io.on = undefined);
   },
 }));
-vi.mock('../audio/headphonePair', () => ({ usePairInUse: () => 'Buds|Built-in Microphone', keepDelay: io.kept }));
+vi.mock('../audio/headphonePair', () => ({ usePairInUse: () => io.pair, isNewPair: () => io.isNew, keepDelay: io.kept }));
 vi.mock('../app/shortcuts', () => ({ useShortcuts: () => undefined }));
 
 const done = vi.fn();
@@ -24,7 +24,7 @@ const said = () => view.el.querySelector('[role="status"]')?.textContent;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  io.runs = 0;
+  Object.assign(io, { runs: 0, pair: 'Buds|Built-in Microphone', isNew: true });
   view = mount(<HeadphoneStep onDone={done} onClose={() => undefined} />);
 });
 afterEach(() => {
@@ -55,4 +55,20 @@ it('remembers a skip, so the pair isn’t asked about again', () => {
   press('Skip');
   expect(io.kept).toHaveBeenCalledExactlyOnceWith('Buds|Built-in Microphone', null);
   expect(done).toHaveBeenCalledOnce();
+});
+
+it.each([['unplugged', null], ['changed for a pair it knows', 'Old|Built-in Microphone']])('goes on when the headphones are %s, and takes nothing away', (_, pair) => {
+  Object.assign(io, { pair, isNew: false });
+  act(() => io.on?.click(1));
+  expect(done).toHaveBeenCalledOnce();
+  press('Skip');
+  expect(io.kept).not.toHaveBeenCalled();
+});
+
+it('stays to say that the delay could not be saved', async () => {
+  io.kept.mockRejectedValueOnce(new Error('full'));
+  await act(async () => { io.on?.done(0.2); await Promise.resolve(); });
+  act(() => void vi.advanceTimersByTime(5000));
+  expect(said()).toMatch(/^All set\. .*check/);
+  expect(done).not.toHaveBeenCalled();
 });
