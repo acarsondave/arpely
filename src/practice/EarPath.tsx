@@ -103,10 +103,14 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
     const before = score && bestOf(score.unit);
     onSettle(runs.length > 0 ? 'done' : 'skipped', played, score && { ...score, best: before !== undefined && score.value > before });
   });
-  const [auto] = useAutoNext(coached && over && !note, onNext);
+  const [auto, restartAuto] = useAutoNext(coached && over && !note, onNext);
+  const again = () => {
+    restartAuto();
+    onAgain();
+  };
   const pause = () => setHeld((h) => !h);
   const skip = coached ? { s: onSkipNext } : {};
-  useShortcuts(over ? { a: onAgain, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { ...(part.kind !== 'about' && !pass && { Space: pause }), ...(pass && { Enter: pass }), Escape: onEnd, ...skip }, { modal: false });
+  useShortcuts(over ? { a: again, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { ...(part.kind !== 'about' && !pass && { Space: pause }), ...(pass && { Enter: pass }), Escape: onEnd, ...skip }, { modal: false });
 
   if (over) {
     return (
@@ -114,7 +118,7 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
         {session ? session.top : <ResultTop title={task.title} onClose={onEnd} />}
         <EarDone runs={runs} log={addRuns(log, runs)} />
         <SaveNote note={note} />
-        {coached && nextLabel !== undefined ? <ResultActions coached next={nextLabel ?? 'Finish'} left={auto} of={AUTO_NEXT} onAgain={onAgain} onNext={onNext} onSkip={onSkipNext} /> : <ResultActions onAgain={onAgain} onDone={onNext} />}
+        {coached && nextLabel !== undefined ? <ResultActions coached next={nextLabel ?? 'Finish'} left={auto} of={AUTO_NEXT} onAgain={again} onNext={onNext} onSkip={onSkipNext} /> : <ResultActions onAgain={again} onDone={onNext} />}
       </Page>
     );
   }

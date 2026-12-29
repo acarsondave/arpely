@@ -1,5 +1,5 @@
 import { has } from '../audio/coach';
-import { restAfter, type Run } from '../plan/run';
+import { restAfter, type Outcome, type Run } from '../plan/run';
 import type { SessionPlan } from '../plan/session';
 import type { LibraryState } from '../store/library';
 import { mostClean, splitReps, type RunGrades } from '../store/reps';
@@ -70,41 +70,39 @@ function isHalfway({ tasks }: SessionPlan, at: number): boolean {
   return tasks.length >= 4 && seconds(at) >= 0.5 && seconds(at) <= 0.55 && seconds(at - 1) < 0.5;
 }
 
-/** Whether the rest at `at` has cause and room to reassure: a run well short of the best, with nothing to say of how it rang. */
-function consoles(plan: SessionPlan, run: Run, at: number): boolean {
-  const task = plan.tasks[at - 1];
-  const result = task && run.results[task.id];
-  if (!task || !result?.score || result.outcome !== 'done' || result.older || result.score.best || isHalfway(plan, at)) return false;
-  const ring = ringLine(result.score);
-  return against(task.drill, result.score) === 'below_best' && !(ring && has(ring));
+/** How a take went, as its result screen shows it: its own count, not a better one from before it. */
+export type Take = { outcome: Outcome; score?: Score };
+
+/**
+ * What the coach says as a drill's result comes up. A new best is said alone; any other count is followed by a tie with
+ * the best or how it rang, else by reassurance after a run well short of the best, once a session (`reassured`). With
+ * nothing particular to say, a task that was played gets a word to close it, and one where nothing was heard or kept
+ * gets none. The `last` task has no next one to point to, and the summary closes it.
+ */
+export function resultLines(drill: string, { outcome, score }: Take, { last, reassured }: { last: boolean; reassured: boolean }): string[] {
+  const closing = last ? [] : ['task_done'];
+  // Ear training with nothing answered ends as skipped too, though nobody skipped it.
+  if (outcome === 'skipped') return last || drill === 'ear' ? [] : ['skip'];
+  if (outcome === 'counted' || (outcome === 'done' && !score && TIMED.has(drill))) return closing;
+  if (outcome !== 'done' || !score || !(Number(score.value) > 0)) return [];
+  const count = countLine(drill, score);
+  if (count && score.best) return [count];
+  const ring = ringLine(score);
+  const stands = against(drill, score);
+  // A tie outranks how it rang, bar a clean record, so it's never followed by a correction.
+  const tied = stands === 'matched_best' && ring !== 'best_clean';
+  const then = tied ? stands : ring && has(ring) ? ring : stands === 'below_best' && !reassured ? stands : undefined;
+  const lines = [count, then].filter((l) => l !== undefined);
+  return lines.length > 0 ? lines : closing;
 }
 
 /**
- * What the coach says at the rest after a task: its count or record, then a tie with the best or how it rang,
- * else the session's halfway mark, reassurance after a run well short of the best, or a word about resting. A skip
- * says so first. The 8 s rest after a short task closes a task that was played through instead of resting, and has
- * no room for the halfway mark, or for anything after a skip or the general cheer.
+ * What the coach says at the rest after a task: a skip that no result screen has `answered`, then, with a minute to rest
+ * in, the session's halfway mark or a word about resting. How the task went was said with its result.
  */
-export function restLines(plan: SessionPlan, run: Run): string[] {
+export function restLines(plan: SessionPlan, run: Run, answered = false): string[] {
   const task = plan.tasks[run.at - 1];
-  if (!task) return ['rest'];
-  const result = run.results[task.id];
-  const long = restAfter(task) >= 60;
-  if (result?.outcome === 'skipped') return long ? ['skip', isHalfway(plan, run.at) ? 'halfway' : 'rest'] : ['skip'];
-  const score = result?.outcome === 'done' ? result.score : undefined;
-  // Praise needs something played: not a run where nothing was heard, or one that wasn't kept.
-  const played = result?.outcome === 'done' && (Number(score?.value) > 0 || TIMED.has(task.drill));
-  const general = long ? (isHalfway(plan, run.at) ? 'halfway' : 'rest') : played ? 'task_done' : 'rest';
-  if (!score) return [general];
-  const count = countLine(task.drill, score);
-  // After an Again that wasn't kept, the score is an earlier take's: how that one rang, or the general cheer, is old news.
-  if (result?.older) return count && count !== 'new_best' ? [count, general] : [general];
-  const ring = ringLine(score);
-  if (count === 'new_best') return long && ring && has(ring) ? [count, ring] : [count];
-  // A tie outranks how it rang, bar a clean record, so it's never followed by a correction.
-  if (against(task.drill, score) === 'matched_best' && ring !== 'best_clean') return count ? [count, 'matched_best'] : ['matched_best'];
-  // Said once a session: reassurance at every rest would be a running tally of what fell short.
-  const consoled = plan.tasks.slice(0, run.at - 1).some((_, i) => consoles(plan, run, i + 1));
-  const then = ring && has(ring) ? ring : !consoled && consoles(plan, run, run.at) ? 'below_best' : general;
-  return count ? [count, then] : [then];
+  if (!task) return [];
+  const skip = run.results[task.id]?.outcome === 'skipped' && !answered ? ['skip'] : [];
+  return restAfter(task) >= 60 ? [...skip, isHalfway(plan, run.at) ? 'halfway' : 'rest'] : skip;
 }

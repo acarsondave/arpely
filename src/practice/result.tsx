@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { coachLeft, stopCoach } from '../audio/coach';
 import { ArrowCounterClockwise, Check, MicrophoneSlash, SkipForward } from '../ui/icons';
 import { SrLive } from '../ui/feedback';
 import { InfoTip } from '../ui/InfoTip';
@@ -6,13 +7,13 @@ import { Plaque } from '../ui/Plaque';
 import { useDesktop } from '../ui/media';
 import { CountRing } from './countRing';
 import { BestTrack } from './drill';
+import { AUTO_NEXT, tick } from './autoNext';
 import { useRec } from './film';
 import { Act, Actions } from './frame';
 import { SignalBars } from './signalBars';
 import { RepLegend, TwoTone } from '../ui/Reps';
 
-/** Seconds a finished coached drill waits before moving on by itself. */
-export const AUTO_NEXT = 8;
+export { AUTO_NEXT };
 
 /** Runs `settle` each time the drill ends. Keyed to the ending, not to the callback, whose identity changes every render of the session. */
 export function useOnEnd(over: boolean, settle: () => void) {
@@ -22,21 +23,32 @@ export function useOnEnd(over: boolean, settle: () => void) {
   }, [over]);
 }
 
-/** The coached countdown on a finished drill: AUTO_NEXT seconds while `active` (held while a take saves), then `onNext`. The second value puts it back for Again. */
+/**
+ * The coached countdown on a finished drill: AUTO_NEXT seconds while `active` (held while a take saves, and for a line
+ * longer than what is left), then `onNext`. The second value puts it back for Again, which the coach makes way for.
+ */
 export function useAutoNext(on: boolean, onNext: () => void) {
   const active = !useRec()?.saving && on;
   const [left, setLeft] = useState(AUTO_NEXT);
   const next = useEffectEvent(onNext);
+  const over = left <= 0;
   useEffect(() => {
     if (!active) return;
-    if (left <= 0) {
+    if (over) {
       next();
       return;
     }
-    const id = setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => clearTimeout(id);
-  }, [active, left]);
-  return [left, () => setLeft(AUTO_NEXT)] as const;
+    const id = setInterval(() => {
+      const said = coachLeft();
+      setLeft((n) => tick(n, said));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [active, over]);
+  const restart = () => {
+    stopCoach(true);
+    setLeft(AUTO_NEXT);
+  };
+  return [left, restart] as const;
 }
 
 type ResultKind = 'normal' | 'best' | 'first' | 'withheld' | 'zero';
