@@ -175,7 +175,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const lib = useLibrary();
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
-  const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello);
+  const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello, lib.status === 'ready' ? lib.earLog : undefined);
   const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
   // summary's streak counts its days. Read once only: a ready library already hears other tabs' writes.

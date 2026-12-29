@@ -9,16 +9,17 @@ import { dateKey, streak, type Task } from '../store/model';
 import { restLines, resultLines, type Take } from './coachRest';
 import { readTempoAhead, tempoAhead } from './coachTempo';
 import { AUTO_NEXT } from './autoNext';
+import type { EarLog } from '../ear/path';
 
 type Stage = 'resume' | 'intro' | 'gate' | 'tune' | 'task' | 'rest' | 'summary';
 
 /** What the coach says before a task: a hello on the session's first, a heads-up on its last, then the drill. */
-function introLines(plan: SessionPlan, run: Run, hello = plan.mode === 'quick' ? 'quick_start' : 'session_start', take = false): string[] {
+function introLines(plan: SessionPlan, run: Run, log?: EarLog, hello = plan.mode === 'quick' ? 'quick_start' : 'session_start', take = false): string[] {
   const task = plan.tasks[run.at];
   if (!task) return [];
   const opening = run.at === 0 && Object.keys(run.results).length === 0 ? [hello] : [];
   const last = plan.tasks.length > 1 && run.at === plan.tasks.length - 1 ? ['last_task'] : [];
-  return [...opening, ...last, drillLine(task), ...tempoAhead(task, take)];
+  return [...opening, ...last, drillLine(task, log), ...tempoAhead(task, take)];
 }
 
 /**
@@ -27,7 +28,8 @@ function introLines(plan: SessionPlan, run: Run, hello = plan.mode === 'quick' ?
  * they start late, so the count waits for them.
  */
 export const sayIntro = (plan: SessionPlan, run: Run, lib: LibraryState, account: AccountState['status'], skipped?: () => void, late?: (ms: number) => void): number =>
-  say(introLines(plan, run, helloLine(plan.mode, lib, account), true), { skipped, late });
+  // Until the library is read its log is empty, which would name the first step to everyone.
+  say(introLines(plan, run, lib.status === 'ready' ? lib.earLog : undefined, helloLine(plan.mode, lib, account), true), { skipped, late });
 
 /**
  * The streak to say at the end, or null when this session added nothing to it. Today counts already: the last
@@ -47,7 +49,7 @@ export function spokenStreak(lib: LibraryState, run: Run): number | null {
  * talks over the metronome or what the mic hears. Value lines are whole recorded sentences, said only where
  * the voice has one for that value (scripts/coach/values.mjs). `hello` is the session's, for the resume card's Start over.
  */
-export function useCoach(stage: Stage, plan: SessionPlan, run: Run, voiceOn: boolean, days: number | null = null, byEar = false, hello?: string) {
+export function useCoach(stage: Stage, plan: SessionPlan, run: Run, voiceOn: boolean, days: number | null = null, byEar = false, hello?: string, log?: EarLog) {
   // Read when the stage changes, not as dependencies: a streak read late mustn't restart the summary's line.
   const now = useRef({ plan, run, days });
   useEffect(() => {
@@ -111,10 +113,10 @@ export function useCoach(stage: Stage, plan: SessionPlan, run: Run, voiceOn: boo
   // with the mic live, read ahead its tempo move too; off the mic, a timing task runs on the clock, which never moves.
   useEffect(() => {
     if (!voiceOn || plan.mode === 'task' || (stage !== 'rest' && stage !== 'resume')) return;
-    const load = () => prepare(() => [...introLines(plan, run, hello), ...(stage === 'resume' ? introLines(plan, newRun(plan), hello) : [])]);
+    const load = () => prepare(() => [...introLines(plan, run, log, hello), ...(stage === 'resume' ? introLines(plan, newRun(plan), log, hello) : [])]);
     load();
     return stage === 'rest' && byEar ? readTempoAhead(plan, run, load) : undefined;
-  }, [stage, voiceOn, byEar, plan, run, hello]);
+  }, [stage, voiceOn, byEar, plan, run, hello, log]);
   return {
     /** A drill has ended and its result is on the screen. */
     result: (task: Task, take: Take) => {

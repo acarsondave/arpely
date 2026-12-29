@@ -11,6 +11,12 @@ it('leaves out the ear intros recorded for the old quiz, and nothing of a newer 
   expect(current('v2.00000000', { lines }).lines).toEqual(lines);
 });
 
+it('knows the last folder of every voice from before the new ear lines, which a phone may still have saved', () => {
+  for (const dir of ['v2.8ff97213', 'v8.f2397387', 'v10.796cd0a9', 'v12.c9dd8d5e', 'v13.f8b5f440']) {
+    expect(current(dir, { lines }).lines.intro_ear?.map(([take]) => take)).toEqual([1, 2]);
+  }
+});
+
 it('leaves every shipped voice an ear intro to say', () => {
   const dirs = Object.values(coach.voices).map((v) => v.dir);
   expect(dirs.length).toBeGreaterThan(0);
