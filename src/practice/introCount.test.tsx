@@ -107,6 +107,16 @@ it.each([350, 700])('never lights the count without its words when the page stal
   expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
 });
 
+it('keeps the drill on the words when a stall makes them late', async () => {
+  show({ talks: false });
+  await wait(250);
+  // The page is busy past the first beat, so every timer due runs late, all at once.
+  vi.setSystemTime(Date.now() + 700);
+  await wait(6000);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
 it('counts at its own pace when the tempo is never read', async () => {
   show({ talks: false, step: () => new Promise(() => undefined) });
   await wait(6000);

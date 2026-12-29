@@ -75,8 +75,8 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
       },
     );
   });
-  /** Books the words for a first beat in `inMs`. True when that beat has moved instead: it is timed again. */
-  const book = useEffectEvent((inMs: number): boolean => {
+  /** Books the words for the first beat, or for now if that is past. True when the beat has moved instead: it is timed again. */
+  const book = useEffectEvent((): boolean => {
     if (!clear || booked.current) return false;
     const now = Date.now();
     holdUntil.current = Math.min(holdUntil.current, now + STEP_WAIT_MS);
@@ -86,6 +86,8 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
       return true;
     }
     booked.current = true;
+    talkMs.current = Math.max(talkMs.current, now - startedAt.current);
+    const inMs = startedAt.current + talkMs.current - now;
     const wait = sayCount(inMs, stepMs.current);
     spoken.current = wait !== null;
     if (!wait) return false;
@@ -96,7 +98,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
   const beat = useEffectEvent(() => {
     if (count === 0 && !clear) onBlocked();
     // A page that stalled can get here with the words not booked: they go first, or the lights would count alone.
-    else if (count === 0 && book(0)) return;
+    else if (count === 0 && book()) return;
     else if (count >= 3) {
       countInto(startedAt.current + talkMs.current + 3 * stepMs.current, spoken.current);
       onStart();
@@ -114,7 +116,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     // a slow frame never stretches the count.
     const due = startedAt.current + talkMs.current + count * stepMs.current;
     const left = () => Math.max(0, due - Date.now());
-    const booking = count === 0 ? setTimeout(() => book(left()), Math.max(0, left() - BOOK_MS)) : undefined;
+    const booking = count === 0 ? setTimeout(() => book(), Math.max(0, left() - BOOK_MS)) : undefined;
     const early = count === 3 ? Math.min(OPEN_MS, (stepMs.current * 2) / 3) : 0;
     const id = setTimeout(beat, Math.max(0, left() - early));
     return () => {
