@@ -108,6 +108,16 @@ it('starts clicking by itself, and stays off where it was turned off', async () 
   back.unmount();
 });
 
+it('follows a switch an older version of the app made since, which leaves the mark alone', async () => {
+  for (const on of [true, false]) {
+    io.metronome = { d: on, 'chosen:d': true };
+    const m = mount(<Probe />);
+    await act(async () => undefined);
+    expect(tempo.on).toBe(on);
+    m.unmount();
+  }
+});
+
 it('waits to be asked in a song, and remembers being asked', async () => {
   const m = mount(<Probe drill="timed:song:A" />);
   await act(async () => undefined);

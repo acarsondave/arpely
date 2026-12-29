@@ -5,6 +5,9 @@ import { COUNT_STEP_MS, SAY_MS, skippedTalk } from './intro';
 
 /** The count is booked this long before its first beat: a busy page then can't make a word late. */
 const BOOK_MS = 400;
+/** How long the count waits for a drill's tempo that is slow to read, looking again every HOLD_MS. */
+const STEP_WAIT_MS = 1000;
+const HOLD_MS = 50;
 /** The drill opens this long before the beat after the last word, so its first click is ready to land on it. */
 const OPEN_MS = 350;
 
@@ -32,6 +35,8 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
   const startedAt = useRef(0);
   const talkMs = useRef(SAY_MS);
   const stepMs = useRef(COUNT_STEP_MS);
+  /** How much longer the count may wait for the drill's tempo, in ms: 0 once it is read. */
+  const patience = useRef(0);
   const booked = useRef(false);
   const spoken = useRef(false);
 
@@ -55,17 +60,29 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     loadCount();
     booked.current = spoken.current = false;
     stepMs.current = COUNT_STEP_MS;
+    patience.current = STEP_WAIT_MS;
     talkMs.current = talk ? talk(skipped, late) || SAY_MS : COUNT_STEP_MS;
     step().then(
       (ms) => {
+        if (startedAt.current !== at) return;
+        patience.current = 0;
         // Once the words are booked, the beats keep the step they were booked at.
-        if (startedAt.current === at && !booked.current) stepMs.current = ms;
+        if (!booked.current) stepMs.current = ms;
       },
-      (err: unknown) => console.warn("The count could not read the drill's tempo, so it keeps its own.", err),
+      (err: unknown) => {
+        if (startedAt.current === at) patience.current = 0;
+        console.warn("The count could not read the drill's tempo, so it keeps its own.", err);
+      },
     );
   });
   const book = useEffectEvent((inMs: number) => {
     if (!clear || booked.current) return;
+    if (patience.current > 0) {
+      patience.current -= HOLD_MS;
+      talkMs.current += HOLD_MS;
+      setRetimed((n) => n + 1);
+      return;
+    }
     booked.current = true;
     const wait = sayCount(inMs, stepMs.current);
     spoken.current = wait !== null;

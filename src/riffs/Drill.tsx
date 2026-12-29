@@ -20,6 +20,7 @@ import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { Cue, cueSentence, isQuiet, restartSound } from './Cue';
 import { Chip, Shell, Stats } from './drillParts';
 import { RAMP, clamp, restartPass, startFollow, unscored, type Follow } from './follow';
+import { useKeptClick } from './keptClick';
 import { saveRiff } from './mine';
 import { NAMING_SEC, hearAt, sweep } from './playhead';
 import { Again, HearIt, HearProblem, StartPause } from './DrillButtons';
@@ -70,7 +71,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const [auto, setAuto] = useState(opening.auto);
   const [follow, setFollow] = useState<Follow>(() => startFollow(riff, opening.speed));
   const [bar, setBar] = useState<number | null>(null);
-  const [click, setClick] = useState(true);
+  const [click, toggleClick] = useKeptClick(riff.id);
   const [counting, setCounting] = useState(true);
   /** One run of the clock: a new one on Again, a tempo or loop change, and a stepped-up pass (that one with no count). */
   const [run, setRun] = useState({ n: 0, count: true });
@@ -198,7 +199,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
     a: again,
     ...(phase === 'idle' && { h: hear }),
     l: cycleLoop,
-    m: () => setClick((c) => !c),
+    m: toggleClick,
     '-': () => setSpeed(-RAMP.step),
     '+': () => setSpeed(RAMP.step),
     '=': () => setSpeed(RAMP.step),
@@ -282,7 +283,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
     <>
       {!desk && <Chip on={bar !== null} icon={<Repeat size={18} weight="bold" aria-hidden />} label={loopLabel} onClick={cycleLoop} />}
       <MetronomeToggle on={click} beat={clock ? beatOf(clock.pos, { bar: riff.bar, beat }, counts, span[0]) : null} beats={beatsIn(riff.bar, beat)}
-        big={desk} onClick={() => setClick((c) => !c)} className="min-w-0 flex-auto justify-center" keyAtEdge={false} tight={!desk} />
+        big={desk} onClick={toggleClick} className="min-w-0 flex-auto justify-center" keyAtEdge={false} tight={!desk} />
       <Chip on={counting} icon={<span className="flex gap-0.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="size-1.5 rounded-full bg-current" />)}</span>} label="Count-in" onClick={() => setCounting((c) => !c)} />
     </>
   );

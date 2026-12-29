@@ -8,7 +8,7 @@ type Key = 'scalesConfig' | 'spiderConfig';
 const seen = new Map<Key, unknown>();
 
 /** The last setup picked for a drill, null until read, and read again when `at` changes. A routine's task has no setup of its own, so it runs this. */
-function useLastSetup<T>(key: Key, clean: (v: unknown) => T, start: T, at?: number): T | null {
+function useLastSetup<T>(key: Key, clean: (v: unknown) => T, start: T, at?: string): T | null {
   const [cfg, setCfg] = useState<T | null>(null);
   useEffect(() => {
     getPref(key).then(
@@ -26,8 +26,8 @@ function useLastSetup<T>(key: Key, clean: (v: unknown) => T, start: T, at?: numb
   return cfg;
 }
 
-export const useSpiderPref = (at?: number) => useLastSetup<SpiderConfig>('spiderConfig', asSpiderConfig, SPIDER_START, at);
-export const useScalesPref = (at?: number) => useLastSetup<ScaleConfig>('scalesConfig', asScaleConfig, SCALE_START, at);
+export const useSpiderPref = (at?: string) => useLastSetup<SpiderConfig>('spiderConfig', asSpiderConfig, SPIDER_START, at);
+export const useScalesPref = (at?: string) => useLastSetup<ScaleConfig>('scalesConfig', asScaleConfig, SCALE_START, at);
 
 /** The click switched on or off in the drill itself, kept in its setup, so the next run starts the way it was left. */
 export function keepClick(key: Key, click: boolean) {

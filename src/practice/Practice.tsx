@@ -127,8 +127,8 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
-  const scalesPref = useScalesPref(run.at);
-  const spiderPref = useSpiderPref(run.at);
+  const scalesPref = useScalesPref(stage);
+  const spiderPref = useSpiderPref(stage);
   const voiceOn = coachVoice.use();
   const voiceSettled = useVoiceSettled();
   useEffect(() => {
@@ -191,8 +191,9 @@ function Session({ plan }: { plan: SessionPlan }) {
   const micLive = mic.status === 'live';
   const passed = !!task && task.id === gated;
   const clear = !listens || passed || (micLive && (tuneChecked || !TUNES.has(task.drill)));
-  const scales = plan.scales ? asScaleConfig(plan.scales) : scalesPref;
-  const spider = plan.spider ? asSpiderConfig(plan.spider) : spiderPref;
+  // A setup picked for this session is saved as the last one too, and that one hears of a click switched in the drill.
+  const scales = plan.scales ? { ...asScaleConfig(plan.scales), ...(scalesPref && { click: scalesPref.click }) } : scalesPref;
+  const spider = plan.spider ? { ...asSpiderConfig(plan.spider), ...(spiderPref && { click: spiderPref.click }) } : spiderPref;
   const [count, resetCount] = useIntroCount({
     on: stage === 'intro' && !!task && voiceSettled,
     talk: voiceOn && !passed ? (skipped, late) => sayIntro(plan, run, lib, account.status, skipped, late) : null,

@@ -85,8 +85,17 @@ it('never counts towards a question: what blocks the drill comes in place of the
   expect([booked.length, lit.length, started]).toEqual([0, 0, 0]);
 });
 
+it.each([300, 700, 1200])('waits for a tempo that takes %i ms to read, with nothing said before the count', async (ms) => {
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(500), ms)) });
+  await wait(6000);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect(step).toBe(500);
+  lit.forEach((at, i) => expect(Math.abs(at - (first + i * step))).toBeLessThanOrEqual(10));
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
 it('keeps words and beats together when the tempo is read too late to use', async () => {
-  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(300), 700)) });
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(300), 1700)) });
   await wait(6000);
   const [{ first, step }] = booked as [{ first: number; step: number }];
   expect(step).not.toBe(300);

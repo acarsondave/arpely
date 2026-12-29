@@ -24,7 +24,7 @@ it('takes every other beat when they are too close for words', async () => {
 
 it('keeps its own step for a drill with no click', async () => {
   expect(await countStep(task('song'), true, none)).toBe(COUNT_STEP_MS);
-  prefs.now = { metronome: { 'timed:none:A': false, 'off:timed:none:A': true } };
+  prefs.now = { metronome: { 'timed:none:A': false, 'chosen:timed:none:A': true } };
   expect(await countStep(task('none', { tempo: 100 }), true, none)).toBe(COUNT_STEP_MS);
   expect(await countStep(task('circle'), true, none)).toBe(COUNT_STEP_MS);
   expect(await countStep(task('spider'), true, { scales: null, spider: { fret: 1, bpm: 75, click: false, ramp: false } })).toBe(COUNT_STEP_MS);
