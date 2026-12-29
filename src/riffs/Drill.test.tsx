@@ -3,6 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
 import type { UserRiff } from '../store/db';
+import type { TempoPrefs } from '../store/tempoPrefs';
 import { RiffDrill } from './Drill';
 import type { Live } from './model';
 import type { Summary } from './session';
@@ -19,6 +20,12 @@ const pair = vi.hoisted(() => ({ isNew: false }));
 vi.mock('../audio/headphonePair', () => ({ useNewPair: () => pair.isNew, roundTrip: () => 0, wayToEar: () => 0 }));
 vi.mock('../app/HeadphoneSheet', () => ({ HeadphoneSheet: ({ onClose }: { onClose: () => void }) => <button onClick={() => ((pair.isNew = false), onClose())}>Measured</button> }));
 vi.mock('../audio/notes', () => ({ useHeardNotes: (on: boolean, onNote: NonNullable<typeof drill.hear>) => { drill.hear = on ? onNote : undefined; return () => drill.heardTo; } }));
+const prefs = vi.hoisted(() => ({ metronome: undefined as TempoPrefs['metronome'] | undefined }));
+vi.mock('../store/prefs', async (real) => ({
+  ...(await real<object>()),
+  getPref: (k: string) => Promise.resolve(k === 'metronome' ? prefs.metronome : undefined),
+  setPref: (_: string, v: TempoPrefs['metronome']) => Promise.resolve(void (prefs.metronome = v)),
+}));
 const saves = vi.hoisted((): (number | undefined)[] => []);
 vi.mock('./mine', () => ({ saveRiff: (r: UserRiff) => Promise.resolve(void saves.push(r.clean)) }));
 vi.mock('./tab', () => ({ Fretboard: () => null, TabStaff: ({ live }: { live: Live }) => <output>{Object.values(live).map((m) => m?.st).join(' ')}</output> }));
@@ -55,6 +62,7 @@ const play = (midi: number, at: number, named = at + 0.1) => {
 beforeEach(() => {
   vi.useFakeTimers();
   drill.heardTo = Infinity;
+  prefs.metronome = undefined;
 });
 afterEach(() => {
   view.unmount();
@@ -256,4 +264,22 @@ it('measures new headphones first: nothing runs until then, and the riff starts 
   const first = begin('Measured');
   play(64, first);
   expect(shown()).toContain('heard');
+});
+
+it('starts with its click on, and keeps it off in the riff where it was turned off', async () => {
+  const clicking = () => [...view.el.querySelectorAll('button[aria-pressed]')].some((b) => /metronome|click/i.test(`${b.getAttribute('aria-label')} ${b.textContent}`) && b.getAttribute('aria-pressed') === 'true');
+  const open = async (id: string) => {
+    view = mount(<RiffDrill riff={{ ...riff, id }} />);
+    await act(async () => undefined);
+  };
+  await open('r');
+  expect(clicking()).toBe(true);
+  key('m');
+  await act(async () => undefined);
+  view.unmount();
+  await open('r');
+  expect(clicking()).toBe(false);
+  view.unmount();
+  await open('another');
+  expect(clicking()).toBe(true);
 });

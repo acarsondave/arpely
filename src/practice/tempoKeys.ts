@@ -33,7 +33,7 @@ export const chordTempo = (task: Pick<Task, 'drill' | 'chords'>): TempoAt => ({ 
 /** A scale keeps one per scale, key and position. */
 export const scaleTempo = (cfg: Pick<ScaleConfig, 'scale' | 'key' | 'position'>): TempoAt => ({ key: `scales:${cfg.scale}-${cfg.key}-${cfg.position}`, start: SCALE_BPM });
 
-// In both, the click is the drill, so it starts on; the tempo is moved by the rules in tempo.ts.
+// In both, the click is the drill: with it off there is nothing to score, so it starts on every time. The tempo is moved by the rules in tempo.ts.
 const useTempoAt = (at: TempoAt) => useDrillTempo(at.key, at.start, true);
 export const useTimingTempo = (task: Pick<Task, 'drill' | 'title' | 'tempo'>) => useTempoAt(timingTempo(task));
 export const usePatternTempo = (task: Pick<Task, 'tempo'>, pattern: StrumPattern) => useTempoAt(patternTempo(task, pattern));

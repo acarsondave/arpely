@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ClickTone } from '../audio/click';
 import { useMetronome } from '../audio/metronome';
 import { getPref, setPref } from '../store/prefs';
+import { startsClicking, withClick } from '../store/tempoPrefs';
 import { Minus, Plus } from '../ui/icons';
 import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { useDesktop } from '../ui/media';
@@ -34,14 +35,15 @@ const READ_TIMEOUT_MS = 3000;
 
 /**
  * A drill's metronome setting: whether it's on and the tempo, both remembered per drill (`key`), the
- * tempo picked by the rules in tempo.ts until the player changes it. Starts off unless `startOn` says
- * otherwise: a click nobody asked for is noise in a chord drill.
+ * tempo picked by the rules in tempo.ts until the player changes it. Starts on unless it was turned off
+ * here before; `startOn` is for a drill whose setup, or whose nature, decides that instead, and `keepOn`
+ * hands a switch made in the drill back to that setup.
  */
-export function useDrillTempo(key: string, start: number, startOn?: boolean): DrillTempo {
+export function useDrillTempo(key: string, start: number, startOn?: boolean, keepOn?: (on: boolean) => void): DrillTempo {
   // Tagged with the drill they were read for, so a switch of drill can't file a run under the old key.
   const [stored, setStored] = useState<{ key: string; runs: TempoRun[] } | null>(null);
   const runs = stored?.key === key ? stored.runs : null;
-  const [on, setOn] = useState(startOn ?? false);
+  const [on, setOn] = useState(() => startOn ?? startsClicking(undefined, key));
   const [picked, setPicked] = useState<TempoPick>({ bpm: start, auto: false, why: 'first' });
   const heard = useRef(0);
   // The tempo changed part-way through the take: its score belongs to neither tempo, so only the step is filed.
@@ -68,7 +70,7 @@ export function useDrillTempo(key: string, start: number, startOn?: boolean): Dr
         setStored({ key, runs: mine });
         setPicked(pickTempo(mine, start, Date.now()));
         // A drill whose setup has its own Click switch starts the way the setup left it.
-        setOn(startOn ?? metronome?.[key] ?? false);
+        setOn(startOn ?? startsClicking(metronome, key));
       })
       .catch((err: unknown) => {
         if (!live) return;
@@ -87,10 +89,9 @@ export function useDrillTempo(key: string, start: number, startOn?: boolean): Dr
     if (runs === null) return;
     const next = !on;
     setOn(next);
-    // A drill whose setup owns the switch (`startOn`) starts from the setup every time: nothing reads a pref here.
-    if (startOn !== undefined) return;
+    if (startOn !== undefined) return keepOn?.(next);
     getPref('metronome')
-      .then((all) => setPref('metronome', { ...all, [key]: next }))
+      .then((all) => setPref('metronome', withClick(all, key, next)))
       .catch(failed('save on or off'));
   };
   const nudge = (d: number) => {
@@ -210,7 +211,7 @@ export function MetronomeView({ bpm, auto, on, live, beat, onToggle, onStep, ran
 
 /** MetronomeView with its own click, for a drill that has no clock of its own. Chord drills pass the `chord` tone. */
 export function MetronomeControl({ tempo, running, live, alone, run, tone = 'chord', bar }: { tempo: DrillTempo; running: boolean; live: boolean; /** The drill doesn't listen, so the click needs no mic; told when the browser won't start it. */ alone?: (stuck: boolean) => void; run: number; tone?: ClickTone; bar?: boolean }) {
-  const beat = useMetronome(tempo.on && running && live, tempo.bpm, BEATS, run, tone, alone);
+  const beat = useMetronome(tempo.on && tempo.ready && running && live, tempo.bpm, BEATS, run, tone, alone);
   const { sounded, restart } = tempo;
   // Again starts a new take: clicks from the one left part-way don't count toward it.
   useEffect(() => restart(), [run, restart]);
