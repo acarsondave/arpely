@@ -5,7 +5,7 @@ import { mount } from '../app/testDom';
 import { HeadphoneStep } from './HeadphoneStep';
 
 type On = { click: (n: number) => void; done: (delay: number | null) => void };
-const io = vi.hoisted(() => ({ on: undefined as On | undefined, runs: 0, kept: vi.fn((..._: [string, number | null]) => Promise.resolve()) }));
+const io = vi.hoisted(() => ({ on: undefined as On | undefined, runs: 0, kept: vi.fn<(pair: string, delay: number | null) => Promise<void>>(() => Promise.resolve()) }));
 vi.mock('../audio/browser', () => ({ audioInput: { clock: {} } }));
 vi.mock('../audio/hearDelay', () => ({
   hearDelay: (_graph: unknown, _mic: unknown, on: On) => {
