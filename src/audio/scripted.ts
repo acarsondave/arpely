@@ -13,10 +13,10 @@ export type InputScript = {
   strums?: (string | null)[];
   /** Milliseconds between scripted strums. */
   strumEvery?: number;
-  /** A timing drill's take: each strum's offset from its click in ms, and whether the mic hears the click. */
-  timing?: { hits: number[]; click: 'heard' | 'waiting' | 'deaf' };
+  /** A timing drill's take: each strum's offset from its click in ms, and whether the drill still waits for its click. */
+  timing?: { hits: number[]; click: 'heard' | 'waiting' };
   /** A pattern drill's take, slot by slot from the first click: the strum's offset in ms, or null for none heard. */
-  pattern?: { slots: (number | null)[]; click: 'heard' | 'waiting' | 'deaf' };
+  pattern?: { slots: (number | null)[]; click: 'heard' | 'waiting' };
   /** What the tuner hears once it starts listening: fractional MIDI pitches, null for silence, or several strings at once. */
   pitch?: { midiFloat: number | null; crowded: boolean; t: number }[];
   /** Play `pitch` in real time, each reading at its `t`, instead of all at once. */

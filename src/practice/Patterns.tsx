@@ -155,11 +155,10 @@ export function StrumPatterns({ task, coached, nextLabel, session, last, best, s
   }
 
   const paused = phase === 'paused';
-  const deaf = clickOn && view.click === 'deaf';
-  const blocked = !clickOn || deaf;
+  const blocked = !clickOn;
   const now = blocked ? -1 : view.slot;
   const quiet = micLive && !blocked && view.quietUp;
-  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : deaf ? 'The microphone cannot hear the click.' : quiet ? 'The up strums are too quiet to hear.' : view.percent === null ? `${pattern.name}. Listening for the click.` : `${value} percent in time.`;
+  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : quiet ? 'The up strums are too quiet to hear.' : view.percent === null ? `${pattern.name}. Listening for the click.` : `${value} percent in time.`;
   const quietLine = (
     <p className={`flex h-8 items-center gap-2 text-callout font-semibold ${quiet ? '' : 'invisible'}`} role={quiet ? 'alert' : undefined} aria-hidden={!quiet}>
       <ArrowUp size={20} weight="bold" className="text-bad" aria-hidden />
@@ -167,7 +166,7 @@ export function StrumPatterns({ task, coached, nextLabel, session, last, best, s
       <InfoTip text={QUIET_TIP} />
     </p>
   );
-  const fix = blocked && <ClickFix clickOn={clickOn} onTurnOn={metronome} onRetry={again} />;
+  const fix = blocked && <ClickFix onTurnOn={metronome} />;
   const head = (size: string) => (
     <div className="flex items-center justify-between gap-3">
       <h2 className={`font-bold ${size}`}>{pattern.name}</h2>

@@ -53,14 +53,13 @@ const take = (n: number, off: number, shift = 0) => {
   const step = off ? Math.floor(n / off) : n + 1;
   return Array.from({ length: n }, (_, i) => (i % step === 1 && i < off * step ? (i % 2 ? 44 : -41) : Math.round((GROOVE[i % GROOVE.length] as number) * 0.8) + shift));
 };
-type TimingRun = { hits: number[]; click: 'heard' | 'waiting' | 'deaf'; history: boolean };
+type TimingRun = { hits: number[]; click: 'heard' | 'waiting'; history: boolean };
 export const TIMING_LIVE: Record<string, TimingRun> = {
   listening: { hits: [...GROOVE.slice(0, 13), 44], click: 'heard', history: true },
   heard: { hits: [...GROOVE.slice(0, 8), -41, ...GROOVE.slice(8)], click: 'heard', history: true },
   waiting: { hits: [], click: 'waiting', history: true },
   // The click is switched off with M; the take until then is the listening one.
   noclick: { hits: [], click: 'heard', history: true },
-  deaf: { hits: [], click: 'deaf', history: true },
 };
 export const TIMING_RESULTS: Record<string, TimingRun> = {
   normal: { hits: take(50, 9, -9), click: 'heard', history: true },
@@ -81,7 +80,6 @@ export const PICKING_LIVE: Record<string, TimingRun> = {
   flat: { hits: PICKED.slice(0, 14), click: 'heard', history: true },
   angled: { hits: PICKED.slice(0, 41), click: 'heard', history: true },
   waiting: TIMING_LIVE.waiting as TimingRun,
-  deaf: TIMING_LIVE.deaf as TimingRun,
 };
 export const PICKING_RESULTS: Record<string, TimingRun> = { normal: { hits: PICKED, click: 'heard', history: true }, zero: TIMING_RESULTS.zero as TimingRun };
 export const pickingCase = (now: Date, run: TimingRun): Fixture => timingCase(now, run, PICKING);

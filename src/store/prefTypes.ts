@@ -23,6 +23,8 @@ export type Prefs = TempoPrefs & {
   edited: Record<string, number>;
   /** The input the user picked in Settings; the browser default when unset. */
   inputDeviceId: string;
+  /** Seconds from a click to its sound reaching the mic, by headphones and mic (src/audio/headphonePair.ts); null where the player skipped the check. */
+  headphoneDelays: Record<string, number | null>;
   /** Capo fret for chord shapes (0 = no capo). Quick Setup. */
   capo: number;
   /** The guitar in hand; acoustic when unset. */

@@ -49,20 +49,20 @@ export function CloseButton({ onClick, label = 'Close', well = 'bg-cell2', class
   );
 }
 
-type OverlayProps = { open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode; lead?: ReactNode };
+type OverlayProps = { open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode; lead?: ReactNode; /** A touch beside it, or a swipe down, doesn't close it: only its buttons and Escape do. */ steady?: boolean };
 
 const DIALOG_WIDTH = { xs: 'w-85', sm: 'w-110', md: 'w-150', lg: 'w-210' } as const;
 
 /** Desktop form of a phone sheet that asks for a decision or a short flow (shortcut sheet, confirm). Centred
     over a scrim; Esc or the scrim closes it, and it hides every shortcut layer below it. Narrower inset on a phone. */
-export function DeskDialog({ open, onClose, title, size = 'md', footer, lead, bare, describedBy, children }: OverlayProps & { size?: keyof typeof DIALOG_WIDTH; /** The body carries its own heading; `title` still names the dialog. */ bare?: boolean; describedBy?: string }) {
+export function DeskDialog({ open, onClose, title, steady, size = 'md', footer, lead, bare, describedBy, children }: OverlayProps & { size?: keyof typeof DIALOG_WIDTH; /** The body carries its own heading; `title` still names the dialog. */ bare?: boolean; describedBy?: string }) {
   const ref = useModal(open);
   useShortcuts({ Escape: onClose }, { modal: true, enabled: open });
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center p-4 sm:p-8 text-label">
       <ExitGhost />
-      <div className="scrim scrim-desk" onClick={onClose} aria-hidden />
+      <div className="scrim scrim-desk" onClick={steady ? undefined : onClose} aria-hidden />
       <div
         ref={ref}
         tabIndex={-1}
@@ -250,7 +250,7 @@ function useDragDismiss(sheet: RefObject<HTMLDivElement | null>, scrim: RefObjec
  * change while open. `heading` replaces the title text (an icon or tip beside it). The scrim, Esc
  * (hardware keyboards) or dragging the top edge down closes it.
  */
-export function Sheet({ open, onClose, title, heading, footer, lead, tall = false, setupKit = false, bare = false, children }: OverlayProps & { heading?: ReactNode; tall?: boolean; /** Setup's b4 kit: a 14px rise and a 20px body foot, where Today's b2 kit uses 16px and 32px. */ setupKit?: boolean; /** No title row: the body carries its own heading and the footer the way out; `title` still names the sheet. */ bare?: boolean }) {
+export function Sheet({ open, onClose, title, steady, heading, footer, lead, tall = false, setupKit = false, bare = false, children }: OverlayProps & { heading?: ReactNode; tall?: boolean; /** Setup's b4 kit: a 14px rise and a 20px body foot, where Today's b2 kit uses 16px and 32px. */ setupKit?: boolean; /** No title row: the body carries its own heading and the footer the way out; `title` still names the sheet. */ bare?: boolean }) {
   const ref = useModal(open);
   const scrim = useRef<HTMLDivElement>(null);
   const drag = useDragDismiss(ref, scrim, onClose);
@@ -261,7 +261,7 @@ export function Sheet({ open, onClose, title, heading, footer, lead, tall = fals
     // stacking context rasterised the sheet's shadow a level off from it.
     <div className="contents text-label">
       <ExitGhost />
-      <div ref={scrim} className="scrim z-50" onClick={onClose} aria-hidden />
+      <div ref={scrim} className="scrim z-50" onClick={steady ? undefined : onClose} aria-hidden />
       <div
         ref={ref}
         tabIndex={-1}
@@ -271,8 +271,8 @@ export function Sheet({ open, onClose, title, heading, footer, lead, tall = fals
         aria-label={title}
         className={`sheet fixed inset-x-0 z-50 bottom-0 mx-auto flex max-w-read flex-col overflow-hidden rounded-t-panel pb-[env(safe-area-inset-bottom)] ${tall ? 'h-(--sheet-tall)' : 'max-h-(--sheet-max-h)'} ${setupKit ? '[--sheet-rise:--spacing(3.5)]' : ''}`}
       >
-        <div {...drag} className="shrink-0 touch-none">
-          <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-label3-graphic/50" aria-hidden />
+        <div {...(steady ? {} : drag)} className="shrink-0 touch-none">
+          <div className={`mx-auto mt-2 h-1.5 w-10 rounded-full bg-label3-graphic/50 ${steady ? 'invisible' : ''}`} aria-hidden />
           {!bare && (
             <header className="relative flex h-14 items-center justify-center px-14">
               {lead && <span className="absolute left-1">{lead}</span>}

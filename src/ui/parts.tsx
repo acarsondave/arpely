@@ -211,7 +211,7 @@ export function Field({ label, tip, children, desk = false, grow = false }: { la
   );
 }
 
-type OverlayProps = { open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode; lead?: ReactNode };
+type OverlayProps = { open: boolean; onClose: () => void; title: string; footer?: ReactNode; children: ReactNode; lead?: ReactNode; steady?: boolean };
 
 /**
  * One flow, two forms: a bottom sheet on the phone; on desktop a dialog over Today (full tasks with
