@@ -132,6 +132,8 @@ describe('Scales, the click', () => {
     act(() => io.keys.m?.());
     expect(io.clicking.at(-1)).toBe(false);
     expect(view.el.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => undefined);
+    expect(io.prefs.scalesConfig).toEqual({ ...SCALE_START, click: false });
     // The take carries on without it and grades the pass as before.
     await play(NOTES.slice(4));
     expect(io.clicking.at(-1)).toBe(false);

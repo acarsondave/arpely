@@ -4,6 +4,7 @@ import { useInputState } from '../audio/browser';
 import { useDrillRecord } from '../audio/drillRecord';
 import { useHeardNotes } from '../audio/notes';
 import { useShortcuts } from '../app/shortcuts';
+import { keepClick } from '../drills/lastSetup';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { SrLive } from '../ui/feedback';
@@ -123,6 +124,7 @@ export function Spider({ task, cfg, coached, nextLabel, session, best, onSettle,
   const toggleClick = () => {
     record.log?.mark('click', clickOn ? 'off' : 'on');
     setClickOn(!clickOn);
+    keepClick('spiderConfig', !clickOn);
   };
   const skip = coached ? { s: onSkipNext } : {};
   useShortcuts(over ? { a: again, Enter: onNext, Escape: session?.exit ?? onEnd, ...skip } : { Space: pause, ...(micLive ? { m: toggleClick } : {}), Escape: onEnd, ...skip }, { modal: false });

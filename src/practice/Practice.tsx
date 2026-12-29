@@ -40,10 +40,10 @@ import { TUNES } from './tuneCheck';
 import { Timed } from './Timed';
 import { EarPath } from './EarPath';
 import { Scales, SCALES_UNIT } from './Scales';
-import { asScaleConfig, SCALE_START, type ScaleConfig } from '../drills/scales';
+import { asScaleConfig } from '../drills/scales';
 import { Spider, SPIDER_UNIT } from './Spider';
 import { asSpiderConfig } from '../drills/spider';
-import { useSpiderPref } from './spiderSetup';
+import { useScalesPref, useSpiderPref } from '../drills/lastSetup';
 import { countStep } from './countTempo';
 import { COUNT_STEP_MS, useVoiceSettled } from './intro';
 import { useIntroCount } from './introCount';
@@ -127,17 +127,10 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
-  const [scalesPref, setScalesPref] = useState<ScaleConfig | null>(null);
-  useEffect(() => {
-    getPref('scalesConfig').then(
-      (v) => setScalesPref(asScaleConfig(v)),
-      (err: unknown) => {
-        console.warn('The last scales setup could not be read; using the start.', err);
-        setScalesPref(SCALE_START);
-      },
-    );
-  }, []);
-  const spiderPref = useSpiderPref();
+  // Read again for each task, but never as its drill opens: a setup synced just then would change it as it runs.
+  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'task' ? 'intro' : stage}`;
+  const scalesPref = useScalesPref(readAt);
+  const spiderPref = useSpiderPref(readAt);
   const voiceOn = coachVoice.use();
   const voiceSettled = useVoiceSettled();
   useEffect(() => {
@@ -200,8 +193,9 @@ function Session({ plan }: { plan: SessionPlan }) {
   const micLive = mic.status === 'live';
   const passed = !!task && task.id === gated;
   const clear = !listens || passed || (micLive && (tuneChecked || !TUNES.has(task.drill)));
-  const scales = plan.scales ? asScaleConfig(plan.scales) : scalesPref;
-  const spider = plan.spider ? asSpiderConfig(plan.spider) : spiderPref;
+  // A setup picked for this session is saved as the last one too, and that one hears of a click switched in the drill.
+  const scales = plan.scales ? { ...asScaleConfig(plan.scales), ...(scalesPref && { click: scalesPref.click }) } : scalesPref;
+  const spider = plan.spider ? { ...asSpiderConfig(plan.spider), ...(spiderPref && { click: spiderPref.click }) } : spiderPref;
   const [count, resetCount] = useIntroCount({
     on: stage === 'intro' && !!task && voiceSettled,
     talk: voiceOn && !passed ? (skipped, late) => sayIntro(plan, run, lib, account.status, skipped, late) : null,

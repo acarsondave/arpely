@@ -2,6 +2,7 @@ import type { ScaleConfig } from '../drills/scales';
 import type { SpiderConfig } from '../drills/spider';
 import type { DrillKind, Task } from '../store/model';
 import { getPref } from '../store/prefs';
+import { startsClicking } from '../store/tempoPrefs';
 import { countsByEar } from './Chords';
 import { tempoOf } from './coachTempo';
 import { COUNT_STEP_MS } from './intro';
@@ -33,7 +34,6 @@ export async function countStep(task: Task, byEar: boolean, { scales, spider }: 
     const led = await tempoOf(task);
     if (led) return at(led);
   }
-  // These click only for a player who turned it on.
   const own = byEar && countsByEar(task) ? chordTempo(task) : timedTempo(task);
-  return metronome?.[own.key] ? at(own) : COUNT_STEP_MS;
+  return startsClicking(metronome, own.key) ? at(own) : COUNT_STEP_MS;
 }
