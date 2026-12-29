@@ -74,7 +74,7 @@ export function HeadphonePicture({ check: { state, clicks, note } }: { check: He
   const title = state === 'heard' ? 'All set' : state === 'unheard' ? 'Didn’t hear the click' : micIsWorn() ? 'Hold both sides together' : 'Hold one side to the mic';
   const heard = state === 'heard';
   return (
-    <div className="flex flex-col items-center gap-6 text-center sideways:flex-row sideways:text-left">
+    <div className="flex max-w-full flex-col items-center gap-6 text-center sideways:flex-row sideways:text-left">
       <SrLive>{note ? `${title}. ${note}` : `${title}.`}</SrLive>
       <div className="relative h-36 w-50 shrink-0" data-check={state} aria-hidden>
         <span className={`absolute top-6 left-0 grid size-24 place-items-center rounded-full ${heard ? 'bg-ok text-canvas' : state === 'unheard' ? 'bg-cell2 text-label2' : 'bg-tint text-on-tint'}`}>
