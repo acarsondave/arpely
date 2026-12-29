@@ -172,6 +172,6 @@ export const X = /*#__PURE__*/ icon(Cancel01Icon, 'X');
 export const Columns = /*#__PURE__*/ icon(LayoutTwoColumnIcon, 'Columns');
 export const FileMissing = /*#__PURE__*/ icon(FileRemoveIcon, 'FileMissing');
 export { Bell, Bug, CalendarPlus, CloudCheck, CloudWarning, DeviceMobile, Envelope, EnvelopeX, SignOut, UserCircle, WifiSlash } from './settingsIcons';
-export { Camera, CameraSlash, Ear, FilmStrip, FrameCorners, Guitar, MusicNote, MusicNoteSimple, MusicNotes, Record, VideoCamera, WaveTriangle, Waveform, YoutubeLogo } from './mediaIcons';
+export { Camera, CameraSlash, Ear, FilmStrip, FrameCorners, Guitar, Headphones, MusicNote, MusicNoteSimple, MusicNotes, Record, VideoCamera, WaveTriangle, Waveform, YoutubeLogo } from './mediaIcons';
 export { CalendarCheck, Capo, CapoOff, ChordBox, Fretboard, Metronome, Pick, Play, TunerNeedle } from './glyphs';
 export { Flame, PlayCircle, Trophy } from './progressIcons';

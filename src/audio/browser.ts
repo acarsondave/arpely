@@ -32,7 +32,12 @@ const findHeadphones = () => {
   if (mic.status === 'live') void lookForHeadphones(mic.device, devices.handheld);
 };
 audioInput.subscribe(findHeadphones);
-if (browserEnv.supported) devices.onChange(findHeadphones);
+// With the mic off as well, or headphones swapped between two drills would pass for the same pair.
+if (browserEnv.supported)
+  devices.onChange(() => {
+    const mic = audioInput.getState();
+    void lookForHeadphones(mic.status === 'live' ? mic.device : '', devices.handheld);
+  });
 void audioInput.checkPermission();
 
 /**

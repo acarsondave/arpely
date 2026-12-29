@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { headphonesOf } from './soundOut';
+import { expect, it, vi } from 'vitest';
+import { headphones, headphonesOf, headphonesRead, lookForHeadphones, micIsWorn } from './soundOut';
 
 const input = (...labels: string[]) => labels.map((label) => ({ kind: 'audioinput' as const, deviceId: label === 'Default' ? 'default' : label, label }));
 /** Chrome's list of outputs: the one in use under "default", then each by itself. */
@@ -26,4 +26,39 @@ it('goes by the microphone on a phone', () => {
   // Android's default has no name to go by, but the list has.
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'), 'Default', true)).toBe('Bluetooth headset');
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece'), 'Default', true)).toBeNull();
+});
+
+it('knows an Android phone in headphones listens through them, though it calls the mic Default', async () => {
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('Default', 'Speakerphone', 'Bluetooth headset')) } });
+  await lookForHeadphones('Default', true);
+  expect(micIsWorn()).toBe(true);
+  // An iPhone gives the product's name, which needn't say that it is wireless.
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('iPhone Microphone', 'Bose QC45')) } });
+  await lookForHeadphones('Bose QC45', true);
+  expect(micIsWorn()).toBe(true);
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('iPhone Microphone', 'Headset Microphone')) } });
+  await lookForHeadphones('Headset Microphone', true);
+  expect(micIsWorn()).toBe(false);
+  // On a wire the mic hangs on the cable.
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('Default', 'Speakerphone', 'Wired headset')) } });
+  await lookForHeadphones('Default', true);
+  expect(micIsWorn()).toBe(false);
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(outputs('AirPods Pro (Bluetooth)')) } });
+  await lookForHeadphones('MacBook Pro Microphone (Built-in)', false);
+  expect(micIsWorn()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+it('is not read until the newest look is, when a device event overtakes the first', async () => {
+  const answers: ((list: MediaDeviceInfo[]) => void)[] = [];
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => new Promise((done) => answers.push(done)) } });
+  void lookForHeadphones('Mic', false);
+  const seen = headphonesRead().then(headphones);
+  void lookForHeadphones('Mic', false);
+  for (const done of answers) {
+    done(outputs('New Buds (Bluetooth)') as MediaDeviceInfo[]);
+    await new Promise((later) => setTimeout(later));
+  }
+  expect(await seen).toBe('New Buds (Bluetooth)');
+  vi.unstubAllGlobals();
 });
