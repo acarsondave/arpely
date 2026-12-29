@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { headphonesOf, lookForHeadphones, micIsWorn } from './soundOut';
+import { headphones, headphonesOf, headphonesRead, lookForHeadphones, micIsWorn } from './soundOut';
 
 const input = (...labels: string[]) => labels.map((label) => ({ kind: 'audioinput' as const, deviceId: label === 'Default' ? 'default' : label, label }));
 /** Chrome's list of outputs: the one in use under "default", then each by itself. */
@@ -46,5 +46,19 @@ it('knows an Android phone in headphones listens through them, though it calls t
   vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(outputs('AirPods Pro (Bluetooth)')) } });
   await lookForHeadphones('MacBook Pro Microphone (Built-in)', false);
   expect(micIsWorn()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+it('is not read until the newest look is, when a device event overtakes the first', async () => {
+  const answers: ((list: MediaDeviceInfo[]) => void)[] = [];
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => new Promise((done) => answers.push(done)) } });
+  void lookForHeadphones('Mic', false);
+  const seen = headphonesRead().then(headphones);
+  void lookForHeadphones('Mic', false);
+  for (const done of answers) {
+    done(outputs('New Buds (Bluetooth)') as MediaDeviceInfo[]);
+    await new Promise((later) => setTimeout(later));
+  }
+  expect(await seen).toBe('New Buds (Bluetooth)');
   vi.unstubAllGlobals();
 });

@@ -59,7 +59,8 @@ async function read(mic: string, handheld: boolean) {
   const look = ++looks;
   // A browser that won't list them leaves the drill to find out by ear.
   const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-  if (look !== looks) return;
+  // Overtaken: whoever waits for this look waits for the newer one.
+  if (look !== looks) return looked;
   const name = headphonesOf(list, mic, handheld);
   // Without permission they come without names, which tells nothing.
   const devices = list.filter((d) => d.label && d.kind !== 'videoinput').map((d) => `${d.kind} ${d.label}`).sort().join('\n') || now.devices;
