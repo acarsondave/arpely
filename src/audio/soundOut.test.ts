@@ -32,6 +32,10 @@ it('knows an Android phone in headphones listens through them, though it calls t
   vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('Default', 'Speakerphone', 'Bluetooth headset')) } });
   await lookForHeadphones('Default', true);
   expect(micIsWorn()).toBe(true);
+  // On a wire the mic hangs on the cable.
+  vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(input('Default', 'Speakerphone', 'Wired headset')) } });
+  await lookForHeadphones('Default', true);
+  expect(micIsWorn()).toBe(false);
   vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(outputs('AirPods Pro (Bluetooth)')) } });
   await lookForHeadphones('MacBook Pro Microphone (Built-in)', false);
   expect(micIsWorn()).toBe(false);

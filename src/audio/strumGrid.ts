@@ -80,8 +80,9 @@ export function runGrid(
   let asked = 0;
   let lastSound = performance.now();
   let quietFrom = lastSound;
-  /** Once measured, nothing the strums say counts: a player who is steadily late is late. */
-  const measured = () => (ears.click.deaf ? on.measured?.() : null) ?? null;
+  /** Once measured, nothing the strums say counts: a player who is steadily late is late. It holds until the take stops. */
+  let held: number | null = null;
+  const measured = () => (ears.click.deaf ? (held ??= on.measured?.() ?? null) : null);
   const latency = () => ears.click.latency ?? measured() ?? grid.told ?? (ears.click.deaf && asked >= LEAST ? null : lastTold) ?? graph.latency();
   // A resume restarts the clock, so a strum keeps its place among the clicks, not its time.
   const placed = (r: Raw, inUse: number) => r.t - inUse - r.stretch.start + grid.start;

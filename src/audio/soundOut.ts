@@ -22,26 +22,28 @@ export function headphonesOf(list: readonly Device[], mic: string, handheld: boo
   return inUse && (isHeadset(inUse) || ON_HEAD.test(inUse)) ? inUse : null;
 }
 
-/** Whether the output in use is known not to be headphones, so an unheard click is only a quiet one. */
+/** Whether the output in use is known not to be headphones, so an unheard click is only a quiet one. Windows says "Speakers" for the jack too. */
 function isLoud(list: readonly Device[], mic: string, handheld: boolean) {
-  return handheld ? isOwn(mic, true) : /speaker|hdmi|display/i.test(list.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default')?.label ?? '');
+  return handheld ? isOwn(mic, true) : /speakers? \(built-in|hdmi|display/i.test(list.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default')?.label ?? '');
 }
 
-let now = { name: null as string | null, loud: false, worn: false, silent: false };
+/** `devices`: what is connected, by name. */
+let now = { name: null as string | null, loud: false, worn: false, silent: false, devices: '' };
 const listeners = new Set<() => void>();
 const set = (to: Partial<typeof now>) => {
   const was = now;
   now = { ...was, ...to };
-  if (now.name !== was.name || now.loud !== was.loud || now.worn !== was.worn || now.silent !== was.silent) listeners.forEach((l) => l());
+  if (now.name !== was.name || now.loud !== was.loud || now.worn !== was.worn || now.silent !== was.silent || now.devices !== was.devices) listeners.forEach((l) => l());
 };
 /** The headphones the sound goes to, as last read; '' for some the browser doesn't name, null for a speaker. */
 export const headphones = () => now.name ?? (now.silent && !now.loud ? '' : null);
-/** Whether the mic in use is the headphones' own. A phone in headphones always listens there, whatever it calls the mic. */
+/** Whether the mic in use sits in wireless headphones. A phone wearing some always listens there, whatever it calls the mic; on a wire the mic is on the cable. */
 export const micIsWorn = () => now.worn;
 export const onHeadphones = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
 /** A drill's ear couldn't hear its own click, or could: in a browser that names no output that is what tells. */
 export const clickUnheard = (is: boolean) => set({ silent: is });
-globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => clickUnheard(false));
+/** Changes when a device comes or goes. A browser may announce a change that isn't one, when the mic opens for instance. */
+export const connected = () => now.devices;
 
 let looks = 0;
 let looked: Promise<void> = Promise.resolve();
@@ -57,5 +59,7 @@ async function read(mic: string, handheld: boolean) {
   const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
   if (look !== looks) return;
   const name = headphonesOf(list, mic, handheld);
-  set({ name, loud: isLoud(list, mic, handheld), worn: handheld ? name !== null : isHeadset(mic) });
+  // Without permission they come without names, which tells nothing.
+  const devices = list.filter((d) => d.label && d.kind !== 'videoinput').map((d) => `${d.kind} ${d.label}`).sort().join('\n') || now.devices;
+  set({ name, devices, loud: isLoud(list, mic, handheld), worn: isHeadset(handheld ? name ?? '' : mic), silent: now.silent && devices === now.devices });
 }
