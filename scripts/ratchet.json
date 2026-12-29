@@ -336,7 +336,7 @@
     "src/audio/strum.ts": 43,
     "src/audio/strumEar.test.ts": 52,
     "src/audio/strumGrid.test.ts": 170,
-    "src/audio/strumGrid.ts": 136,
+    "src/audio/strumGrid.ts": 137,
     "src/audio/strumLog.ts": 31,
     "src/audio/strumPlay.ts": 38,
     "src/audio/strumTiming.ts": 254,
