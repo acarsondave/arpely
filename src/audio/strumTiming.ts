@@ -5,8 +5,7 @@ import { IN_TIME_MS, PICK_IN_TIME_MS, REPORT_SEC, inTimePercent, tallyStrum, typ
 import { newPatternTally, patternScore, tallyPatternStrum, type PatternTally, type StrumPattern } from './pattern';
 import { toTheEar } from './headphoneDelay';
 import { measuredDelay } from './headphonePair';
-import { isHeadset } from './headset';
-import { headphones } from './soundOut';
+import { headphones, micIsWorn } from './soundOut';
 import { newGrid, runGrid, type ClickState, type Graph, type Grid } from './strumGrid';
 
 /** How long the check beside the arrow holds after an in-time strum: under a beat at 200 bpm. */
@@ -28,8 +27,7 @@ function liveClock(): Graph | null {
 
 /** Seconds since the take's first click, as the player hears it. */
 function heardSince(graph: Graph, grid: Grid, now: number, latency: number): number {
-  const mic = audioInput.getState();
-  return now - toTheEar(latency, graph.latency(), mic.status === 'live' && isHeadset(mic.device)) - grid.start;
+  return now - toTheEar(latency, graph.latency(), micIsWorn()) - grid.start;
 }
 
 /** A take keyed by tempo and attempt: a new key starts it over. */

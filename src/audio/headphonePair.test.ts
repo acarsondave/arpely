@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 
-const io = vi.hoisted(() => ({ mic: { status: 'live', device: 'Built-in Microphone' }, kept: { 'Old Buds (Bluetooth)|Built-in Microphone': 0.21 } as Record<string, number | null>, saved: vi.fn(() => Promise.resolve()), changed: [] as (() => void)[] }));
+const io = vi.hoisted(() => ({ mic: { status: 'live', device: 'Built-in Microphone' }, kept: { 'Old Buds (Bluetooth)|Built-in Microphone': 0.21 } as Record<string, number | null>, saved: vi.fn(() => Promise.resolve()) }));
 vi.mock('./browser', () => ({ audioInput: { getState: () => io.mic, subscribe: () => () => {} } }));
 vi.mock('../store/prefs', () => ({ getPref: () => Promise.resolve(io.kept), setPref: io.saved }));
 
-const list = (output: string) => [{ kind: 'audiooutput', deviceId: 'default', label: `Default - ${output}` }];
+const list = (output: string) => [{ kind: 'audioinput', deviceId: 'u', label: 'USB Mic' }, ...(output ? [{ kind: 'audiooutput', deviceId: 'default', label: `Default - ${output}` }] : [])];
 let output = 'Old Buds (Bluetooth)';
-vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(list(output)), addEventListener: (_: string, l: () => void) => void io.changed.push(l) } });
+vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(list(output)), addEventListener: () => {} } });
 
 const { clickUnheard, lookForHeadphones } = await import('./soundOut');
 const { isNewPair, keepDelay, measuredDelay, pairInUse, pairsRead, roundTrip, wayToEar } = await import('./headphonePair');
@@ -36,19 +36,20 @@ it('never takes a speaker the browser names for headphones, however quiet the cl
   clickUnheard(false);
 });
 
-it('forgets a pair without a name of its own once a device comes or goes: the next one has the same name', async () => {
-  for (const [name, key] of [['Bluetooth headset', 'Bluetooth headset|USB Mic'], ['', '|USB Mic']] as const) {
-    await wear(name);
-    if (!name) clickUnheard(true);
-    expect([pairInUse(), isNewPair()]).toEqual([key, true]);
-    io.saved.mockClear();
-    await keepDelay(key, 0.25);
-    expect([measuredDelay(), io.saved.mock.calls.length]).toEqual([0.25, 0]);
-    io.changed.forEach((l) => l());
-    if (!name) clickUnheard(true);
-    expect([measuredDelay(), isNewPair()]).toEqual([null, true]);
-    clickUnheard(false);
-  }
+it.each([['Bluetooth headset', 'Bluetooth headset|USB Mic'], ['', '|USB Mic']])('keeps a pair called "%s" until it is really unplugged: the next one has the same name', async (name, key) => {
+  await wear(name);
+  if (!name) clickUnheard(true);
+  expect([pairInUse(), isNewPair()]).toEqual([key, true]);
+  io.saved.mockClear();
+  await keepDelay(key, 0.25);
+  // A browser can announce a change when the mic opens, with everything still in place.
+  await wear(name);
+  expect([measuredDelay(), io.saved.mock.calls.length]).toEqual([0.25, 0]);
+  await wear('MacBook Speakers (Built-in)');
+  await wear(name);
+  if (!name) clickUnheard(true);
+  expect([measuredDelay(), isNewPair()]).toEqual([null, true]);
+  clickUnheard(false);
 });
 
 it('times notes by the whole way round and shows the beat by the way out, once measured', async () => {

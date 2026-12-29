@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { getPref, setPref } from '../store/prefs';
 import { audioInput } from './browser';
 import { toTheEar } from './headphoneDelay';
-import { headphones, headphonesRead, micIsWorn, onHeadphones } from './soundOut';
+import { connected, headphones, headphonesRead, micIsWorn, onHeadphones } from './soundOut';
 
 type Delays = Record<string, number | null>;
 /** Kept for good. */
@@ -29,9 +29,11 @@ const load = getPref('headphoneDelays').then(
   known = true;
   tell();
 });
-globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => {
+let seen = connected();
+onHeadphones(() => {
+  if (connected() === seen) return;
+  seen = connected();
   sitting = {};
-  tell();
 });
 const delayOf = (pair: string) => (NAMELESS.test(pair) ? sitting : delays)[pair];
 

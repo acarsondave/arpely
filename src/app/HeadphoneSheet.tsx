@@ -6,15 +6,16 @@ import { HeadphonePicture, useHeadphoneCheck } from './HeadphoneCheck';
 export function HeadphoneSheet({ once = false, onClose }: { once?: boolean; onClose: () => void }) {
   const check = useHeadphoneCheck(onClose);
   const close = once && check.state !== 'heard' ? check.skip : onClose;
+  const leave = once ? 'Skip' : 'Cancel';
   const footer =
     check.state === 'unheard' ? (
       <>
-        {once && <Button kind="tonal" onClick={close}>Skip</Button>}
+        <Button kind="tonal" onClick={close}>{leave}</Button>
         <Button onClick={check.again}>Try again</Button>
       </>
     )
     : check.state === 'heard' ? <Button onClick={onClose}>Done</Button>
-    : <Button kind="tonal" onClick={close}>{once ? 'Skip' : 'Cancel'}</Button>;
+    : <Button kind="tonal" onClick={close}>{leave}</Button>;
   return (
     <Overlay open bare title="Headphones" onClose={close} footer={footer}>
       <div className="px-8 pt-10 pb-8">

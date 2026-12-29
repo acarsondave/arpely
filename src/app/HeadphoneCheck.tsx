@@ -85,12 +85,12 @@ export function HeadphonePicture({ check: { state, clicks, note } }: { check: He
           <Headphones size={88} weight="duotone" className={heard ? 'text-ok' : state === 'unheard' ? 'text-label2' : 'text-label'} />
         </span>
       </div>
-      <div className="flex min-w-0 flex-col items-center gap-1 sideways:items-start">
+      <div className="flex max-w-full min-w-0 flex-col items-center gap-1 sideways:items-start">
         <h2 className="flex items-center text-title2 font-bold">
           {title}
           {!heard && <span className="ml-1"><InfoTip text={state === 'unheard' ? LOUDER : TIP} /></span>}
         </h2>
-        <p className="max-w-full truncate text-callout text-label2">{note ?? (name || 'If you’re on headphones')}</p>
+        <p className={`max-w-full text-callout text-label2 ${note ? 'text-balance' : 'truncate'}`}>{note ?? (name || 'If you’re on headphones')}</p>
       </div>
     </div>
   );
