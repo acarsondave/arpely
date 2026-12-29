@@ -7,16 +7,24 @@ import { MIN_RISE } from './placement';
 const SOON_SEC = 0.25;
 
 export class Thumps {
-  /** The last strum, if it was heard as no chord. */
-  private strum: Heard | null = null;
+  /** The last strum, if it was heard as no chord: its attack, then any swells of it that the engine took for more strums. */
+  private strum: Heard[] = [];
 
   /** True when `h` is a ring that names the chord of the strum before it, and all that kept the strum from being named was its thump. */
   hear(h: Heard): boolean {
-    // A swell has no attack, so no thump either.
-    if (h.source === 'strike') this.strum = h.chord === null && (h.rise ?? Infinity) >= MIN_RISE ? h : null;
-    const { strum } = this;
-    if (h.source === 'strike' || !strum?.detail || !h.detail || h.at < strum.at || h.at - strum.at >= SOON_SEC) return false;
-    const asked = strum.detail.verdicts.find(([name]) => name === h.chord)?.[1];
-    return !!asked && onlyThumped(strum.detail.ev, h.detail.ev, { voicing: asked.strings.map((s) => s.midi) }, asked.suspectStrings);
+    if (h.source === 'strike') {
+      const swell = h.rise !== undefined && h.rise < MIN_RISE;
+      if (h.chord !== null || (swell && !this.strum.length)) this.strum = [];
+      else this.strum = swell ? [...this.strum, h] : [h];
+      return false;
+    }
+    const last = this.strum.at(-1);
+    return !!last && h.at >= last.at && h.at - last.at < SOON_SEC && this.strum.every((part) => faded(part, h));
   }
+}
+
+/** Whether every note of `part` that the chord of `ring` doesn't hold is gone from `ring`. */
+function faded(part: Heard, ring: Heard): boolean {
+  const asked = part.detail?.verdicts.find(([name]) => name === ring.chord)?.[1];
+  return !!part.detail && !!ring.detail && !!asked && onlyThumped(part.detail.ev, ring.detail.ev, { voicing: asked.strings.map((s) => s.midi) }, asked.suspectStrings);
 }

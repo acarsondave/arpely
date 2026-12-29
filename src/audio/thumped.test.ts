@@ -36,4 +36,12 @@ describe('a strum spoiled by its thump', () => {
     expect(calls(C, thump, { at: 2.1, chord: 'D', source: 'strike' }, ring)).toEqual(['opened', 'ignored', 'wrong', 'ignored']);
     expect(calls(C, am(2, 'strike', null, 0, F, 2, 0.5), ring).at(-1)).toBe('ignored');
   });
+
+  it('takes a swell for part of the strum before it, and every part has to be free of wrong notes', () => {
+    const swell = am(2.2, 'strike', null, 0.2, F, 2, 0.9);
+    const ring = am(2.4, 'sustain', 'Am', 0.4, F, 2);
+    expect(calls(C, am(2, 'strike', null, 0, F, 2), swell, ring).at(-1)).toBe('changed');
+    expect(calls(C, am(2, 'strike', null, 0, B, 0.2), swell, am(2.4, 'sustain', 'Am', 0.4, B, 0.2)).at(-1)).toBe('ignored');
+    expect(calls(C, { at: 2, chord: 'D', source: 'strike' }, swell, ring).at(-1)).toBe('ignored');
+  });
 });
