@@ -28,7 +28,8 @@ function introLines(plan: SessionPlan, run: Run, log?: EarLog, hello = plan.mode
  * they start late, so the count waits for them.
  */
 export const sayIntro = (plan: SessionPlan, run: Run, lib: LibraryState, account: AccountState['status'], skipped?: () => void, late?: (ms: number) => void): number =>
-  say(introLines(plan, run, lib.earLog, helloLine(plan.mode, lib, account), true), { skipped, late });
+  // Until the library is read its log is empty, which would name the first step to everyone.
+  say(introLines(plan, run, lib.status === 'ready' ? lib.earLog : undefined, helloLine(plan.mode, lib, account), true), { skipped, late });
 
 /**
  * The streak to say at the end, or null when this session added nothing to it. Today counts already: the last

@@ -250,18 +250,15 @@
     ],
     "ear_tell": [
       "Ear training. Is it a fifth or a fourth?",
-      "Fifth or fourth? Listen, then choose.",
-      "Let's tell fifths from fourths. Go with your first guess."
+      "Fifth or fourth? Listen, then choose."
     ],
     "ear_three": [
       "Ear training. A fourth, a fifth, or an octave?",
-      "Now all three together. Listen, then choose.",
-      "Let's tell all three apart. Go with your first guess."
+      "Now all three together. Listen, then choose."
     ],
     "ear_test": [
       "Practice test. It works like the real one.",
-      "Time for the practice test. Listen, then choose.",
-      "Let's take the practice test. Your answers show at the end."
+      "Time for the practice test. Listen, then choose."
     ],
     "ear_tune": [
       "Find a tune by ear. Hunt for one note at a time.",

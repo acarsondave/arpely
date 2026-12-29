@@ -74,10 +74,11 @@ describe('coach intro lines', () => {
   it('opens ear training on what today asks, and never promises singing where the answer is tapped', () => {
     const ear = { mode: 'coached', tasks: [{ drill: 'ear', seconds: 300 }] } as unknown as SessionPlan;
     const at = Date.now() - 86400000;
-    const opens = (step: number) => intro(ear, run(0, 1), { ...library([], 'loading'), earLog: step ? { a: { at, kind: 'go', to: step } } : {} } as LibraryState);
+    const opens = (step: number, status: 'ready' | 'loading' = 'ready') => intro({ ...ear, mode: 'task' }, run(0, 1), { ...library([], status), earLog: step ? { a: { at, kind: 'go', to: step } } : {} } as LibraryState);
     expect(opens(0)).toEqual(['intro_ear']);
     for (const key of Object.keys(lines.lines).filter((k) => k.startsWith('ear_'))) recorded.add(key);
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map(opens).flat()).toEqual(['ear_about', 'ear_note', 'ear_fifth', 'ear_fourth', 'ear_tell', 'ear_octave', 'ear_three', 'ear_test']);
+    expect(opens(7, 'loading')).toEqual(['intro_ear']);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((step) => opens(step)).flat()).toEqual(['ear_about', 'ear_note', 'ear_fifth', 'ear_fourth', 'ear_tell', 'ear_octave', 'ear_three', 'ear_test']);
     for (const key of ['ear_tell', 'ear_three', 'ear_test'] as const) expect(lines.lines[key].join(' ')).not.toMatch(/\bsing\b|hum\b/i);
     expect(partLine({ kind: 'tune' })).toBe('ear_tune');
     expect(Object.keys(lines.lines)).toContain('ear_tune');

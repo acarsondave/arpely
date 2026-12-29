@@ -40,5 +40,5 @@ export function drillLine(task: Task, log?: EarLog): string {
 
 /** Loads a coached or Quick session's opening lines from the screen before it: Practice opens on its intro, too late to load them. */
 export function prepareOpening(first: Task | undefined, mode: SessionPlan['mode'], lib: LibraryState, account: AccountState['status']) {
-  if (first) prepare(() => (coachVoice.get() ? [helloLine(mode, lib, account), drillLine(first, lib.earLog)] : []));
+  if (first) prepare(() => (coachVoice.get() ? [helloLine(mode, lib, account), drillLine(first, lib.status === 'ready' ? lib.earLog : undefined)] : []));
 }
