@@ -84,3 +84,10 @@ it('offers the way on over a riff as well when it hears nothing', () => {
   expect(done).toHaveBeenCalledOnce();
   sheet.unmount();
 });
+
+it('is not skipped over a riff by a touch beside it', () => {
+  const sheet = mount(<HeadphoneSheet once onClose={done} />);
+  act(() => (document.querySelector('.scrim') as HTMLElement).click());
+  expect([io.kept.mock.calls.length, done.mock.calls.length]).toEqual([0, 0]);
+  sheet.unmount();
+});
