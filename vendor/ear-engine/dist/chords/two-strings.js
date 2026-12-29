@@ -70,6 +70,7 @@ function madeByTwo(peaks, strings, tune, blur) {
  * the sign of a third string, so there only the missing note counts.
  *
  * Some two-string plucks still pass, and a chord whose muted strings leave only two of its notes doesn't.
+ * Made for F, G, Am, Em and Dm: D7 and Fmaj7 with one string muted are often refused (docs/STRICTNESS-POLICY.md).
  */
 export function onlyTwoStrings({ seg, fs, tuneCents }, { voicing }, struck) {
     if (!seg || !fs || !voicing?.length)
