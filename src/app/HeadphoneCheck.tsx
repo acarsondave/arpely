@@ -39,8 +39,7 @@ export function useHeadphoneCheck(onSkipped: () => void): HeadphoneCheckState {
     });
   }, [pair, key]);
   return {
-    state: now.state,
-    clicks: now.clicks,
+    ...now,
     note,
     again: () => setTurn((n) => n + 1),
     skip: () => {
