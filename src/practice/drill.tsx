@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { useInputLevel } from '../audio/browser';
 import NumberFlow from '@number-flow/react';
 import { Check, Hourglass, SpeakerSlash, Trophy, X } from '../ui/icons';
-import { InfoTip } from '../ui/InfoTip';
 import { LiveMeter, SrLive } from '../ui/feedback';
 import { useDesktop, motionTiming } from '../ui/media';
 import { DrillGlyph, type Fx } from './DrillGlyph';
@@ -112,29 +111,22 @@ export function Uncounted() {
 /** Strum timing and Strum patterns score a take as percent in time. */
 export const TIMING_UNIT = '%';
 
-/** The click is off, or the mic can't hear it: one line and the one button that fixes it. */
-export function ClickFix({ clickOn, onTurnOn, onRetry }: { clickOn: boolean; onTurnOn: () => void; onRetry: () => void }) {
+/** The click is off: one line and the one button that fixes it. */
+export function ClickFix({ onTurnOn }: { onTurnOn: () => void }) {
   const desk = useDesktop();
   return (
     <div role="alert" className={`flex gap-3 rounded-card bg-bad/10 shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--bad)_45%,transparent)] ${desk ? 'items-center py-2 pr-2 pl-4' : 'flex-wrap items-center p-3 pl-4'}`}>
       <SpeakerSlash size={22} weight="bold" className="shrink-0 text-bad" aria-hidden />
-      <p className="flex min-w-0 flex-1 items-center text-callout font-semibold">
-        {!clickOn ? 'Click is off' : 'Mic can’t hear the click'}
-        {clickOn && (
-          <span className="ml-1 inline-block align-middle">
-            <InfoTip text="Turn the phone volume up or move it closer to the guitar, so the mic hears the click and the strum together." />
-          </span>
-        )}
-      </p>
-      <button type="button" onClick={!clickOn ? onTurnOn : onRetry} className="press flex h-11 shrink-0 items-center rounded-full bg-tint px-5 text-body font-semibold text-on-tint hover-bright">
-        {!clickOn ? 'Turn on' : 'Try again'}
+      <p className="min-w-0 flex-1 text-callout font-semibold">Click is off</p>
+      <button type="button" onClick={onTurnOn} className="press flex h-11 shrink-0 items-center rounded-full bg-tint px-5 text-body font-semibold text-on-tint hover-bright">
+        Turn on
       </button>
     </div>
   );
 }
 
 /** Mid-drill the fix hangs off what sits under it instead of joining the column, so
- * nothing moves when the mic stops hearing the click. `at` places the card; `cover` hides what it covers. */
+ * nothing moves when the click is switched off. `at` places the card; `cover` hides what it covers. */
 export function FixSlot({ fix, at, cover, fill, className = '', children }: { fix: ReactNode; at: string; cover?: boolean; fill?: string; className?: string; children?: ReactNode }) {
   return (
     <div className={`relative ${fill ? 'flex min-h-0 flex-1 flex-col' : ''} ${className}`}>
