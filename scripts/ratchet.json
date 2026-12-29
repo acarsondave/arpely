@@ -351,6 +351,8 @@
     "src/audio/tunings.ts": 50,
     "src/audio/turnNotes.test.ts": 27,
     "src/audio/turnNotes.ts": 29,
+    "src/audio/twoStrings.test.ts": 33,
+    "src/audio/twoStrings.ts": 51,
     "src/audio/unlock.ts": 5,
     "src/audio/visible.ts": 12,
     "src/audio/wake.ts": 31,
