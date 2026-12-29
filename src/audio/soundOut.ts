@@ -9,6 +9,8 @@ type Device = Pick<MediaDeviceInfo, 'kind' | 'deviceId' | 'label'>;
 
 /** "Headset earpiece" is how Chrome names an Android phone's own. */
 const ON_HEAD = /head(phone|set(?! earpiece))|ear(phone|bud|pod)/i;
+/** On a phone. "Headset Microphone" is an iPhone's name for the one on a cable; wireless ones go by their product's name. */
+const ON_WIRE = /\busb\b|\bwired\b|^headset microphone$/i;
 
 /** The name of the headphones the sound goes to; null when it goes to a speaker, or the browser doesn't say. `mic` is the name of the one in use. */
 export function headphonesOf(list: readonly Device[], mic: string, handheld: boolean): string | null {
@@ -61,5 +63,5 @@ async function read(mic: string, handheld: boolean) {
   const name = headphonesOf(list, mic, handheld);
   // Without permission they come without names, which tells nothing.
   const devices = list.filter((d) => d.label && d.kind !== 'videoinput').map((d) => `${d.kind} ${d.label}`).sort().join('\n') || now.devices;
-  set({ name, devices, loud: isLoud(list, mic, handheld), worn: isHeadset(handheld ? name ?? '' : mic), silent: now.silent && devices === now.devices });
+  set({ name, devices, loud: isLoud(list, mic, handheld), worn: handheld ? name !== null && !ON_WIRE.test(name) : isHeadset(mic), silent: now.silent && devices === now.devices });
 }
