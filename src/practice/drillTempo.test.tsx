@@ -6,10 +6,10 @@ import type { TempoRun } from '../store/tempoPrefs';
 import { MetronomeView, useDrillTempo, type DrillTempo } from './metronome';
 
 /** The prefs the hook reads and writes; `stall` makes the read never answer. */
-const io = vi.hoisted(() => ({ stall: false, saved: [] as { key: string; value: unknown }[] }));
+const io = vi.hoisted(() => ({ stall: false, metronome: undefined as unknown, saved: [] as { key: string; value: unknown }[] }));
 vi.mock('../store/prefs', async (orig) => ({
   ...(await orig<typeof import('../store/prefs')>()),
-  getPref: () => (io.stall ? new Promise(() => undefined) : Promise.resolve(undefined)),
+  getPref: (key: string) => (io.stall ? new Promise(() => undefined) : Promise.resolve(key === 'metronome' ? io.metronome : undefined)),
   setPref: (key: string, value: unknown) => {
     io.saved.push({ key, value });
     return Promise.resolve();
@@ -18,8 +18,8 @@ vi.mock('../store/prefs', async (orig) => ({
 
 // The probe hands the hook's latest value out through a ref the test reads.
 const seen: { current: DrillTempo | null } = { current: null };
-function Probe({ startOn }: { startOn?: boolean }) {
-  const t = useDrillTempo('d', 80, startOn);
+function Probe({ startOn, keepOn, drill = 'd' }: { startOn?: boolean; keepOn?: (on: boolean) => void; drill?: string }) {
+  const t = useDrillTempo(drill, 80, startOn, keepOn);
   useEffect(() => void (seen.current = t));
   return null;
 }
@@ -31,6 +31,7 @@ const hear = (n: number) => act(() => Array.from({ length: n }, () => tempo.soun
 afterEach(() => {
   io.stall = false;
   io.saved = [];
+  io.metronome = undefined;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -84,13 +85,62 @@ it('counts only the clicks of the take that finished, after a restart', async ()
   m.unmount();
 });
 
+it('starts clicking by itself, and stays off where it was turned off', async () => {
+  // Off was the default once, so an off from then is not a choice.
+  io.metronome = { d: false };
+  const first = mount(<Probe />);
+  await act(async () => undefined);
+  expect(tempo.on).toBe(true);
+  act(() => tempo.toggle());
+  await act(async () => undefined);
+  first.unmount();
+  io.metronome = io.saved.at(-1)?.value;
+  const again = mount(<Probe />);
+  await act(async () => undefined);
+  expect(tempo.on).toBe(false);
+  act(() => tempo.toggle());
+  await act(async () => undefined);
+  again.unmount();
+  io.metronome = io.saved.at(-1)?.value;
+  const back = mount(<Probe />);
+  await act(async () => undefined);
+  expect(tempo.on).toBe(true);
+  back.unmount();
+});
+
+it('follows a switch an older version of the app made since, which leaves the mark alone', async () => {
+  for (const on of [true, false]) {
+    io.metronome = { d: on, 'chosen:d': true };
+    const m = mount(<Probe />);
+    await act(async () => undefined);
+    expect(tempo.on).toBe(on);
+    m.unmount();
+  }
+});
+
+it('waits to be asked in a song, and remembers being asked', async () => {
+  const m = mount(<Probe drill="timed:song:A" />);
+  await act(async () => undefined);
+  expect(tempo.on).toBe(false);
+  act(() => tempo.toggle());
+  await act(async () => undefined);
+  m.unmount();
+  io.metronome = io.saved.at(-1)?.value;
+  const again = mount(<Probe drill="timed:song:A" />);
+  await act(async () => undefined);
+  expect(tempo.on).toBe(true);
+  again.unmount();
+});
+
 it('leaves the click switch to the setup that owns it', async () => {
-  const m = mount(<Probe startOn />);
+  const kept: boolean[] = [];
+  const m = mount(<Probe startOn keepOn={(on) => void kept.push(on)} />);
   await act(async () => undefined);
   act(() => tempo.toggle());
   expect(tempo.on).toBe(false);
   await act(async () => undefined);
   expect(io.saved.filter((s) => s.key === 'metronome')).toEqual([]);
+  expect(kept).toEqual([false]);
   m.unmount();
 });
 

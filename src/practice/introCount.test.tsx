@@ -85,8 +85,47 @@ it('never counts towards a question: what blocks the drill comes in place of the
   expect([booked.length, lit.length, started]).toEqual([0, 0, 0]);
 });
 
+it.each([300, 700, 1200])('waits for a tempo that takes %i ms to read, with nothing said before the count', async (ms) => {
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(500), ms)) });
+  await wait(6000);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect(step).toBe(500);
+  lit.forEach((at, i) => expect(Math.abs(at - (first + i * step))).toBeLessThanOrEqual(10));
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
+it.each([350, 700])('never lights the count without its words when the page stalls %i ms while the tempo is read', async (stall) => {
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(500), 900)) });
+  await wait(250);
+  // Every timer due in the stall fires before anything renders.
+  await act(async () => void vi.advanceTimersByTime(stall));
+  await wait(6000);
+  expect(booked).toHaveLength(1);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect([step, into.spoken]).toEqual([500, true]);
+  lit.forEach((at, i) => expect(Math.abs(at - (first + i * step))).toBeLessThanOrEqual(10));
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
+it('keeps the drill on the words when a stall makes them late', async () => {
+  show({ talks: false });
+  await wait(250);
+  // The page is busy past the first beat, so every timer due runs late, all at once.
+  vi.setSystemTime(Date.now() + 700);
+  await wait(6000);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
+it('counts at its own pace when the tempo is never read', async () => {
+  show({ talks: false, step: () => new Promise(() => undefined) });
+  await wait(6000);
+  expect(booked).toHaveLength(1);
+  expect(lit).toHaveLength(3);
+});
+
 it('keeps words and beats together when the tempo is read too late to use', async () => {
-  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(300), 700)) });
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(300), 1700)) });
   await wait(6000);
   const [{ first, step }] = booked as [{ first: number; step: number }];
   expect(step).not.toBe(300);
