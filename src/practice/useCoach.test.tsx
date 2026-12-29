@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
 import type { Run } from '../plan/run';
 import type { SessionPlan } from '../plan/session';
+import type { Task } from '../store/model';
+import type { Take } from './coachRest';
 
 const calls: string[] = [];
 const rooms: (number | undefined)[] = [];
@@ -14,7 +16,11 @@ vi.mock('../audio/coach', () => ({
   prepare: (lines: () => string[]) => calls.push(`prepare ${lines().join(' ')}`),
   stopCoach: () => calls.push('stop'),
   sleepCoach: () => calls.push('sleep'),
+  coachLeft: () => Math.max(0, over - performance.now()),
+  dropUnsaid: () => calls.push('drop'),
 }));
+/** When the line being said ends, on the page's clock. */
+let over = 0;
 const { useCoach } = await import('./coachSpeech');
 
 type Stage = Parameters<typeof useCoach>[0];
@@ -22,15 +28,19 @@ const plan = (mode: SessionPlan['mode']) => ({ mode, tasks: [{ id: 't0', drill: 
 const take = (value: string, best = false, outcome = 'done') => ({ planAt: 0, at: 1, results: { t0: { outcome, seconds: 60, score: { value, unit: '/min', best } } } }) as unknown as Run;
 const run = take('23');
 type Props = { stage: Stage; mode?: SessionPlan['mode']; on?: boolean; played?: Run; streak?: number | null };
+let coach: ReturnType<typeof useCoach>;
 function Probe({ stage, mode = 'coached', on = true, played = run, streak = null }: Props) {
-  useCoach(stage, plan(mode), played, on, streak);
+  const now = useCoach(stage, plan(mode), played, on, streak);
+  useEffect(() => void (coach = now));
   return null;
 }
+const shows = (result: Run, mode: SessionPlan['mode'] = 'coached') => coach.result(plan(mode).tasks[0] as Task, result.results.t0 as Take);
 const said = () => calls.filter((c) => c.startsWith('say'));
 
 afterEach(() => {
   calls.length = 0;
   rooms.length = 0;
+  over = 0;
   recorded.clear();
   vi.useRealTimers();
 });
@@ -64,11 +74,54 @@ describe('useCoach', () => {
     expect(calls).toContain('prepare last_task intro_timer returning intro_picking');
   });
 
-  it('names the last changes count and the streak only where the voice recorded that value', () => {
+  it('names the count as the result shows, never at the rest, and the streak at the end', () => {
     for (const k of ['best_count-23', 'take_count-23', 'streak_days-5']) recorded.add(k);
-    for (const played of [take('23', true), take('23'), take('24'), take('23', false, 'uncounted')]) mount(<Probe stage="rest" played={played} />).unmount();
+    for (const played of [take('23', true), take('23'), take('24'), take('23', false, 'uncounted')]) {
+      const view = mount(<Probe stage="task" played={played} />);
+      shows(played);
+      view.render(<Probe stage="rest" played={played} />);
+      view.unmount();
+    }
     for (const streak of [5, 6, null]) mount(<Probe stage="summary" streak={streak} />).unmount();
-    expect(said()).toEqual(['say best_count-23 rest', 'say take_count-23 rest', 'say rest', 'say rest', 'say session_end streak_days-5', 'say session_end streak_continue', 'say session_end']);
+    expect(said()).toEqual(['say best_count-23', 'say rest', 'say take_count-23', 'say rest', 'say task_done', 'say rest', 'say rest', 'say session_end streak_days-5', 'say session_end streak_continue', 'say session_end']);
+  });
+
+  it('lets a result finish into the rest or the summary, whose own line follows it', () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    for (const next of ['rest', 'summary'] as const) {
+      calls.length = 0;
+      const view = mount(<Probe stage="task" />);
+      shows(run);
+      over = performance.now() + 2000;
+      calls.length = 0;
+      view.render(<Probe stage={next} />);
+      expect(calls.filter((c) => !c.startsWith('prepare'))).toEqual(['drop']);
+      vi.advanceTimersByTime(1900);
+      expect(said()).toEqual([]);
+      vi.advanceTimersByTime(200);
+      expect(said()).toEqual([next === 'rest' ? 'say rest' : 'say session_end']);
+      view.unmount();
+    }
+  });
+
+  it('answers the voice coming on at a result with that result, and stays quiet with it off', () => {
+    recorded.add('take_count-23');
+    const view = mount(<Probe stage="task" on={false} />);
+    shows(run);
+    expect(said()).toEqual([]);
+    coach.resume();
+    view.render(<Probe stage="task" />);
+    expect(calls.slice(calls.indexOf('say take_count-23'))).toEqual(['say take_count-23']);
+    view.unmount();
+  });
+
+  it('says nothing at a result that a session leaves at once', () => {
+    for (const mode of ['quick', 'task'] as const) {
+      const view = mount(<Probe stage="task" mode={mode} />);
+      shows(run, mode);
+      view.unmount();
+    }
+    expect(said()).toEqual([]);
   });
 
   it('goes quiet when the mic gate, tuning or a drill starts, or the voice is turned off', () => {

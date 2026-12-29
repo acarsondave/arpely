@@ -1,7 +1,7 @@
 /*
  * The coach's voice: recorded takes of scripts/coach/lines.json. Clips are fetched (the service worker keeps them for
  * offline) and decoded into this module's own context, which a touch unlocks for Safari (on a Mac, a deck of files
- * stands in for it: coachDeck.ts). It never opens the mic nor plays during a drill: callers speak on the intro, rest and summary, and call stopCoach() when a drill starts.
+ * stands in for it: coachDeck.ts). It never opens the mic nor plays during a drill: callers speak on the intro, result, rest and summary, and call stopCoach() when a drill starts.
  */
 
 import { coachVoice } from '../app/coachVoice';
@@ -25,8 +25,11 @@ const begun = new Promise<Deck>((ok) => (begin = ok));
 /** A resume() still settling: Safari starts the context a beat after the touch that asked, over a second on a busy device. */
 let resuming = false;
 let givingUp: ReturnType<typeof setTimeout> | undefined;
-/** What's playing, from and until when on the context's clock (no start before it is scheduled, no end for a sample). */
-let playing: { stop?: () => void; from: number; until: number; count?: true } | null = null;
+/**
+ * What's playing, from and until when on the context's clock (no start before it is scheduled, no end for a sample).
+ * `over` is a said line's end on the page's clock, which a call or an alarm can't freeze.
+ */
+let playing: { stop?: () => void; from: number; until: number; over?: number; count?: true } | null = null;
 /** A voice change that landed mid-line: applied once the line is over, so it never cuts one off. */
 let held = false;
 const recent = new Map<string, number[]>();
@@ -258,6 +261,14 @@ export function bookLine(words: readonly AudioBuffer[], inSec: number, stepSec: 
   return wait;
 }
 
+/** How long the line being said still has to go, with the pause after it, in ms: what comes next waits for it. 0 when there is none. */
+export const coachLeft = () => Math.max(0, (playing?.over ?? 0) - performance.now());
+
+/** Drops a line that hasn't begun to sound, since what it was about has just left the screen. One under way is left to finish. */
+export function dropUnsaid() {
+  if (playing && !(ctx && ctx.currentTime >= playing.from)) stopCoach();
+}
+
 /** Stops anything the coach is saying, with a short fade; `spareCount` lets a count-in finish. */
 export function stopCoach(spareCount = false) {
   if (!playing || !ctx || (spareCount && playing.count)) return;
@@ -292,7 +303,8 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
   const total = LEAD_MS + lines.reduce((sum, l) => sum + l.ms + BETWEEN_MS, 0);
   const grace = Math.max(GRACE_MS, Math.min(LATE_MS, room - total), late ? Math.min(WAIT_MS, total - LEAD_MS - BETWEEN_MS) : 0);
   // Until it loads, counts how late it may be (the pause after it covers the usual grace), so a voice change can't cut a line still on its way.
-  const mine: NonNullable<typeof playing> = { from: Infinity, until: c.currentTime + (total + grace - GRACE_MS) / 1000 };
+  const guess = total + grace - GRACE_MS;
+  const mine: NonNullable<typeof playing> = { from: Infinity, until: c.currentTime + guess / 1000, over: performance.now() + guess };
   playing = mine;
   // A change held through what this line cut short waits for this line too: following it now would mean silence
   // while the new voice's line list loads. A sample had no end to wait for, so the wait is set again here.
@@ -314,6 +326,7 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
     // A line that failed to load leaves its slot silent; the others keep theirs.
     let at = c.currentTime + Math.max(0, -over) / 1000;
     mine.until = (mine.from = at) + (total - LEAD_MS) / 1000;
+    mine.over = performance.now() + (mine.until - c.currentTime) * 1000;
     if (held) hold(); // Its end is known now: don't wait out the longer guess.
     if (over > 0) late?.(over);
     const clips: { buffer: AudioBuffer; at: number }[] = [];

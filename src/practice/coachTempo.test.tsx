@@ -17,6 +17,8 @@ vi.mock('../audio/coach', () => ({
   prepare: (lines: () => string[]) => void prepared.push(...(asked = lines())),
   stopCoach: () => undefined,
   sleepCoach: () => undefined,
+  coachLeft: () => 0,
+  dropUnsaid: () => undefined,
 }));
 vi.mock('../store/prefs', () => ({ appDb: () => Promise.reject(new Error('unused')), getPref: (key: string) => (key === 'tempo' ? tempo : Promise.resolve(undefined)) }));
 vi.mock('../app/strumPatterns', () => ({ savedPatterns: () => Promise.resolve([]) }));
