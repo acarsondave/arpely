@@ -110,7 +110,7 @@ export class ChordCounter {
     this.answered = Math.max(this.answered, h.at);
     this.unansweredSince = null;
     this.forgave = false;
-    const thumped = this.thumps.hear(h);
+    const thumped = this.thumps.hear(h, this.ring[this.at], this.target);
     if (h.chord !== null && !isPlayed(h)) {
       // Its ring may still name the next chord, unless this strum or an earlier one was heard as another chord, or was too rough for strict.
       const where = this.place(h.chord);

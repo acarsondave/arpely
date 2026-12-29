@@ -1,11 +1,14 @@
 /**
  * A hard strum thumps the guitar's body, at pitches of the body's own whatever the chord. Every window the verifier judges starts at the
- * attack, so the thump can read as a finger on the wrong fret. It is gone within a fifth of a second. A string at the wrong fret rings on.
+ * attack, so the thump can read as a finger on the wrong fret. It is gone within a fifth of a second. A string at the wrong fret rings on,
+ * and one that is stopped early still had overtones, higher than any thump.
  */
 import { FFT } from '../pitch/fft.js';
 const SIZE = 8192;
 const LOW_HZ = 75;
 const HIGH_HZ = 1400;
+/** The body thumps below this: measured at about 101, 175 and 275 Hz. A foreign note above it was a string. */
+const THUMP_HZ = 360;
 /** A thump loses at least this much by the ring; a string loses 0 to 8. dB. */
 const FADED = 10;
 /** Notes this far under the strum's loudest peak are its noise. dB. */
@@ -32,8 +35,8 @@ function levels(sound) {
     return Float64Array.from({ length: SIZE / 2 }, (_, k) => 20 * Math.log10((2 * Math.hypot(re[k] ?? 0, im[k] ?? 0)) / sum + 1e-7));
 }
 /**
- * True when every note in `struck` that the chord doesn't hold has died away in `ring`, the evidence of the same strum a moment later:
- * what spoiled the attack was the thump. False when one still sounds, or when there is no sound to compare.
+ * True when every note in `struck` that the chord doesn't hold is low and has died away in `ring`, the evidence of the same strum a moment
+ * later: at most a thump spoiled the attack. False when one was a string's or still sounds, or when there is no sound to compare.
  */
 export function onlyThumped(struck, ring, { voicing }, suspects = []) {
     const { seg, fs, tuneCents } = struck;
@@ -51,6 +54,8 @@ export function onlyThumped(struck, ring, { voicing }, suspects = []) {
         // A named note is never put down to another string's overtone: an F sharp on the high e of an E is where the B string's third one lies.
         if (!holds(named, [0], note) && (holds(voicing, OVERTONES, note) || (level < top - QUIET && !holds(named, OVERTONES.slice(1, 3), note))))
             continue;
+        if ((k * fs) / SIZE > THUMP_HZ && level >= top - QUIET)
+            return false;
         if (level - Math.max(...after.subarray(k - SLACK, k + SLACK + 1)) < FADED)
             return false;
     }
