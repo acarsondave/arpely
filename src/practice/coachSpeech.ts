@@ -66,9 +66,9 @@ export function useCoach(stage: Stage, plan: SessionPlan, run: Run, voiceOn: boo
   /** The take whose result was last on the screen, and whether a run short of the best has been reassured this session. */
   const shown = useRef<{ task: Task; take: Take } | null>(null);
   const reassured = useRef(false);
-  // Only a coached session stays on its results: any other goes straight on to the next drill, or ends.
+  // A drill opened on its own ends with its result, and the coach has no part in it.
   const sayResult = () => {
-    if (!shown.current || plan.mode !== 'coached') return;
+    if (!shown.current || plan.mode === 'task') return;
     const { task, take } = shown.current;
     const lines = resultLines(task.drill, take, { last: plan.tasks.at(-1)?.id === task.id, reassured: reassured.current });
     if (lines.includes('below_best')) reassured.current = true;

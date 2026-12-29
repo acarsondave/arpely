@@ -115,13 +115,14 @@ describe('useCoach', () => {
     view.unmount();
   });
 
-  it('says nothing at a result that a session leaves at once', () => {
+  it('says the result in a Quick session too, and never in a drill opened on its own', () => {
+    recorded.add('take_count-23');
     for (const mode of ['quick', 'task'] as const) {
       const view = mount(<Probe stage="task" mode={mode} />);
       shows(run, mode);
       view.unmount();
     }
-    expect(said()).toEqual([]);
+    expect(said()).toEqual(['say take_count-23']);
   });
 
   it('goes quiet when the mic gate, tuning or a drill starts, or the voice is turned off', () => {
