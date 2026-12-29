@@ -4,6 +4,7 @@ import { createGraph } from './graph';
 import { AudioInput, type AudioEnv, type InputState } from './input';
 import { MicLease } from './lease';
 import { scriptedEnv, type InputScript } from './scripted';
+import { lookForHeadphones } from './soundOut';
 import { micOn } from './speaker';
 import { onVisible } from './visible';
 
@@ -26,6 +27,12 @@ export let audioInput = new AudioInput(browserEnv);
 audioInput.subscribe(() => micOn(['starting', 'live'].includes(audioInput.getState().status)));
 /** The fixture's script while one runs, so a chord drill can hear its strums. */
 export let inputScript: InputScript | null = null;
+const findHeadphones = () => {
+  const mic = audioInput.getState();
+  if (mic.status === 'live') void lookForHeadphones(mic.device, devices.handheld);
+};
+audioInput.subscribe(findHeadphones);
+if (browserEnv.supported) devices.onChange(findHeadphones);
 void audioInput.checkPermission();
 
 /**

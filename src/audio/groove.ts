@@ -49,6 +49,7 @@ export class ClickEar {
   /** Clicks whose whole window has been heard. */
   clicks = 0;
   private readonly sampleRate: number;
+  private readonly doubt: boolean;
   private readonly window: number;
   private readonly kernel: Complex;
   private pending: { sample: number; samples: Float32Array }[] = [];
@@ -57,8 +58,10 @@ export class ClickEar {
   /** The lag that cleared HEARD_Z last time and how many evaluations in a row it has held. */
   private streak: { lag: number; n: number } | null = null;
 
-  constructor(sampleRate: number, beatSec: number) {
+  /** `doubt`: the sound goes to headphones, so nothing waits for this ear, and a find has to be surer from the first click. */
+  constructor(sampleRate: number, beatSec: number, doubt = false) {
     this.sampleRate = sampleRate;
+    this.doubt = doubt;
     // A window past the next click would catch that click too and find it a beat late.
     const window = Math.min(MAX_LATENCY_SEC, beatSec * 0.9);
     this.window = Math.floor((window * sampleRate) / DECIMATE) * DECIMATE;
@@ -82,7 +85,7 @@ export class ClickEar {
 
   /** True once the ear has heard enough clicks to say the mic can't hear them. */
   get deaf() {
-    return this.latency === null && this.clicks >= DEAF_AFTER;
+    return this.latency === null && (this.doubt || this.clicks >= DEAF_AFTER);
   }
 
   push(block: Float32Array, at: number) {
@@ -113,7 +116,7 @@ export class ClickEar {
    */
   private find(): number | null {
     const lags = this.heard[0]?.phase.re.length ?? 0;
-    const enough = this.clicks > DEAF_AFTER ? LATE_Z : HEARD_Z;
+    const enough = this.doubt || this.clicks > DEAF_AFTER ? LATE_Z : HEARD_Z;
     let best = 0;
     let at: number | null = null;
     for (let l = 0; l < lags; l++) {

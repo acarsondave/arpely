@@ -158,11 +158,10 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
   }
 
   const paused = phase === 'paused';
-  const deaf = clickOn && view.click === 'deaf';
-  const blocked = !clickOn || deaf;
+  const blocked = !clickOn;
   const waiting = !blocked && view.hits.length === 0;
   const fx = blocked ? 'listening' : view.fx;
-  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : deaf ? 'The microphone cannot hear the click.' : waiting ? 'Listening for the click.' : `${picks ? `${half} pick. ` : ''}${value} percent in time.`;
+  const sr = !micLive ? micSentence(mic) : paused ? 'Paused.' : !clickOn ? 'The click is off.' : waiting ? 'Listening for the click.' : `${picks ? `${half} pick. ` : ''}${value} percent in time.`;
   const newBest = best !== undefined && value > best;
   const dash = (
     <span aria-hidden className="num leading-[0.9] font-bold text-label3" style={{ fontSize: 'var(--count-drill)' }}>
@@ -184,7 +183,7 @@ export function StrumTiming({ task, coached, nextLabel, session, last, best, onS
       </div>
     </div>
   );
-  const fix = blocked && <ClickFix clickOn={clickOn} onTurnOn={metronome} onRetry={again} />;
+  const fix = blocked && <ClickFix onTurnOn={metronome} />;
   // A pick goes down on the odd clicks of the bar and up on the even ones.
   const Arrow = picks && view.at % 2 === 1 ? ArrowUp : ArrowDown;
   const arrow = (size: string, icon: number) => (

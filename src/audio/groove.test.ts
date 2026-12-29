@@ -44,6 +44,21 @@ describe('ClickEar', () => {
   });
 });
 
+describe('ClickEar in headphones', () => {
+  const doubting = (mic: Float32Array, beats: number) => {
+    const ear = new ClickEar(SR, BEAT, true);
+    expect(ear.deaf).toBe(true);
+    for (let k = 0; k < beats; k++) ear.expect(k * BEAT);
+    feed(mic, (b, at) => ear.push(b, at));
+    return ear.latency;
+  };
+
+  it('keeps nobody waiting, and still finds the click where the sound comes from a speaker after all', () => {
+    expect(doubting(take({ beats: 40, latency: 0.137, clickGain: 0.15, noiseGain: 0.0005, strums: (k) => ((k * 13) % 41) - 20 }), 40)).toBeCloseTo(0.137, 2);
+    expect(doubting(take({ beats: 40, latency: 0.08, clickGain: 0, noiseGain: 0.02, strums: (k) => ((k * 13) % 41) - 20 }), 40)).toBeNull();
+  });
+});
+
 describe('inTimePercent', () => {
   const tally = (offsets: (number | null)[]): TimingTally => {
     const t: TimingTally = { hits: new Map(), offsets: [] };
