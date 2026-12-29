@@ -3,6 +3,7 @@ import type { Near } from './nearStrum';
 import { CloseRun } from './closeRun';
 import { isPlayed } from './played';
 import { MIN_PLACEMENT_SEC, MIN_RISE } from './placement';
+import { Thumps } from './thumped';
 import type { RepGrade } from '../store/reps';
 import type { Matching } from '../store/prefTypes';
 
@@ -23,7 +24,7 @@ export const STALL_SEC = 3;
  * The opening is always a struck strum: a chord left ringing from before the start or an Again is re-checked as a sustain verdict and
  * must not count. After that a sustain accept may credit a change, since it is how a strum the onset detector missed gets heard (most of
  * the 7 Dec G/D changes), but never after a strum heard as another chord or as none: that is its decayed ring (a Dm strum's passes as D
- * once its F fades). A sustain never counts as wrong, and a clean drill counts struck strums only, so a held shape counts once.
+ * once its F fades), unless only its thump spoiled it (thumped.ts). A sustain never counts as wrong, and never counts in a clean drill.
  *
  * A strike of the chord asked for with a string out of place counts nothing ('almost'), with one exception: an extra open string
  * that only adds a chord tone (Dm with the open A) is a muting habit, not a wrong chord, so the FORGIVE_ON-th such strike in a row
@@ -49,6 +50,7 @@ export class ChordCounter {
   private rejected = false;
   private unansweredSince: number | null = null;
   private readonly close = new CloseRun();
+  private readonly thumps = new Thumps();
   /** The last hear() counted a strike that came close (FORGIVE_ON in a row). */
   forgave = false;
 
@@ -108,12 +110,14 @@ export class ChordCounter {
     this.answered = Math.max(this.answered, h.at);
     this.unansweredSince = null;
     this.forgave = false;
+    const thumped = this.thumps.hear(h);
     if (h.chord !== null && !isPlayed(h)) {
       // Its ring may still name the next chord, unless this strum or an earlier one was heard as another chord, or was too rough for strict.
       const where = this.place(h.chord);
       if (h.source === 'strike') this.rejected ||= where === 'next' ? this.tooRough(h.grade ?? 'clean') : where !== 'repeat';
       return 'ignored';
     }
+    if (thumped) this.rejected = false;
     if (h.source === 'sustain') return this.sustain(h.chord, h.grade ?? 'clean');
     // Before the chord is looked at: a swell names whatever the ring sounds like by then, so it is neither right nor wrong.
     // On strict the ring of a partial strum it turned down can swell and grade clean, so there it holds for changes too.
@@ -174,11 +178,7 @@ export class ChordCounter {
     return 'changed';
   }
 
-  /**
-   * A strum was heard (its onset) at stream time `now`. True once a strum has gone unanswered for
-   * STALL_SEC; the wait starts at the first strum with no verdict, so a quiet player never trips it and
-   * each new unanswered strum after a verdict re-arms it.
-   */
+  /** A strum's onset was heard by stream time `now`. True once one has gone unanswered for STALL_SEC; each verdict re-arms it. */
   stalled(lastOnset: number, now: number): boolean {
     if (lastOnset > this.answered && this.unansweredSince === null) this.unansweredSince = lastOnset;
     return this.unansweredSince !== null && now - this.unansweredSince >= STALL_SEC;

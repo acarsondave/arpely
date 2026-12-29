@@ -344,6 +344,8 @@
     "src/audio/tail.ts": 32,
     "src/audio/thump.test.ts": 15,
     "src/audio/thump.ts": 11,
+    "src/audio/thumped.test.ts": 39,
+    "src/audio/thumped.ts": 22,
     "src/audio/tones.ts": 40,
     "src/audio/track.fixture.ts": 42,
     "src/audio/trackName.test.ts": 41,
