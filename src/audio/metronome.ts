@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { audioInput, useInputState } from './browser';
 import type { ClickTone } from './click';
 import { playOnSpeaker, schedule } from './clickRun';
+import { wayToEar } from './headphonePair';
 
 /**
  * A drill's metronome: clicks booked ahead on the mic's own audio clock, so they land to the
@@ -30,7 +31,7 @@ export function useMetronome(on: boolean, bpm: number, beats: number, run: numbe
     const show = (b: number) => setBeat(b < 0 ? null : b);
     const graph = live ? audioInput.clock : null;
     if (!on || (!graph && !solo)) return;
-    const stop = graph ? schedule(graph, () => pace.current, tone, show) : playOnSpeaker(() => pace.current, tone, show, (stuck) => told(stuck));
+    const stop = graph ? schedule({ now: graph.now, click: graph.click, latency: () => wayToEar(graph) }, () => pace.current, tone, show) : playOnSpeaker(() => pace.current, tone, show, (stuck) => told(stuck));
     return () => {
       stop();
       setBeat(null);

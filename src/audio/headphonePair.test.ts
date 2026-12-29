@@ -9,7 +9,7 @@ let output = 'Old Buds (Bluetooth)';
 vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(list(output)), addEventListener: () => {} } });
 
 const { clickUnheard, lookForHeadphones } = await import('./soundOut');
-const { isNewPair, keepDelay, measuredDelay, pairInUse, pairsRead } = await import('./headphonePair');
+const { isNewPair, keepDelay, measuredDelay, pairInUse, pairsRead, roundTrip, wayToEar } = await import('./headphonePair');
 const wear = async (name: string) => {
   output = name;
   void lookForHeadphones(io.mic.device, false);
@@ -36,4 +36,17 @@ it('takes a speaker for no pair, until a drill can’t hear its own click', asyn
   expect([pairInUse(), isNewPair()]).toEqual(['|USB Mic', true]);
   clickUnheard(false);
   expect(pairInUse()).toBeNull();
+});
+
+it('times notes by the whole way round and shows the beat by the way out, once measured', async () => {
+  const graph = { latency: () => 0.02 };
+  io.mic = { status: 'live', device: 'Built-in Microphone' };
+  await wear('Speakers (Built-in)');
+  expect([roundTrip(graph), wayToEar(graph)]).toEqual([0.02, 0.02]);
+  await wear('Old Buds (Bluetooth)');
+  expect([roundTrip(graph), wayToEar(graph)]).toEqual([0.21, 0.21]);
+  // Through the headphones' own mic, about half of it is the way back.
+  io.mic = { status: 'live', device: 'AirPods Pro' };
+  await keepDelay(pairInUse() ?? '', 0.3);
+  expect([roundTrip(graph), wayToEar(graph)]).toEqual([0.3, 0.15]);
 });

@@ -5,6 +5,8 @@
 import { useSyncExternalStore } from 'react';
 import { getPref, setPref } from '../store/prefs';
 import { audioInput } from './browser';
+import { toTheEar } from './headphoneDelay';
+import { isHeadset } from './headset';
 import { headphones, headphonesRead, onHeadphones } from './soundOut';
 
 let delays: Record<string, number | null> = {};
@@ -22,13 +24,27 @@ const load = getPref('headphoneDelays').then(
 
 /** The key the pair in use is kept under; null on a speaker or with the mic off. */
 export function pairInUse(): string | null {
-  const mic = audioInput.getState();
   const name = headphones();
-  return name === null || mic.status !== 'live' ? null : `${name}|${mic.device}`;
+  if (name === null) return null;
+  const mic = audioInput.getState();
+  return mic.status === 'live' ? `${name}|${mic.device}` : null;
 }
 
 /** Seconds measured for the pair in use; null on a speaker, for a new pair, or a skipped one. */
 export const measuredDelay = () => delays[pairInUse() ?? ''] ?? null;
+
+type Told = { latency: () => number | null };
+
+/** Seconds from a click being booked to a note played on it reaching the mic: measured, or as the browser says. */
+export const roundTrip = (graph: Told) => measuredDelay() ?? graph.latency();
+
+/** Seconds from a click being booked to the player hearing it, for what the screen shows and when a click has to leave. */
+export function wayToEar(graph: Told): number | null {
+  const all = measuredDelay();
+  if (all === null) return graph.latency();
+  const mic = audioInput.getState();
+  return toTheEar(all, graph.latency(), mic.status === 'live' && isHeadset(mic.device));
+}
 
 /** Whether headphones are in use that were neither measured nor skipped. */
 export const isNewPair = () => {
