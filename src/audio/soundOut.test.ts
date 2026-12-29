@@ -1,0 +1,29 @@
+import { expect, it } from 'vitest';
+import { headphonesOf } from './soundOut';
+
+const input = (...labels: string[]) => labels.map((label) => ({ kind: 'audioinput' as const, deviceId: label === 'Default' ? 'default' : label, label }));
+/** Chrome's list of outputs: the one in use under "default", then each by itself. */
+const outputs = (inUse: string, ...rest: string[]) => [{ kind: 'audiooutput' as const, deviceId: 'default', label: `Default - ${inUse}` }, ...[inUse, ...rest].map((label) => ({ kind: 'audiooutput' as const, deviceId: label, label }))];
+
+it.each(['AirPods Pro (Bluetooth)', 'WH-1000XM4 (Bluetooth)', 'External Headphones (Built-in)', 'Headphones (Realtek(R) Audio)', 'Headset (Jabra Evolve2 Hands-Free)', 'USB Headset (046d:0a8f)'])('knows a computer’s sound goes to %s', (name) => {
+  expect(headphonesOf([...input('MacBook Pro Microphone (Built-in)'), ...outputs(name, 'MacBook Pro Speakers (Built-in)')], 'MacBook Pro Microphone (Built-in)', false)).toBe(name);
+});
+
+it('takes a speaker for a speaker, with headphones connected but not in use too', () => {
+  for (const name of ['MacBook Pro Speakers (Built-in)', 'Speakers (Realtek(R) Audio)', 'LG Monitor (HDMI)']) expect(headphonesOf([...input('AirPods Pro (Bluetooth)'), ...outputs(name, 'AirPods Pro (Bluetooth)')], 'MacBook Pro Microphone (Built-in)', false)).toBeNull();
+});
+
+it('says nothing where the browser names no output, or not the one in use', () => {
+  expect(headphonesOf(input('MacBook Pro Microphone', 'AirPods Pro'), 'MacBook Pro Microphone', false)).toBeNull();
+  expect(headphonesOf([{ kind: 'audiooutput', deviceId: 'a1', label: 'AirPods Pro' }, { kind: 'audiooutput', deviceId: 'b2', label: 'Built-in Output' }], '', false)).toBeNull();
+  expect(headphonesOf([{ kind: 'audiooutput', deviceId: 'default', label: '' }], '', false)).toBeNull();
+});
+
+it('goes by the microphone on a phone', () => {
+  expect(headphonesOf(input('iPhone Microphone', 'AirPods Pro'), 'AirPods Pro', true)).toBe('AirPods Pro');
+  expect(headphonesOf(input('iPhone Microphone', 'Headset Microphone'), 'Headset Microphone', true)).toBe('Headset Microphone');
+  for (const list of [['iPhone Microphone'], ['iPhone Microphone', 'AirPods Pro']]) expect(headphonesOf(input(...list), 'iPhone Microphone', true)).toBeNull();
+  // Android's default has no name to go by, but the list has.
+  expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'), 'Default', true)).toBe('Bluetooth headset');
+  expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece'), 'Default', true)).toBeNull();
+});

@@ -21,7 +21,7 @@ const SLOT_SEC = 0.03;
 /** What a delay is taken to be, for that question only, when the browser gives none. */
 const USUAL_SEC = 0.03;
 /** Strums it takes, and how many of them must land in time at one delay. */
-const LEAST = 12;
+export const LEAST = 12;
 const STEADY = 0.7;
 /** Only the latest strums are asked, so a rough start ages out. */
 const LATEST = 32;
