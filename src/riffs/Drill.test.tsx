@@ -15,6 +15,9 @@ vi.mock('../audio/browser', () => ({
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => undefined }),
 }));
+const pair = vi.hoisted(() => ({ isNew: false }));
+vi.mock('../audio/headphonePair', () => ({ useNewPair: () => pair.isNew, roundTrip: () => 0, wayToEar: () => 0 }));
+vi.mock('../app/HeadphoneSheet', () => ({ HeadphoneSheet: ({ onClose }: { onClose: () => void }) => <button onClick={() => ((pair.isNew = false), onClose())}>Measured</button> }));
 vi.mock('../audio/notes', () => ({ useHeardNotes: (on: boolean, onNote: NonNullable<typeof drill.hear>) => { drill.hear = on ? onNote : undefined; return () => drill.heardTo; } }));
 const saves = vi.hoisted((): (number | undefined)[] => []);
 vi.mock('./mine', () => ({ saveRiff: (r: UserRiff) => Promise.resolve(void saves.push(r.clean)) }));
@@ -242,4 +245,15 @@ it('says to wait only while there is a count: a speed-up carries straight on', (
     until(drill.t + 0.025);
     expect(view.el.textContent).not.toContain('Wait for the count');
   }
+});
+
+it('measures new headphones first: nothing runs until then, and the riff starts from its count-in after', () => {
+  pair.isNew = true;
+  view = mount(<RiffDrill riff={riff} />);
+  press('Start');
+  until(drill.t + 10);
+  expect(drill.hear).toBeUndefined();
+  const first = begin('Measured');
+  play(64, first);
+  expect(shown()).toContain('heard');
 });

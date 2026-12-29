@@ -14,8 +14,11 @@ const LOUDER = 'Turn the volume up and hold the side that plays right against th
 
 export type HeadphoneCheckState = { state: 'listening' | 'heard' | 'unheard'; clicks: number; note: string | null; again: () => void; skip: () => void };
 
-/** Measures the pair in use while mounted, from the start again when the pair changes. */
-export function useHeadphoneCheck(onSkipped: () => void): HeadphoneCheckState {
+/** How long the tick shows before the player is sent on. */
+const SHOWN_MS = 1200;
+
+/** Measures the pair in use while mounted, from the start again when the pair changes. `onDone`: skipped, or measured and seen to be. */
+export function useHeadphoneCheck(onDone: () => void): HeadphoneCheckState {
   const pair = usePairInUse();
   const [turn, setTurn] = useState(0);
   const key = `${pair}|${turn}`;
@@ -27,6 +30,13 @@ export function useHeadphoneCheck(onSkipped: () => void): HeadphoneCheckState {
     if (pair !== null) keepDelay(pair, delay).catch((err: unknown) => setNote(storageSentence(err, 'This check')));
   };
   const found = useEffectEvent(keep);
+  const goOn = useEffectEvent(onDone);
+  const heard = now.state === 'heard';
+  useEffect(() => {
+    if (!heard) return;
+    const id = setTimeout(goOn, SHOWN_MS);
+    return () => clearTimeout(id);
+  }, [heard]);
   useEffect(() => {
     const graph = audioInput.clock;
     if (pair === null || !graph) return;
@@ -44,7 +54,7 @@ export function useHeadphoneCheck(onSkipped: () => void): HeadphoneCheckState {
     again: () => setTurn((n) => n + 1),
     skip: () => {
       keep(null);
-      onSkipped();
+      onDone();
     },
   };
 }

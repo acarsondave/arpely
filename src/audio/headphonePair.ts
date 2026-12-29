@@ -10,17 +10,21 @@ import { isHeadset } from './headset';
 import { headphones, headphonesRead, onHeadphones } from './soundOut';
 
 let delays: Record<string, number | null> = {};
+/** Until the kept ones are read, no pair can be told to be new. */
+let known = false;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 
 const load = getPref('headphoneDelays').then(
   (kept) => {
     delays = { ...kept, ...delays };
-    tell();
   },
   // Unread, every pair counts as new: the check is offered again.
   (err: unknown) => console.warn('The headphones’ delays could not be read.', err),
-);
+).then(() => {
+  known = true;
+  tell();
+});
 
 /** The key the pair in use is kept under; null on a speaker or with the mic off. */
 export function pairInUse(): string | null {
@@ -49,7 +53,7 @@ export function wayToEar(graph: Told): number | null {
 /** Whether headphones are in use that were neither measured nor skipped. */
 export const isNewPair = () => {
   const pair = pairInUse();
-  return pair !== null && delays[pair] === undefined;
+  return known && pair !== null && delays[pair] === undefined;
 };
 
 /** Done once the devices and the kept delays have been read, so isNewPair can be trusted. */

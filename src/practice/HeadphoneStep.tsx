@@ -1,22 +1,12 @@
-import { useEffect, useEffectEvent } from 'react';
 import { HeadphonePicture, useHeadphoneCheck } from '../app/HeadphoneCheck';
 import { useShortcuts } from '../app/shortcuts';
 import { ArrowCounterClockwise } from '../ui/icons';
 import { Act, Actions, Page, ResultTop } from './frame';
 
-/** How long the tick shows before the drill goes on by itself. */
-const SHOWN_MS = 1200;
-
 /** Before the first drill scored on the click in new headphones: a few seconds to measure them, once. */
 export function HeadphoneStep({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const check = useHeadphoneCheck(onDone);
   const { state, again, skip } = check;
-  const goOn = useEffectEvent(onDone);
-  useEffect(() => {
-    if (state !== 'heard') return;
-    const id = setTimeout(goOn, SHOWN_MS);
-    return () => clearTimeout(id);
-  }, [state]);
   useShortcuts({ Escape: onClose, s: state === 'heard' ? undefined : skip, Enter: state === 'unheard' ? again : state === 'heard' ? onDone : undefined });
   return (
     <Page>
