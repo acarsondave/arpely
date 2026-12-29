@@ -5,7 +5,7 @@ import { COUNT_STEP_MS, SAY_MS, skippedTalk } from './intro';
 
 /** The count is booked this long before its first beat: a busy page then can't make a word late. */
 const BOOK_MS = 400;
-/** How long the count waits for a drill's tempo that is slow to read, looking again every HOLD_MS. */
+/** How long the count waits for a drill's tempo that is slow to read, moving its beats on by HOLD_MS at a time. */
 const STEP_WAIT_MS = 1000;
 const HOLD_MS = 50;
 /** The drill opens this long before the beat after the last word, so its first click is ready to land on it. */
@@ -35,8 +35,8 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
   const startedAt = useRef(0);
   const talkMs = useRef(SAY_MS);
   const stepMs = useRef(COUNT_STEP_MS);
-  /** How much longer the count may wait for the drill's tempo, in ms: 0 once it is read. */
-  const patience = useRef(0);
+  /** Until when the count may wait for the drill's tempo: Infinity before it has had to, 0 once the tempo is read. */
+  const holdUntil = useRef(0);
   const booked = useRef(false);
   const spoken = useRef(false);
 
@@ -60,38 +60,43 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     loadCount();
     booked.current = spoken.current = false;
     stepMs.current = COUNT_STEP_MS;
-    patience.current = STEP_WAIT_MS;
+    holdUntil.current = Infinity;
     talkMs.current = talk ? talk(skipped, late) || SAY_MS : COUNT_STEP_MS;
     step().then(
       (ms) => {
         if (startedAt.current !== at) return;
-        patience.current = 0;
+        holdUntil.current = 0;
         // Once the words are booked, the beats keep the step they were booked at.
         if (!booked.current) stepMs.current = ms;
       },
       (err: unknown) => {
-        if (startedAt.current === at) patience.current = 0;
+        if (startedAt.current === at) holdUntil.current = 0;
         console.warn("The count could not read the drill's tempo, so it keeps its own.", err);
       },
     );
   });
-  const book = useEffectEvent((inMs: number) => {
-    if (!clear || booked.current) return;
-    if (patience.current > 0) {
-      patience.current -= HOLD_MS;
-      talkMs.current += HOLD_MS;
+  /** Books the words for a first beat in `inMs`. True when that beat has moved instead: it is timed again. */
+  const book = useEffectEvent((inMs: number): boolean => {
+    if (!clear || booked.current) return false;
+    const now = Date.now();
+    holdUntil.current = Math.min(holdUntil.current, now + STEP_WAIT_MS);
+    if (now < holdUntil.current) {
+      talkMs.current = Math.max(talkMs.current, now - startedAt.current + BOOK_MS) + HOLD_MS;
       setRetimed((n) => n + 1);
-      return;
+      return true;
     }
     booked.current = true;
     const wait = sayCount(inMs, stepMs.current);
     spoken.current = wait !== null;
-    if (!wait) return;
+    if (!wait) return false;
     talkMs.current += wait;
     setRetimed((n) => n + 1);
+    return true;
   });
   const beat = useEffectEvent(() => {
     if (count === 0 && !clear) onBlocked();
+    // A page that stalled can get here with the words not booked: they go first, or the lights would count alone.
+    else if (count === 0 && book(0)) return;
     else if (count >= 3) {
       countInto(startedAt.current + talkMs.current + 3 * stepMs.current, spoken.current);
       onStart();

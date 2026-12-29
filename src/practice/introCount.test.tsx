@@ -94,6 +94,26 @@ it.each([300, 700, 1200])('waits for a tempo that takes %i ms to read, with noth
   expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
 });
 
+it.each([350, 700])('never lights the count without its words when the page stalls %i ms while the tempo is read', async (stall) => {
+  show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(500), 900)) });
+  await wait(250);
+  // Every timer due in the stall fires before anything renders.
+  await act(async () => void vi.advanceTimersByTime(stall));
+  await wait(6000);
+  expect(booked).toHaveLength(1);
+  const [{ first, step }] = booked as [{ first: number; step: number }];
+  expect([step, into.spoken]).toEqual([500, true]);
+  lit.forEach((at, i) => expect(Math.abs(at - (first + i * step))).toBeLessThanOrEqual(10));
+  expect(Math.abs(into.at - (first + 3 * step))).toBeLessThanOrEqual(10);
+});
+
+it('counts at its own pace when the tempo is never read', async () => {
+  show({ talks: false, step: () => new Promise(() => undefined) });
+  await wait(6000);
+  expect(booked).toHaveLength(1);
+  expect(lit).toHaveLength(3);
+});
+
 it('keeps words and beats together when the tempo is read too late to use', async () => {
   show({ talks: false, step: () => new Promise((r) => setTimeout(() => r(300), 1700)) });
   await wait(6000);

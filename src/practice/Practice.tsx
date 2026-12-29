@@ -127,8 +127,10 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
-  const scalesPref = useScalesPref(stage);
-  const spiderPref = useSpiderPref(stage);
+  // Read again for each task, but never as its drill opens: a setup synced just then would change it as it runs.
+  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'task' ? 'intro' : stage}`;
+  const scalesPref = useScalesPref(readAt);
+  const spiderPref = useSpiderPref(readAt);
   const voiceOn = coachVoice.use();
   const voiceSettled = useVoiceSettled();
   useEffect(() => {
