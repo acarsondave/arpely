@@ -37,6 +37,8 @@ import { leaveAfterTake, singleClose } from './leaving';
 import { useLibraryWait } from './libraryWait';
 import { TuneCheck } from './TuneCheck';
 import { TUNES } from './tuneCheck';
+import { HeadphoneStep } from './HeadphoneStep';
+import { isNewPair, pairsRead, useNewPair } from '../audio/headphonePair';
 import { Timed } from './Timed';
 import { EarPath } from './EarPath';
 import { Scales, SCALES_UNIT } from './Scales';
@@ -62,7 +64,10 @@ import { tick } from './autoNext';
  */
 const LISTENS: ReadonlySet<DrillKind> = new Set(['changes', 'trainer', 'rotation', 'reinforce', 'timing', 'pattern', 'picking', 'finder', 'playback', 'scales', 'spider']);
 
-type Stage = 'resume' | 'intro' | 'gate' | 'tune' | 'task' | 'rest' | 'summary';
+/** Drills scored against the click: new headphones are measured before the first of them. */
+const ON_CLICK: ReadonlySet<DrillKind> = new Set(['timing', 'pattern', 'picking']);
+
+type Stage = 'resume' | 'intro' | 'gate' | 'tune' | 'headphones' | 'task' | 'rest' | 'summary';
 
 /** The practice route: the session Today handed over, task by task. */
 export function Practice() {
@@ -129,7 +134,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
   // Read again for each task, but never as its drill opens: a setup synced just then would change it as it runs.
-  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'task' ? 'intro' : stage}`;
+  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'headphones' || stage === 'task' ? 'intro' : stage}`;
   const scalesPref = useScalesPref(readAt);
   const spiderPref = useSpiderPref(readAt);
   const voiceOn = coachVoice.use();
@@ -170,7 +175,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const lib = useLibrary();
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
-  const coach = useCoach(stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello);
+  const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello);
   const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
   // summary's streak counts its days. Read once only: a ready library already hears other tabs' writes.
@@ -197,7 +202,8 @@ function Session({ plan }: { plan: SessionPlan }) {
   // The count runs straight into the drill, so a permission or a tuning check still to come goes before it.
   const micLive = mic.status === 'live';
   const passed = !!task && task.id === gated;
-  const clear = !listens || passed || (micLive && (tuneChecked || !TUNES.has(task.drill)));
+  const newPair = useNewPair();
+  const clear = !listens || passed || (micLive && (tuneChecked || !TUNES.has(task.drill)) && !(newPair && ON_CLICK.has(task.drill)));
   // A setup picked for this session is saved as the last one too, and that one hears of a click switched in the drill.
   const scales = plan.scales ? { ...asScaleConfig(plan.scales), ...(scalesPref && { click: scalesPref.click }) } : scalesPref;
   const spider = plan.spider ? { ...asSpiderConfig(plan.spider), ...(spiderPref && { click: spiderPref.click }) } : spiderPref;
@@ -388,6 +394,7 @@ function Session({ plan }: { plan: SessionPlan }) {
         onContinue={() => {
           setByEar(micLive);
           if (micLive && !tuneChecked && TUNES.has(task.drill)) setStage('tune');
+          else if (micLive && ON_CLICK.has(task.drill)) void pairsRead().then(() => mounted.get() && (isNewPair() ? setStage('headphones') : enter()));
           else enter();
         }}
         onClose={exit}
@@ -396,6 +403,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   }
   // Tune now keeps a filmed take, then opens the tuner; its Back to drill returns here and the check runs again.
   if (stage === 'tune') return <TuneCheck key={task.id} onStart={() => (setTuneChecked(true), enter())} onTune={() => leave(() => navigate(ROUTES.tuner.path, { state: { practice: true } }))} onClose={exit} />;
+  if (stage === 'headphones') return <HeadphoneStep key={task.id} onDone={enter} onClose={exit} />;
   if (waits) return <DrillLoading title={task.title} onClose={end} />;
   const session: SessionBar | undefined = coached
     ? {

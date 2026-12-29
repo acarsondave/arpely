@@ -3,6 +3,7 @@
 import { useInputLevel, useInputState } from '../audio/browser';
 import { useHearing } from '../audio/hearing';
 import { MicControl } from '../app/mic';
+import { Headphones } from './Headphones';
 import { LiveMeter } from '../ui/feedback';
 import { MicrophoneSlash } from '../ui/icons';
 import { InfoTip } from '../ui/InfoTip';
@@ -36,8 +37,11 @@ function Live() {
 export function Mic() {
   const desk = useDesktop();
   const control = (
-    <div className="rounded-card bg-cell p-4 card-edge">
-      <MicControl picker />
+    <div>
+      <div className="rounded-card bg-cell p-4 card-edge">
+        <MicControl picker />
+      </div>
+      <Headphones />
     </div>
   );
   if (!desk) return control;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput } from './browser';
 import { firstClick, wasSpoken } from './countedIn';
+import { roundTrip, wayToEar } from './headphonePair';
 
 /** How far ahead clicks are booked on the context clock: covers a timer that fires late. */
 const LOOKAHEAD_SEC = 0.12;
@@ -32,7 +33,8 @@ export type RiffTempo = {
  * `lap`, the passes over the span since it started. A new `run` restarts it with a fresh count even when nothing else
  * changed (Again); until it has, the reading is still the last run's, and `run` says so. `start` goes up each time the
  * playhead goes back to the span's start, whatever sent it there. `exact(t)` is the playhead at context time `t` (default
- * now), unrounded, in slots since the span's first and on over the laps. `stalled`: the audio clock has stopped, as an
+ * now), unrounded, in slots since the span's first and on over the laps, for a note the mic heard at `t`: on headphones
+ * that was measured, the way back through the mic counts too. `stalled`: the audio clock has stopped, as an
  * overloaded or unplugged output makes it, and the playhead with it. Null while off or the mic isn't live.
  */
 export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos: number; lap: number; run: number; start: number; stalled: boolean; exact: (t?: number) => number } | null {
@@ -74,7 +76,7 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
       const a = before && t < anchor.t ? before : anchor;
       return (a.k - countIn) * clickEvery + (t - a.t) / a.slot;
     };
-    exact.current = (t = graph.now()) => slotsAt(t - (graph.latency() ?? 0));
+    exact.current = (t = graph.now()) => slotsAt(t - (roundTrip(graph) ?? 0));
     let booked = 0;
     /** The first click is booked well ahead, so leaving before it takes it back. */
     let first = { at: 0, stop: (): void => undefined };
@@ -100,7 +102,7 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
         }
         booked++;
       }
-      const heard = slotsAt(now - (graph.latency() ?? 0));
+      const heard = slotsAt(now - (wayToEar(graph) ?? 0));
       const lap = heard < 0 ? 0 : Math.floor(heard / len);
       const pos = heard < 0 ? heard : from + (heard - lap * len);
       const q = { pos: Math.floor(pos * GRAIN) / GRAIN, lap, run, start };

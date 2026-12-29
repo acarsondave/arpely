@@ -14,6 +14,9 @@ vi.mock('./browser', () => ({
   },
 }));
 
+const way = vi.hoisted(() => ({ round: 0, out: 0 }));
+vi.mock('./headphonePair', () => ({ roundTrip: () => way.round, wayToEar: () => way.out }));
+
 const seen: ({ pos: number; stalled: boolean; exact: (t?: number) => number } | null)[] = [];
 let mounted: ReturnType<typeof mount> | null = null;
 function Probe({ tempo }: { tempo: RiffTempo }) {
@@ -37,12 +40,24 @@ beforeEach(() => {
   clock.clicks = [];
 });
 afterEach(() => {
+  Object.assign(way, { round: 0, out: 0 });
   mounted?.unmount();
   mounted = null;
   vi.useRealTimers();
 });
 
 describe('useRiffClock', () => {
+  it('in measured headphones places a note by the way round, and the playhead by the way to the ear', () => {
+    Object.assign(way, { round: 0.3, out: 0.15 });
+    mounted = mount(<Probe tempo={at(60, true)} />);
+    play(8);
+    const first = clock.clicks[4] ?? NaN; // The span starts after four clicks of count-in, half a second a slot.
+    const now = seen.at(-1);
+    expect(now?.exact(first + 0.3)).toBeCloseTo(0, 5);
+    expect(now?.exact(first + 1.3)).toBeCloseTo(2, 5);
+    expect(Math.abs((now?.pos ?? NaN) - (clock.t - 0.15 - first) / 0.5)).toBeLessThan(0.3);
+  });
+
   it('keepPhase retunes the running click from its next beat: no new count-in, no gap or double', () => {
     mounted = mount(<Probe tempo={at(60, true)} />);
     play(6);

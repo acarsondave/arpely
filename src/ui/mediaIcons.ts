@@ -7,6 +7,7 @@ import {
   EarIcon,
   Film01Icon,
   GuitarIcon,
+  HeadphonesIcon,
   MusicNote01Icon,
   MusicNote03Icon,
   MusicNote04Icon,
@@ -17,6 +18,7 @@ import {
 } from '@hugeicons/core-free-icons';
 import { icon } from './Icon';
 
+export const Headphones = /*#__PURE__*/ icon(HeadphonesIcon, 'Headphones');
 export const MusicNote = /*#__PURE__*/ icon(MusicNote01Icon, 'MusicNote');
 export const MusicNoteSimple = /*#__PURE__*/ icon(MusicNote04Icon, 'MusicNoteSimple');
 export const MusicNotes = /*#__PURE__*/ icon(MusicNote03Icon, 'MusicNotes');

@@ -4,13 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount } from '../app/testDom';
 import { schedule } from './clickRun';
 import { countInto } from './countedIn';
+import { useMetronome } from './metronome';
 import { useRiffClock } from './riffClock';
 import { newGrid, runGrid, type Graph } from './strumGrid';
 
 const START = 1_000_000;
 const clicks: number[] = [];
 const io = vi.hoisted(() => ({ clock: null as unknown }));
-vi.mock('./browser', () => ({ audioInput: { get clock() { return io.clock; } } }));
+vi.mock('./browser', () => ({ useInputState: () => ({ status: 'live' }), audioInput: { get clock() { return io.clock; } } }));
+const way = vi.hoisted(() => ({ measured: null as number | null }));
+vi.mock('./headphonePair', () => {
+  const of = (graph: { latency: () => number | null }) => way.measured ?? graph.latency();
+  return { roundTrip: of, wayToEar: of };
+});
 
 /** A clock whose speaker is `late` seconds behind; `clicks` gets when each is heard, in ms from the start. */
 const clockOf = (late: number, t0 = performance.now()) =>
@@ -79,4 +85,19 @@ it('spider: leaving before the first click takes it back', () => {
   vi.advanceTimersByTime(100);
   stop?.();
   expect(clicks).toEqual([]);
+});
+
+function Drill() {
+  useMetronome(true, 60, 4, 0);
+  return null;
+}
+it.each([['metronome', <Drill key="m" />], ['spider', <Spider key="s" />]])('%s: in headphones measured 0.3 s late the first click still follows the spoken count, which leaves by the browser’s figure', (_, screen) => {
+  way.measured = 0.3;
+  countInto(START + 310, true);
+  io.clock = clockOf(0.02);
+  const view = mount(screen);
+  act(() => void vi.advanceTimersByTime(1000));
+  view.unmount();
+  way.measured = null;
+  expect(clicks[0]).toBe(310);
 });
