@@ -1,21 +1,9 @@
 /* Microphone, with headphones on: the pair in use and the way to measure it again. */
 import { useState } from 'react';
-import { HeadphonePicture, useHeadphoneCheck } from '../app/HeadphoneCheck';
+import { HeadphoneSheet } from '../app/HeadphoneSheet';
 import { useMeasuredDelay, usePairInUse } from '../audio/headphonePair';
 import { Button } from '../ui/Button';
 import { Headphones as Icon } from '../ui/icons';
-import { Overlay } from '../ui/parts';
-
-function CheckOverlay({ onClose }: { onClose: () => void }) {
-  const check = useHeadphoneCheck(onClose);
-  return (
-    <Overlay open bare title="Headphones" onClose={onClose} footer={check.state === 'unheard' ? <Button onClick={check.again}>Try again</Button> : <Button kind={check.state === 'heard' ? undefined : 'tonal'} onClick={onClose}>{check.state === 'heard' ? 'Done' : 'Cancel'}</Button>}>
-      <div className="px-8 pt-10 pb-8">
-        <HeadphonePicture check={check} />
-      </div>
-    </Overlay>
-  );
-}
 
 export function Headphones() {
   const pair = usePairInUse();
@@ -30,7 +18,7 @@ export function Headphones() {
         <span className="num text-footnote text-label2">{delay === null ? 'Not checked' : `${Math.round(delay * 1000)} ms late`}</span>
       </p>
       <Button kind="tonal" onClick={() => setOpen(true)}>{delay === null ? 'Check' : 'Check again'}</Button>
-      {open && <CheckOverlay onClose={() => setOpen(false)} />}
+      {open && <HeadphoneSheet onClose={() => setOpen(false)} />}
     </div>
   );
 }

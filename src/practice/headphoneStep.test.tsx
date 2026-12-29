@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { HeadphoneSheet } from '../app/HeadphoneSheet';
 import { mount } from '../app/testDom';
 import { HeadphoneStep } from './HeadphoneStep';
 
@@ -15,6 +16,7 @@ vi.mock('../audio/hearDelay', () => ({
   },
 }));
 vi.mock('../audio/headphonePair', () => ({ usePairInUse: () => io.pair, isNewPair: () => io.isNew, keepDelay: io.kept }));
+vi.mock('../ui/exit', () => ({ ExitGhost: () => null }));
 vi.mock('../app/shortcuts', () => ({ useShortcuts: () => undefined }));
 
 const done = vi.fn();
@@ -71,4 +73,14 @@ it('stays to say that the delay could not be saved', async () => {
   act(() => void vi.advanceTimersByTime(5000));
   expect(said()).toMatch(/^All set\. .*check/);
   expect(done).not.toHaveBeenCalled();
+});
+
+it('offers the way on over a riff as well when it hears nothing', () => {
+  const sheet = mount(<HeadphoneSheet once onClose={done} />);
+  act(() => io.on?.done(null));
+  const named = () => [...document.querySelectorAll('[role="dialog"] button')];
+  expect(named().map((b) => b.textContent)).toEqual(expect.arrayContaining(['Skip', 'Try again']));
+  act(() => (named().find((b) => b.textContent === 'Skip') as HTMLButtonElement).click());
+  expect(done).toHaveBeenCalledOnce();
+  sheet.unmount();
 });
