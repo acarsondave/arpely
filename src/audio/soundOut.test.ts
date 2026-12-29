@@ -22,7 +22,7 @@ it('says nothing where the browser names no output, or not the one in use', () =
 it('goes by the microphone on a phone', () => {
   expect(headphonesOf(input('iPhone Microphone', 'AirPods Pro'), 'AirPods Pro', true)).toBe('AirPods Pro');
   expect(headphonesOf(input('iPhone Microphone', 'Headset Microphone'), 'Headset Microphone', true)).toBe('Headset Microphone');
-  expect(headphonesOf(input('iPhone Microphone'), 'iPhone Microphone', true)).toBeNull();
+  for (const list of [['iPhone Microphone'], ['iPhone Microphone', 'AirPods Pro']]) expect(headphonesOf(input(...list), 'iPhone Microphone', true)).toBeNull();
   // Android's default has no name to go by, but the list has.
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece', 'Bluetooth headset'), 'Default', true)).toBe('Bluetooth headset');
   expect(headphonesOf(input('Default', 'Speakerphone', 'Headset earpiece'), 'Default', true)).toBeNull();

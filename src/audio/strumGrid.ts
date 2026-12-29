@@ -27,7 +27,7 @@ export type Grid = { key: string; ears: { click: ClickEar; strum: StrumEar } | n
 
 export const newGrid = (key: string): Grid => ({ key, ears: null, start: 0, booked: 0, raw: [], latency: null, told: null });
 
-/** What the strums of the last take said, for the next one to start with: its lights would be early until the ear gives up again. Other headphones, or a click the mic hears, end it. */
+/** What the strums of the last take said, for the next one to start with: its lights would be early until its own strums can tell. Other headphones, or a click the mic hears, end it. */
 let lastTold: number | null = null;
 globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => void (lastTold = null));
 
@@ -51,8 +51,9 @@ function standing({ t, stretch }: Raw, latency: number, { beat, perClick }: Metr
  * and hands each strum, latency taken off, to `strum`. Until the ear has heard the click the browser's own
  * latency stands in, or the strums' own once the ear gives up (headphones); with neither, strums wait unscored.
  * Whenever the latency in use changes, `replace` gets the whole take placed again, so one take never mixes two
- * latencies. In headphones nothing waits for the ear: the take starts on the last one's delay or the browser's. `tick` runs every scheduler wake with the context time, the latency in use, the click's state and
- * the quiet time since the last wake. Returns the stop.
+ * latencies. In headphones nothing waits for the ear: the take starts on the last one's delay or the browser's.
+ * `tick` runs every scheduler wake with the context time, the latency in use, the click's state and the quiet time
+ * since the last wake. Returns the stop.
  */
 export function runGrid(
   graph: Graph,
@@ -112,7 +113,8 @@ export function runGrid(
     if (ears.click.deaf && grid.told === null && grid.raw.length !== asked) {
       asked = grid.raw.length;
       grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency());
-      lastTold = grid.told;
+      // A few strums can't say yet, and the last take's delay holds until they can.
+      if (asked >= LEAST) lastTold = grid.told;
     }
     const now = latency();
     // outputLatency can drift by fractions of a ms; only a real change places the take again.

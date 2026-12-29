@@ -14,8 +14,9 @@ const ON_HEAD = /head(phone|set(?! earpiece))|ear(phone|bud|pod)/i;
 export function headphonesOf(list: readonly Device[], mic: string, handheld: boolean): string | null {
   if (handheld) {
     const others = list.filter((d) => d.kind === 'audioinput' && !isAlias(d) && d.label && !isOwn(d.label, true)).map((d) => d.label);
-    const name = others.includes(mic) ? mic : others.find((label) => isHeadset(label) || ON_HEAD.test(label));
-    return name ?? null;
+    if (isOwn(mic, true)) return null;
+    // Android's default follows the headphones without naming them.
+    return (others.includes(mic) ? mic : others.find((label) => isHeadset(label) || ON_HEAD.test(label))) ?? null;
   }
   const inUse = list.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default')?.label.replace(/^.*? - (?=.)/, '');
   return inUse && (isHeadset(inUse) || ON_HEAD.test(inUse)) ? inUse : null;

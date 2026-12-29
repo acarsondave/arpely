@@ -43,6 +43,8 @@ function play(grid: Grid, heard: number[], perClick = 2, said: number | null = n
     to(played + 0.04);
     ear.strums = [played];
     mic.block(new Float32Array(512), 48000, now);
+    // The mic goes on after a strum, and that is when the strums so far are asked for the delay.
+    mic.block(new Float32Array(512), 48000, now + 0.01);
   };
   return { to, strum, stop };
 }
@@ -161,6 +163,8 @@ it('waits for nothing in headphones: the click counts from the first beat, and s
   for (let i = 1; i < 13; i++) take.strum(i, 0.15);
   take.to(now + 0.1);
   const lags: number[] = [];
-  play(newGrid('b'), [], 1, 0.02, [], lags, true);
-  expect(lags[0]).toBeCloseTo(0.2, 2);
+  const next = play(newGrid('b'), [], 1, 0.02, [], lags, true);
+  for (let i = 0; i < 11; i++) next.strum(i, 0.15);
+  next.to(now + 0.1);
+  expect([Math.min(...lags), Math.max(...lags)]).toEqual([expect.closeTo(0.2, 2), expect.closeTo(0.2, 2)]);
 });
