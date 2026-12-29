@@ -81,7 +81,8 @@ export type Take = { outcome: Outcome; score?: Score };
  */
 export function resultLines(drill: string, { outcome, score }: Take, { last, reassured }: { last: boolean; reassured: boolean }): string[] {
   const closing = last ? [] : ['task_done'];
-  if (outcome === 'skipped') return last ? [] : ['skip'];
+  // Ear training with nothing answered ends as skipped too, though nobody skipped it.
+  if (outcome === 'skipped') return last || drill === 'ear' ? [] : ['skip'];
   if (outcome === 'counted' || (outcome === 'done' && !score && TIMED.has(drill))) return closing;
   if (outcome !== 'done' || !score || !(Number(score.value) > 0)) return [];
   const count = countLine(drill, score);

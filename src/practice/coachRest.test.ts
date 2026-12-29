@@ -82,6 +82,7 @@ describe('the result of a run', () => {
   it('answers a skip, but not on the last task', () => {
     const skipped = (last: boolean) => resultLines('song', { outcome: 'skipped' }, { last, reassured: false });
     expect([skipped(false), skipped(true)]).toEqual([['skip'], []]);
+    expect(resultLines('ear', { outcome: 'skipped' }, { last: false, reassured: false })).toEqual([]);
   });
 
   it('keeps to the count for a voice without the newer lines', () => {
