@@ -21,6 +21,7 @@ vi.mock('../audio/browser', () => ({
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => app.did.push('mic') }),
 }));
+vi.mock('../audio/headphonePair', () => ({ useNewPair: () => false, roundTrip: () => 0, wayToEar: () => 0 }));
 vi.mock('../audio/notes', () => ({ useHeardNotes: () => () => 0 }));
 vi.mock('../app/utilities', () => ({ useCapo: () => 0 }));
 vi.mock('../app/guitarPitch', async (orig) => ({ ...(await orig<typeof import('../app/guitarPitch')>()), useGuitarPitch: () => ({ up: 0, refHz: 440 }) }));

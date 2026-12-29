@@ -11,8 +11,11 @@ const TICK_MS = 25;
 const STILL_MS = 1000;
 const PRESSES = ['pointerup', 'click', 'keydown'] as const;
 
-/** Books clicks on `graph` until the returned function is called; `show` is told the beat being heard, or -1. */
-export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void): () => void {
+/**
+ * Books clicks on `graph` until the returned function is called; `show` is told the beat being heard, or -1. `late` is how
+ * long a click takes to the ear. The first one still leaves by the browser's figure, as the spoken count before it did.
+ */
+export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: number }, tone: ClickTone, show: (beat: number) => void, late = () => graph.latency()): () => void {
   let next = firstClick(graph, 60 / pace().bpm) ?? graph.now() + LOOKAHEAD_SEC;
   let index = 0;
   let shown = -1;
@@ -26,7 +29,7 @@ export function schedule(graph: ClickClock, pace: () => { bpm: number; beats: nu
       index++;
       next += 60 / pace().bpm;
     }
-    const heard = now - (graph.latency() ?? 0);
+    const heard = now - (late() ?? 0);
     while (booked.length > 1 && (booked[1]?.at ?? Infinity) <= heard) booked.shift();
     const first = booked[0];
     const b = first && first.at <= heard ? first.beat : -1;

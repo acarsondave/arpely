@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CaretLeft, CaretRight, PencilSimple, Repeat, X } from '../ui/icons';
 import { useKeepAwake } from '../app/keepAwake';
 import { useInputState, useMicLease } from '../audio/browser';
+import { useNewPair } from '../audio/headphonePair';
 import { useHeardNotes } from '../audio/notes';
 import { useRiffClock } from '../audio/riffClock';
 import { APP_PATHS } from '../app/paths';
@@ -16,6 +17,7 @@ import { useDesktop, useLowPhone, useNarrowPhone, useTallDesk } from '../ui/medi
 import { useSidewaysPhone } from '../ui/orientation';
 import { Foot } from '../practice/drillFoot';
 import { GuitarTag } from '../app/GuitarTag';
+import { HeadphoneSheet } from '../app/HeadphoneSheet';
 import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { Cue, cueSentence, isQuiet, restartSound } from './Cue';
 import { Chip, Shell, Stats } from './drillParts';
@@ -97,7 +99,11 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const grain = grainOf(riff);
   const bpm = (p: number) => Math.round((riff.bpm * p) / 100 / beat);
   const live = input.status === 'live';
-  const running = phase === 'running' && live;
+  // A note's place depends on the headphones' delay, so a new pair is measured before the first pass.
+  const newPair = useNewPair();
+  const [checking, setChecking] = useState(false);
+  if (phase === 'running' && live && newPair && !checking) setChecking(true);
+  const running = phase === 'running' && live && !checking;
 
   const counts = counting && run.count ? countInFor(riff.bar, beat) : 0;
   const slotSec = 6000 / (riff.bpm * follow.speed);
@@ -295,6 +301,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   if (phase === 'done') {
     return <RiffResult riff={riff} sum={sum} slipped={tally.slipped} speed={follow.speed} last={pctOf(before.last)} best={pctOf(before.best)} onAgain={() => fresh(bar)} onLoop={fresh} onDone={leave} />;
   }
+  const sheet = checking && <HeadphoneSheet once onClose={() => setChecking(false)} />;
   const primary = <StartPause phase={phase} onClick={phase === 'idle' ? start : pause} desk={desk} />;
   const tempo = <TempoBlock pct={follow.speed} auto={auto} prev={prevSpeed} best={best} clean={follow.clean} bpm={bpm} big={desk} onStep={setSpeed} />;
 
@@ -323,6 +330,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
         <Foot above={sideways && toggleRow}>
           <div><HearProblem play={play} desk={desk} /><div className="mt-1 flex gap-2.5 sideways:mt-0">{primary}{againBtn}</div></div>
         </Foot>
+        {sheet}
       </Shell>
     );
   }
@@ -375,6 +383,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
           <Button kind="end" className="flex-1 shadow-[inset_0_0_0_1.5px_var(--end-edge)]" onClick={end}><X size={22} weight="bold" aria-hidden />End<Kbd>Esc</Kbd></Button>
         </div>
       </div></div>
+      {sheet}
     </Shell>
   );
 }
