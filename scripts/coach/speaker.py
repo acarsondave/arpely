@@ -18,7 +18,7 @@ changing a cut-off or the calm takes, touch the raw files to judge again and rer
   env -u VIRTUAL_ENV uv run --no-project --python 3.12 --with onnxruntime --with kaldi-native-fbank \
     --with huggingface-hub --with numpy python scripts/coach/speaker.py QA_DIR
 """
-import json, subprocess, sys
+import json, os, subprocess, sys
 from collections import defaultdict
 from pathlib import Path
 
