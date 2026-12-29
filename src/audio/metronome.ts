@@ -31,7 +31,7 @@ export function useMetronome(on: boolean, bpm: number, beats: number, run: numbe
     const show = (b: number) => setBeat(b < 0 ? null : b);
     const graph = live ? audioInput.clock : null;
     if (!on || (!graph && !solo)) return;
-    const stop = graph ? schedule({ now: graph.now, click: graph.click, latency: () => wayToEar(graph) }, () => pace.current, tone, show) : playOnSpeaker(() => pace.current, tone, show, (stuck) => told(stuck));
+    const stop = graph ? schedule(graph, () => pace.current, tone, show, () => wayToEar(graph)) : playOnSpeaker(() => pace.current, tone, show, (stuck) => told(stuck));
     return () => {
       stop();
       setBeat(null);

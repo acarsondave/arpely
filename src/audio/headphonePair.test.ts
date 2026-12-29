@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest';
 
-const io = vi.hoisted(() => ({ mic: { status: 'live', device: 'Built-in Microphone' }, kept: { 'Old Buds (Bluetooth)|Built-in Microphone': 0.21 } as Record<string, number | null>, saved: () => Promise.resolve() }));
+const io = vi.hoisted(() => ({ mic: { status: 'live', device: 'Built-in Microphone' }, kept: { 'Old Buds (Bluetooth)|Built-in Microphone': 0.21 } as Record<string, number | null>, saved: vi.fn(() => Promise.resolve()), changed: [] as (() => void)[] }));
 vi.mock('./browser', () => ({ audioInput: { getState: () => io.mic, subscribe: () => () => {} } }));
 vi.mock('../store/prefs', () => ({ getPref: () => Promise.resolve(io.kept), setPref: io.saved }));
 
 const list = (output: string) => [{ kind: 'audiooutput', deviceId: 'default', label: `Default - ${output}` }];
 let output = 'Old Buds (Bluetooth)';
-vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(list(output)), addEventListener: () => {} } });
+vi.stubGlobal('navigator', { mediaDevices: { enumerateDevices: () => Promise.resolve(list(output)), addEventListener: (_: string, l: () => void) => void io.changed.push(l) } });
 
 const { clickUnheard, lookForHeadphones } = await import('./soundOut');
 const { isNewPair, keepDelay, measuredDelay, pairInUse, pairsRead, roundTrip, wayToEar } = await import('./headphonePair');
@@ -29,13 +29,26 @@ it('asks once for each pair and mic, and never again once measured or skipped', 
   expect([measuredDelay(), isNewPair()]).toEqual([null, false]);
 });
 
-it('takes a speaker for no pair, until a drill can’t hear its own click', async () => {
+it('never takes a speaker the browser names for headphones, however quiet the click is', async () => {
   await wear('MacBook Speakers (Built-in)');
-  expect([pairInUse(), isNewPair()]).toEqual([null, false]);
   clickUnheard(true);
-  expect([pairInUse(), isNewPair()]).toEqual(['|USB Mic', true]);
+  expect([pairInUse(), isNewPair()]).toEqual([null, false]);
   clickUnheard(false);
-  expect(pairInUse()).toBeNull();
+});
+
+it('forgets a pair without a name of its own once a device comes or goes: the next one has the same name', async () => {
+  for (const [name, key] of [['Bluetooth headset', 'Bluetooth headset|USB Mic'], ['', '|USB Mic']] as const) {
+    await wear(name);
+    if (!name) clickUnheard(true);
+    expect([pairInUse(), isNewPair()]).toEqual([key, true]);
+    io.saved.mockClear();
+    await keepDelay(key, 0.25);
+    expect([measuredDelay(), io.saved.mock.calls.length]).toEqual([0.25, 0]);
+    io.changed.forEach((l) => l());
+    if (!name) clickUnheard(true);
+    expect([measuredDelay(), isNewPair()]).toEqual([null, true]);
+    clickUnheard(false);
+  }
 });
 
 it('times notes by the whole way round and shows the beat by the way out, once measured', async () => {
@@ -47,6 +60,7 @@ it('times notes by the whole way round and shows the beat by the way out, once m
   expect([roundTrip(graph), wayToEar(graph)]).toEqual([0.21, 0.21]);
   // Through the headphones' own mic, about half of it is the way back.
   io.mic = { status: 'live', device: 'AirPods Pro' };
+  await wear('Old Buds (Bluetooth)');
   await keepDelay(pairInUse() ?? '', 0.3);
   expect([roundTrip(graph), wayToEar(graph)]).toEqual([0.3, 0.15]);
 });

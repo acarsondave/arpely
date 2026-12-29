@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { audioInput } from '../audio/browser';
 import { hearDelay } from '../audio/hearDelay';
-import { keepDelay, usePairInUse } from '../audio/headphonePair';
-import { isHeadset } from '../audio/headset';
+import { isNewPair, keepDelay, usePairInUse } from '../audio/headphonePair';
+import { micIsWorn } from '../audio/soundOut';
 import { storageSentence } from '../store/db';
 import { SrLive } from '../ui/feedback';
 import { Check, Headphones, Microphone } from '../ui/icons';
@@ -17,7 +17,7 @@ export type HeadphoneCheckState = { state: 'listening' | 'heard' | 'unheard'; cl
 /** How long the tick shows before the player is sent on. */
 const SHOWN_MS = 1200;
 
-/** Measures the pair in use while mounted, from the start again when the pair changes. `onDone`: skipped, or measured and seen to be. */
+/** Measures the pair in use while mounted, from the start again when the pair changes. `onDone`: skipped, measured and seen to be, or nothing left to measure. */
 export function useHeadphoneCheck(onDone: () => void): HeadphoneCheckState {
   const pair = usePairInUse();
   const [turn, setTurn] = useState(0);
@@ -33,10 +33,16 @@ export function useHeadphoneCheck(onDone: () => void): HeadphoneCheckState {
   const goOn = useEffectEvent(onDone);
   const heard = now.state === 'heard';
   useEffect(() => {
-    if (!heard) return;
+    // A tick that couldn't be saved stays, to be read.
+    if (!heard || note) return;
     const id = setTimeout(goOn, SHOWN_MS);
     return () => clearTimeout(id);
-  }, [heard]);
+  }, [heard, note]);
+  const [first] = useState(pair);
+  useEffect(() => {
+    // Unplugged, or changed for a pair that is already known.
+    if (pair === null || (pair !== first && !isNewPair())) goOn();
+  }, [pair, first]);
   useEffect(() => {
     const graph = audioInput.clock;
     if (pair === null || !graph) return;
@@ -53,7 +59,8 @@ export function useHeadphoneCheck(onDone: () => void): HeadphoneCheckState {
     note,
     again: () => setTurn((n) => n + 1),
     skip: () => {
-      keep(null);
+      // Only a pair nothing is known about: a skip never takes a measured delay away.
+      if (isNewPair()) keep(null);
       onDone();
     },
   };
@@ -62,13 +69,13 @@ export function useHeadphoneCheck(onDone: () => void): HeadphoneCheckState {
 /** The picture of the check: one side of the headphones at the mic, a ring for each click it plays, and what to do in five words. */
 export function HeadphonePicture({ check: { state, clicks, note } }: { check: HeadphoneCheckState }) {
   const pair = usePairInUse();
-  const [name = '', mic = ''] = pair?.split('|') ?? [];
-  // On a phone the headphones' own mic listens, and it sits on the other side.
-  const title = state === 'heard' ? 'All set' : state === 'unheard' ? 'Didn’t hear the click' : isHeadset(mic) ? 'Hold both sides together' : 'Hold one side to the mic';
+  const [name = ''] = pair?.split('|') ?? [];
+  // The headphones' own mic sits on one of the sides.
+  const title = state === 'heard' ? 'All set' : state === 'unheard' ? 'Didn’t hear the click' : micIsWorn() ? 'Hold both sides together' : 'Hold one side to the mic';
   const heard = state === 'heard';
   return (
     <div className="flex flex-col items-center gap-6 text-center sideways:flex-row sideways:text-left">
-      <SrLive>{`${title}.`}</SrLive>
+      <SrLive>{note ? `${title}. ${note}` : `${title}.`}</SrLive>
       <div className="relative h-36 w-50 shrink-0" data-check={state} aria-hidden>
         <span className={`absolute top-6 left-0 grid size-24 place-items-center rounded-full ${heard ? 'bg-ok text-canvas' : state === 'unheard' ? 'bg-cell2 text-label2' : 'bg-tint text-on-tint'}`}>
           {heard ? <Check size={44} weight="bold" className="fx-pop" /> : <Microphone size={44} weight="fill" />}

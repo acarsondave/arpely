@@ -61,7 +61,7 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     const len = to - from;
     const start = ++starts.current;
     // The coach's count is the count-in: the span starts on the beat it led to. One only seen leads to these clicks.
-    const counted = firstClick({ now: graph.now, latency: () => wayToEar(graph) }, clickEvery * pace.current.slotSec);
+    const counted = firstClick(graph, clickEvery * pace.current.slotSec);
     const countIn = counted !== null && wasSpoken() ? 0 : pace.current.countIn;
     // Clicks are numbered from the first count-in click; the span's first slot is click `countIn`. Each
     // click's time runs from an anchor (click `k` at time `t`, `slot` seconds a slot), moved to the next

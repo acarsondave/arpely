@@ -80,9 +80,9 @@ export function runGrid(
   let asked = 0;
   let lastSound = performance.now();
   let quietFrom = lastSound;
-  /** What is known before the strums tell anything: the measured delay, or the browser's word. */
-  const known = () => (ears.click.deaf ? on.measured?.() : null) ?? graph.latency();
-  const latency = () => ears.click.latency ?? grid.told ?? (ears.click.deaf && asked >= LEAST ? null : lastTold) ?? known();
+  /** Once measured, nothing the strums say counts: a player who is steadily late is late. */
+  const measured = () => (ears.click.deaf ? on.measured?.() : null) ?? null;
+  const latency = () => ears.click.latency ?? measured() ?? grid.told ?? (ears.click.deaf && asked >= LEAST ? null : lastTold) ?? graph.latency();
   // A resume restarts the clock, so a strum keeps its place among the clicks, not its time.
   const placed = (r: Raw, inUse: number) => r.t - inUse - r.stretch.start + grid.start;
   const tell = (r: Raw, inUse: number) => {
@@ -117,9 +117,9 @@ export function runGrid(
     if (ears.click.latency !== null) lastTold = null;
     if (ears.click.latency !== null || ears.click.deaf) clickUnheard(ears.click.latency === null);
     // Twelve strums give a first answer and more make it surer, so a found delay is asked about again as they double.
-    if (ears.click.deaf && grid.raw.length !== asked && (grid.told === null || ASK_AGAIN.has(grid.raw.length))) {
+    if (ears.click.deaf && measured() === null && grid.raw.length !== asked && (grid.told === null || ASK_AGAIN.has(grid.raw.length))) {
       asked = grid.raw.length;
-      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, known()) ?? grid.told;
+      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency()) ?? grid.told;
       // A few strums can't say yet, and the last take's delay holds until they can.
       if (asked >= LEAST) lastTold = grid.told;
     }

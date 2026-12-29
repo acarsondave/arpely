@@ -7,7 +7,12 @@ export function HeadphoneSheet({ once = false, onClose }: { once?: boolean; onCl
   const check = useHeadphoneCheck(onClose);
   const close = once && check.state !== 'heard' ? check.skip : onClose;
   const footer =
-    check.state === 'unheard' ? <Button onClick={check.again}>Try again</Button>
+    check.state === 'unheard' ? (
+      <>
+        {once && <Button kind="tonal" onClick={close}>Skip</Button>}
+        <Button onClick={check.again}>Try again</Button>
+      </>
+    )
     : check.state === 'heard' ? <Button onClick={onClose}>Done</Button>
     : <Button kind="tonal" onClick={close}>{once ? 'Skip' : 'Cancel'}</Button>;
   return (

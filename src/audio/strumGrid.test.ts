@@ -24,7 +24,7 @@ beforeEach(() => { vi.useFakeTimers(); now = 0; ear.latency = 0.05; ear.deaf = f
 afterEach(() => vi.useRealTimers());
 
 /** Runs a stretch of the grid with `perClick` slots to a click; `heard` collects each strum's slot. */
-function play(grid: Grid, heard: number[], perClick = 2, said: number | null = null, clicks: string[] = [], lags: number[] = [], headphones = false) {
+function play(grid: Grid, heard: number[], perClick = 2, said: number | null = null, clicks: string[] = [], lags: number[] = [], headphones = false, measured: number | null = null) {
   type Listener = (b: Float32Array, rate: number, at: number) => void;
   // Keeps its listener on itself, as the app's mic does.
   const mic = { block: (() => {}) as Listener, onBlock(cb: Listener) { this.block = cb; return () => {}; } };
@@ -32,6 +32,7 @@ function play(grid: Grid, heard: number[], perClick = 2, said: number | null = n
   const slot = (t: number) => Math.round(((t - grid.start) / BEAT) * perClick) + 0; // + 0: no -0
   const stop = runGrid(graph, mic, grid, { beat: BEAT, bar: 4, perClick, plays: () => true }, {
     headphones,
+    measured: () => measured,
     strum: (t) => heard.push(slot(t)),
     replace: (all) => heard.splice(0, heard.length, ...all.map(slot)),
     tick: (_now, latency, click) => { clicks.push(click); lags.push(latency); },
@@ -167,4 +168,13 @@ it('waits for nothing in headphones: the click counts from the first beat, and s
   for (let i = 0; i < 11; i++) next.strum(i, 0.15);
   next.to(now + 0.1);
   expect([Math.min(...lags), Math.max(...lags)]).toEqual([expect.closeTo(0.2, 2), expect.closeTo(0.2, 2)]);
+});
+
+it('holds a measured delay against strums that are all late: that is the player, not the headphones', () => {
+  ear.latency = null;
+  const lags: number[] = [];
+  const take = play(newGrid('a'), [], 1, 0.02, [], lags, true, 0.2);
+  for (let i = 0; i < 26; i++) take.strum(i, 0.28);
+  take.to(now + 0.1);
+  expect([lags[0], lags.at(-1)]).toEqual([0.2, 0.2]);
 });
