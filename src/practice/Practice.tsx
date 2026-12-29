@@ -40,10 +40,10 @@ import { TUNES } from './tuneCheck';
 import { Timed } from './Timed';
 import { EarPath } from './EarPath';
 import { Scales, SCALES_UNIT } from './Scales';
-import { asScaleConfig, SCALE_START, type ScaleConfig } from '../drills/scales';
+import { asScaleConfig } from '../drills/scales';
 import { Spider, SPIDER_UNIT } from './Spider';
 import { asSpiderConfig } from '../drills/spider';
-import { useSpiderPref } from './spiderSetup';
+import { useScalesPref, useSpiderPref } from '../drills/lastSetup';
 import { countStep } from './countTempo';
 import { COUNT_STEP_MS, useVoiceSettled } from './intro';
 import { useIntroCount } from './introCount';
@@ -127,17 +127,8 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [saveNote, setSaveNote] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
-  const [scalesPref, setScalesPref] = useState<ScaleConfig | null>(null);
-  useEffect(() => {
-    getPref('scalesConfig').then(
-      (v) => setScalesPref(asScaleConfig(v)),
-      (err: unknown) => {
-        console.warn('The last scales setup could not be read; using the start.', err);
-        setScalesPref(SCALE_START);
-      },
-    );
-  }, []);
-  const spiderPref = useSpiderPref();
+  const scalesPref = useScalesPref(run.at);
+  const spiderPref = useSpiderPref(run.at);
   const voiceOn = coachVoice.use();
   const voiceSettled = useVoiceSettled();
   useEffect(() => {

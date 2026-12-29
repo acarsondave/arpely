@@ -4,6 +4,7 @@ import { useDrillRecord } from '../audio/drillRecord';
 import { useHeardNotes } from '../audio/notes';
 import { useInputState } from '../audio/browser';
 import { useShortcuts } from '../app/shortcuts';
+import { keepClick } from '../drills/lastSetup';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { SrLive } from '../ui/feedback';
@@ -72,7 +73,7 @@ export function Scales({ task, cfg, coached, nextLabel, session, last, best, onS
 
   // A click a note, the bar line accented, at a tempo kept per scale and position (the rules in tempo.ts).
   const pace = scaleTempo(cfg);
-  const tempo = useDrillTempo(pace.key, pace.start, cfg.click);
+  const tempo = useDrillTempo(pace.key, pace.start, cfg.click, (on) => keepClick('scalesConfig', on));
   const micLive = useInputState().status === 'live';
 
   const onNote = (midi: number, _cents: number, at: number) => {
