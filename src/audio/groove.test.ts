@@ -46,7 +46,7 @@ describe('ClickEar', () => {
 
 describe('ClickEar in headphones', () => {
   const doubting = (mic: Float32Array, beats: number) => {
-    const ear = new ClickEar(SR, BEAT, true);
+    const ear = new ClickEar(SR, BEAT, { doubt: true });
     expect(ear.deaf).toBe(true);
     for (let k = 0; k < beats; k++) ear.expect(k * BEAT);
     feed(mic, (b, at) => ear.push(b, at));

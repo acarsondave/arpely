@@ -8,7 +8,7 @@ vi.mock('./groove', async (real) => ({
   ...(await real<object>()),
   ClickEar: class {
     doubt: boolean;
-    constructor(_rate: number, _beat: number, doubt = false) { this.doubt = doubt; }
+    constructor(_rate: number, _beat: number, { doubt = false } = {}) { this.doubt = doubt; }
     get deaf() { return this.doubt || ear.deaf; }
     get latency() { return ear.latency; }
     gap() {}

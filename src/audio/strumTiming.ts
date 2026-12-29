@@ -4,6 +4,7 @@ import { useDrillRecord } from './drillRecord';
 import { IN_TIME_MS, PICK_IN_TIME_MS, REPORT_SEC, inTimePercent, tallyStrum, type TimingTally } from './groove';
 import { newPatternTally, patternScore, tallyPatternStrum, type PatternTally, type StrumPattern } from './pattern';
 import { toTheEar } from './headphoneDelay';
+import { measuredDelay } from './headphonePair';
 import { isHeadset } from './headset';
 import { headphones } from './soundOut';
 import { newGrid, runGrid, type ClickState, type Graph, type Grid } from './strumGrid';
@@ -117,6 +118,7 @@ export function useStrumTiming(bpm: number, { running, clickOn, epoch, over = fa
     let hold: ReturnType<typeof setTimeout> | undefined;
     const stop = runGrid(graph, audioInput, grid, { beat, bar: BAR, perClick: 1, plays: () => true }, {
       headphones: headphones() !== null,
+      measured: measuredDelay,
       tick: (now, latency, click, quiet) => {
         // The last click whose strum, late but in time, would have been reported by now.
         const last = Math.floor((now - latency - grid.start - inTimeMs / 1000 - REPORT_SEC) / beat);
@@ -216,6 +218,7 @@ export function useStrumPattern(pattern: StrumPattern, bpm: number, { running, c
     const log = record.start(() => ({ kind: 'strum-pattern', targets: [], pool: [], capo: null, bpm, settings: { pattern: pattern.name, strokes: pattern.strokes.join(''), perClick: pattern.perClick } }), { key, epoch });
     const stop = runGrid(graph, audioInput, grid, { beat, bar, perClick: pattern.perClick, plays: (slot) => pattern.strokes[((slot % n) + n) % n] !== 'rest' }, {
       headphones: headphones() !== null,
+      measured: measuredDelay,
       tick: (now, latency, click, quiet) => {
         // The cursor follows the click as it's heard from the speaker; scoring waits for that slot's strum to come back.
         const heardAt = heardSince(graph, grid, now, latency);

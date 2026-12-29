@@ -3,6 +3,7 @@ import type { audioInput } from './browser';
 import { firstClick } from './countedIn';
 import { ClickEar, StrumEar } from './groove';
 import { delayFrom, LEAST, type Plays } from './headphoneDelay';
+import { clickUnheard } from './soundOut';
 
 /** How far ahead the metronome books clicks on the context clock: covers a timer that fires late. */
 const LOOKAHEAD_SEC = 0.12;
@@ -62,12 +63,12 @@ export function runGrid(
   mic: Pick<typeof audioInput, 'onBlock'>,
   grid: Grid,
   metre: Metre,
-  on: { headphones?: boolean; strum: (heard: number) => void; replace: (heard: number[]) => void; tick: (now: number, latency: number, click: ClickState, quietMs: number) => void },
+  on: { headphones?: boolean; /** The delay measured for the headphones in use. */ measured?: () => number | null; strum: (heard: number) => void; replace: (heard: number[]) => void; tick: (now: number, latency: number, click: ClickState, quietMs: number) => void },
 ) {
   const { beat, bar } = metre;
   // A resume: windows the pause cut short would be finished with later audio, so they go.
   if (grid.ears) grid.ears.click.gap();
-  grid.ears ??= { click: new ClickEar(graph.sampleRate, beat, on.headphones), strum: new StrumEar(graph.sampleRate) };
+  grid.ears ??= { click: new ClickEar(graph.sampleRate, beat, { doubt: on.headphones }), strum: new StrumEar(graph.sampleRate) };
   const ears = grid.ears;
   // A resumed take carries on the same grid: the next click keeps its index, so a pause skips no clicks.
   let next = (grid.booked === 0 ? firstClick(graph, beat) : null) ?? graph.now() + LOOKAHEAD_SEC;
@@ -79,7 +80,9 @@ export function runGrid(
   let asked = 0;
   let lastSound = performance.now();
   let quietFrom = lastSound;
-  const latency = () => ears.click.latency ?? grid.told ?? (ears.click.deaf && asked >= LEAST ? null : lastTold) ?? graph.latency();
+  /** What is known before the strums tell anything: the measured delay, or the browser's word. */
+  const known = () => (ears.click.deaf ? on.measured?.() : null) ?? graph.latency();
+  const latency = () => ears.click.latency ?? grid.told ?? (ears.click.deaf && asked >= LEAST ? null : lastTold) ?? known();
   // A resume restarts the clock, so a strum keeps its place among the clicks, not its time.
   const placed = (r: Raw, inUse: number) => r.t - inUse - r.stretch.start + grid.start;
   const tell = (r: Raw, inUse: number) => {
@@ -112,10 +115,11 @@ export function runGrid(
   const stop = mic.onBlock((block, _rate, at) => {
     ears.click.push(block, at);
     if (ears.click.latency !== null) lastTold = null;
+    if (ears.click.latency !== null || ears.click.deaf) clickUnheard(ears.click.latency === null);
     // Twelve strums give a first answer and more make it surer, so a found delay is asked about again as they double.
     if (ears.click.deaf && grid.raw.length !== asked && (grid.told === null || ASK_AGAIN.has(grid.raw.length))) {
       asked = grid.raw.length;
-      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency()) ?? grid.told;
+      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, known()) ?? grid.told;
       // A few strums can't say yet, and the last take's delay holds until they can.
       if (asked >= LEAST) lastTold = grid.told;
     }

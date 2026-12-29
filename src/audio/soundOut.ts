@@ -23,14 +23,32 @@ export function headphonesOf(list: readonly Device[], mic: string, handheld: boo
 }
 
 let name: string | null = null;
-/** The headphones the sound goes to, as last read. */
-export const headphones = () => name;
+let silent = false;
+const listeners = new Set<() => void>();
+const set = (to: { name?: string | null; silent?: boolean }) => {
+  if ((to.name ?? null) === name && (to.silent ?? silent) === silent) return;
+  name = to.name ?? null;
+  silent = to.silent ?? silent;
+  listeners.forEach((l) => l());
+};
+/** The headphones the sound goes to, as last read; '' for some the browser doesn't name, null for a speaker. */
+export const headphones = () => name ?? (silent ? '' : null);
+export const onHeadphones = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+/** A drill's ear couldn't hear its own click, or could: in a browser that names no output that is what tells. */
+export const clickUnheard = (is: boolean) => set({ name, silent: is });
+globalThis.navigator?.mediaDevices?.addEventListener?.('devicechange', () => clickUnheard(false));
 
 let looks = 0;
+let looked: Promise<void> = Promise.resolve();
+/** Done once the devices in use have been read. */
+export const headphonesRead = () => looked;
 /** Reads the devices again: when the mic goes live, which is when they get their names, and when one comes or goes. */
-export async function lookForHeadphones(mic: string, handheld: boolean) {
+export function lookForHeadphones(mic: string, handheld: boolean) {
+  return (looked = read(mic, handheld));
+}
+async function read(mic: string, handheld: boolean) {
   const look = ++looks;
   // A browser that won't list them leaves the drill to find out by ear.
   const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-  if (look === looks) name = headphonesOf(list, mic, handheld);
+  if (look === looks) set({ name: headphonesOf(list, mic, handheld) });
 }
