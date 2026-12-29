@@ -10,6 +10,8 @@ const LOOKAHEAD_SEC = 0.12;
 const TICK_MS = 25;
 /** No strum for this long counts as quiet time; a take that is mostly quiet isn't kept. */
 const QUIET_MS = 6000;
+/** How many strums there are when a delay they told is worked out again. */
+const ASK_AGAIN: ReadonlySet<number> = new Set([24, 48]);
 
 /** Whether the drill still waits to hear its click from a speaker. In headphones it never does. */
 export type ClickState = 'heard' | 'waiting';
@@ -110,9 +112,10 @@ export function runGrid(
   const stop = mic.onBlock((block, _rate, at) => {
     ears.click.push(block, at);
     if (ears.click.latency !== null) lastTold = null;
-    if (ears.click.deaf && grid.told === null && grid.raw.length !== asked) {
+    // Twelve strums give a first answer and more make it surer, so a found delay is asked about again as they double.
+    if (ears.click.deaf && grid.raw.length !== asked && (grid.told === null || ASK_AGAIN.has(grid.raw.length))) {
       asked = grid.raw.length;
-      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency());
+      grid.told = delayFrom(grid.raw.map((r) => r.t - r.stretch.start), beat / metre.perClick, metre.plays, graph.latency()) ?? grid.told;
       // A few strums can't say yet, and the last take's delay holds until they can.
       if (asked >= LEAST) lastTold = grid.told;
     }
