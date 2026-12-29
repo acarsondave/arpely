@@ -44,6 +44,15 @@
     "intro_finder": "calm-instruction",
     "intro_circle": "calm-instruction",
     "intro_ear": "calm-instruction",
+    "ear_about": "calm-instruction",
+    "ear_note": "calm-instruction",
+    "ear_fifth": "calm-instruction",
+    "ear_fourth": "calm-instruction",
+    "ear_octave": "calm-instruction",
+    "ear_tell": "calm-instruction",
+    "ear_three": "calm-instruction",
+    "ear_test": "calm-instruction",
+    "ear_tune": "calm-instruction",
     "intro_playback": "calm-instruction",
     "intro_chordtype": "calm-instruction",
     "intro_nextchord": "calm-instruction",
@@ -211,12 +220,53 @@
       "Next, the note circle. Take it at your own pace."
     ],
     "intro_ear": [
-      "Ear training. Sing it first, then find it.",
       "Ear training. Close your eyes if it helps.",
-      "Let's train your ear. Listen first, then answer.",
-      "Ear training next. Trust your first instinct.",
-      "Ear time. Hum along, nobody is grading your singing.",
-      "Next, ear training. Your ear gets sharper every time."
+      "Let's train your ear. Listen first, then answer."
+    ],
+    "ear_about": [
+      "Ear training. First, what a root and a fifth are.",
+      "Let's start your ear training. Meet the root and the fifth.",
+      "Ear training starts here. We begin with the root and the fifth."
+    ],
+    "ear_note": [
+      "Ear training. Let's find a note you can sing.",
+      "Find your note. Hum any note, then match the ones you hear.",
+      "Let's find your note. Humming is fine."
+    ],
+    "ear_fifth": [
+      "Ear training. Sing the fifth, then play it.",
+      "Let's sing the fifth. Then find it on the guitar.",
+      "The fifth is next. Sing it first, then play it."
+    ],
+    "ear_fourth": [
+      "Ear training. Sing the fourth, then play it.",
+      "Let's sing the fourth. Then find it on the guitar.",
+      "The fourth is next. Sing it first, then play it."
+    ],
+    "ear_octave": [
+      "Ear training. Sing the octave, then play it.",
+      "Let's sing the octave. Then find it on the guitar.",
+      "The octave is next. Sing it first, then play it."
+    ],
+    "ear_tell": [
+      "Ear training. Is it a fifth or a fourth?",
+      "Fifth or fourth? Listen, then choose.",
+      "Let's tell fifths from fourths. Go with your first guess."
+    ],
+    "ear_three": [
+      "Ear training. A fourth, a fifth, or an octave?",
+      "Now all three together. Listen, then choose.",
+      "Let's tell all three apart. Go with your first guess."
+    ],
+    "ear_test": [
+      "Practice test. It works like the real one.",
+      "Time for the practice test. Listen, then choose.",
+      "Let's take the practice test. Your answers show at the end."
+    ],
+    "ear_tune": [
+      "Find a tune by ear. Hunt for one note at a time.",
+      "Let's find a tune by ear. Wrong notes are part of it.",
+      "Next, a tune by ear. Hum it, then find it on the guitar."
     ],
     "intro_playback": [
       "Play it back. Listen, then play what you heard.",

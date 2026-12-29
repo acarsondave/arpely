@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionPlan } from '../plan/session';
+import { partLine } from '../drills/earPlan';
 import type { Run } from '../plan/run';
 import type { LibraryState } from '../store/library';
 import { dateKey, DRILLS } from '../store/model';
@@ -68,6 +69,18 @@ describe('coach intro lines', () => {
     expect(intro(shapes(['Am', 'C']), run(0, 1))).toEqual(['trainer_chord-Am']);
     expect(intro(shapes(['C', 'Am']), run(0, 1))).toEqual(['intro_trainer']);
     expect(intro(shapes([]), run(0, 1))).toEqual(['intro_trainer']);
+  });
+
+  it('opens ear training on what today asks, and never promises singing where the answer is tapped', () => {
+    const ear = { mode: 'coached', tasks: [{ drill: 'ear', seconds: 300 }] } as unknown as SessionPlan;
+    const at = Date.now() - 86400000;
+    const opens = (step: number) => intro(ear, run(0, 1), { ...library([], 'loading'), earLog: step ? { a: { at, kind: 'go', to: step } } : {} } as LibraryState);
+    expect(opens(0)).toEqual(['intro_ear']);
+    for (const key of Object.keys(lines.lines).filter((k) => k.startsWith('ear_'))) recorded.add(key);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(opens).flat()).toEqual(['ear_about', 'ear_note', 'ear_fifth', 'ear_fourth', 'ear_tell', 'ear_octave', 'ear_three', 'ear_test']);
+    for (const key of ['ear_tell', 'ear_three', 'ear_test'] as const) expect(lines.lines[key].join(' ')).not.toMatch(/\bsing\b|hum\b/i);
+    expect(partLine({ kind: 'tune' })).toBe('ear_tune');
+    expect(Object.keys(lines.lines)).toContain('ear_tune');
   });
 
   it('has a line for every drill a task can hold', () => {

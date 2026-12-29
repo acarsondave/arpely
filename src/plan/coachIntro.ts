@@ -3,6 +3,8 @@ import type { AccountState } from '../account/session';
 import { signingIn } from '../account/signingIn';
 import { coachVoice } from '../app/coachVoice';
 import { has, prepare } from '../audio/coach';
+import { EAR_SECONDS, partLine } from '../drills/earPlan';
+import { today, type EarLog } from '../ear/path';
 import { practisedDays, type LibraryState } from '../store/library';
 import { daysMissed, type Task } from '../store/model';
 import type { SessionPlan } from './session';
@@ -26,16 +28,17 @@ export function helloLine(mode: SessionPlan['mode'], lib: LibraryState, account:
   return mode === 'quick' ? 'quick_start' : 'session_start';
 }
 
-/** What the coach says to name a task's drill. */
-export function drillLine(task: Task): string {
+/** What the coach says to name a task's drill. `log` is the ear training done so far: it decides what that drill opens on. */
+export function drillLine(task: Task, log?: EarLog): string {
   // One-minute changes name their pair ("G to C") when the voice has that sentence; it says "one-minute", so 60 s only.
   const pair = task.drill === 'changes' && task.seconds === 60 && task.chords?.length === 2 ? `changes_pair-${task.chords.join('-')}` : '';
   // The chord trainer opens on its first shape, so its intro can name it ("Next up, A minor. Let it ring.").
   const shape = task.drill === 'trainer' && task.chords?.[0] ? `trainer_chord-${task.chords[0]}` : '';
-  return [pair, shape].find((key) => key && has(key)) ?? `intro_${task.drill === 'none' ? 'timer' : task.drill}`;
+  const part = task.drill === 'ear' && log ? today(log, Date.now(), task.seconds || EAR_SECONDS)[0] : undefined;
+  return [pair, shape, part && partLine(part)].find((key) => key && has(key)) ?? `intro_${task.drill === 'none' ? 'timer' : task.drill}`;
 }
 
 /** Loads a coached or Quick session's opening lines from the screen before it: Practice opens on its intro, too late to load them. */
 export function prepareOpening(first: Task | undefined, mode: SessionPlan['mode'], lib: LibraryState, account: AccountState['status']) {
-  if (first) prepare(() => (coachVoice.get() ? [helloLine(mode, lib, account), drillLine(first)] : []));
+  if (first) prepare(() => (coachVoice.get() ? [helloLine(mode, lib, account), drillLine(first, lib.earLog)] : []));
 }
