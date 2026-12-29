@@ -6,7 +6,7 @@ import { countFinishedSession } from '../app/installState';
 import { useKeepAwake } from '../app/keepAwake';
 import { navigate, ROUTES } from '../app/router';
 import { useInputState, useMicLease } from '../audio/browser';
-import { sleepCoach, wakeCoach } from '../audio/coach';
+import { coachLeft, sleepCoach, wakeCoach } from '../audio/coach';
 import { advance, clearRun, countsForToday, hasProgress, loadRun, newRun, playedSeconds, restAfter, saveRun, settle, type Outcome, type Run } from '../plan/run';
 import { clearSessionPlan, getSessionPlan, type SessionPlan } from '../plan/session';
 import { coachVoice } from '../app/coachVoice';
@@ -54,6 +54,7 @@ import { useHello } from '../plan/useOpening';
 import { betterTake, gradesOf, type RunGrades } from '../store/reps';
 import { playedTime, settleTake } from '../plan/takes';
 import { isBestClean } from './coachRest';
+import { tick } from './autoNext';
 
 /**
  * Drills that listen: each opens behind the mic gate. A chord drill with the mic on is counted by ear
@@ -133,7 +134,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const [attempt, setAttempt] = useState(0);
   // A routine's Scales task has no setup of its own, so it runs the last one picked.
   // Read again for each task, but never as its drill opens: a setup synced just then would change it as it runs.
-  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'task' ? 'intro' : stage}`;
+  const readAt = `${run.at} ${stage === 'gate' || stage === 'tune' || stage === 'headphones' || stage === 'task' ? 'intro' : stage}`;
   const scalesPref = useScalesPref(readAt);
   const spiderPref = useSpiderPref(readAt);
   const voiceOn = coachVoice.use();
@@ -150,7 +151,11 @@ function Session({ plan }: { plan: SessionPlan }) {
     on: voiceOn,
     toggle: () => {
       if (voiceOn) sleepCoach();
-      else wakeCoach();
+      else {
+        wakeCoach();
+        // On a drill the switch is only there with its result.
+        if (stage === 'task') coach.resume();
+      }
       coachVoice.set(!voiceOn).catch((err: unknown) => setSaveNote(storageSentence(err)));
     },
   };
@@ -170,7 +175,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const lib = useLibrary();
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
-  useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello);
+  const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello, lib.status === 'ready' ? lib.earLog : undefined);
   const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
   // summary's streak counts its days. Read once only: a ready library already hears other tabs' writes.
@@ -229,9 +234,13 @@ function Session({ plan }: { plan: SessionPlan }) {
   const restOver = useEffectEvent(toIntro);
   useEffect(() => {
     if (stage !== 'rest') return;
-    const id = setTimeout(() => (rest.left <= 1 ? restOver() : setRest((r) => ({ ...r, left: r.left - 1 }))), 1000);
+    const id = setTimeout(() => {
+      const left = tick(rest.left, coachLeft());
+      if (left > 0) setRest({ ...rest, left });
+      else restOver();
+    }, 1000);
     return () => clearTimeout(id);
-  }, [stage, rest.left]);
+  }, [stage, rest]);
 
   // A Close still saving when the user leaves another way (Back, the sidebar) keeps its mark but stays where they went.
   // A closure rather than a ref: the lint rejects passing a ref into the useState initializer that builds `close`.
@@ -265,7 +274,9 @@ function Session({ plan }: { plan: SessionPlan }) {
     if (score) scores.set(t.id, betterTake(scores.get(t.id), { value: score.value, unit: score.unit, ...gradesOf(score) }));
     // The rail and summary follow the same rule (takes.ts).
     played.add(t.id, outcome, seconds);
-    setRun((r) => settleTake(r, t, { outcome, seconds, ...(score && { score: { value: String(score.value), unit: score.unit, best: score.best, before: scoreHistory(lib, t.id, score.unit).best, bestClean: isBestClean(lib.days, t.id, score.unit, score.reps, r.results[t.id]?.score), ...gradesOf(score) } }) }));
+    const take = (r: Run) => ({ outcome, seconds, ...(score && { score: { value: String(score.value), unit: score.unit, best: score.best, before: scoreHistory(lib, t.id, score.unit).best, bestClean: isBestClean(lib.days, t.id, score.unit, score.reps, r.results[t.id]?.score), ...gradesOf(score) } }) });
+    coach.result(t, take(run));
+    setRun((r) => settleTake(r, t, take(r)));
   };
 
   // Once the session has gone (Close, then Back during a take's save) nothing can show the note, so the console says it.

@@ -33,6 +33,15 @@ export function partName({ kind, on, tune }: Named): string {
   }
 }
 
+const LEARN_LINE: Record<IntervalId, string> = { P5: 'ear_fifth', P4: 'ear_fourth', P8: 'ear_octave' };
+
+/** The coach's line that opens a part (scripts/coach/lines.json). */
+export function partLine({ kind, on }: Pick<Part, 'kind' | 'on'>): string {
+  if (kind === 'learn') return LEARN_LINE[on ?? 'P5'];
+  if (kind === 'tell') return on === 'P8' ? 'ear_three' : 'ear_tell';
+  return `ear_${kind}`;
+}
+
 /** How a finished part went, for its row on the result. */
 export function partResult(r: EarRun): string {
   if (r.kind === 'about') return 'Seen';
