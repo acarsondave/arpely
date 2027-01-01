@@ -7,6 +7,7 @@
 import { coachVoice } from '../app/coachVoice';
 import { activeVoice, isChecked, onVoiceChange } from '../app/coachVoices';
 import { readClip, readManifest, type Manifest, type Take } from './coachFiles';
+import { markCount } from './countLog';
 import { BETWEEN_MS, FADE_SEC, GRACE_MS, KEEP, LATE_MS, LEAD_MS, RECENT, WAIT_MS } from './coachTiming';
 import { FileDeck, playClips, type Deck } from './coachDeck';
 import { playsFiles } from './files';
@@ -300,6 +301,7 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
   });
   if (!lines.length) return quiet();
   claimSpeaker();
+  markCount('say', lines.map((l) => `${l.name} ${l.ms}`).join(', '));
   const total = LEAD_MS + lines.reduce((sum, l) => sum + l.ms + BETWEEN_MS, 0);
   const grace = Math.max(GRACE_MS, Math.min(LATE_MS, room - total), late ? Math.min(WAIT_MS, total - LEAD_MS - BETWEEN_MS) : 0);
   // Until it loads, counts how late it may be (the pause after it covers the usual grace), so a voice change can't cut a line still on its way.
@@ -321,6 +323,7 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
     if (over > grace || c.state !== 'running' || loaded.every((r) => r.status === 'rejected')) {
       console.warn(`Coach voice: not ready in time (${c.state}, ${Math.round(over)} ms late), so it stayed quiet.`);
       playing = null;
+      markCount('unsaid', Math.round(over));
       return skipped?.();
     }
     // A line that failed to load leaves its slot silent; the others keep theirs.
@@ -328,14 +331,23 @@ export function say(keys: string[], { skipped, late, room = 0 }: { skipped?: (()
     mine.until = (mine.from = at) + (total - LEAD_MS) / 1000;
     mine.over = performance.now() + (mine.until - c.currentTime) * 1000;
     if (held) hold(); // Its end is known now: don't wait out the longer guess.
-    if (over > 0) late?.(over);
+    if (over > 0) {
+      markCount('late', Math.round(over));
+      late?.(over);
+    }
     const clips: { buffer: AudioBuffer; at: number }[] = [];
     loaded.forEach((r, i) => {
       if (r.status === 'fulfilled') clips.push({ buffer: r.value, at });
       else console.warn('Coach voice: a line did not load, so the coach skipped it.', r.reason);
       at += ((lines[i]?.ms ?? 0) + BETWEEN_MS) / 1000;
     });
-    mine.stop = playClips(c, clips);
+    mine.stop = playClips(c, clips, (problem) => {
+      if (!problem || playing !== mine) return;
+      // The browser gave no sound: what follows must not sit out the silence of a line nobody hears.
+      playing = null;
+      markCount('unheard');
+      skipped?.();
+    });
   });
   return total;
 }

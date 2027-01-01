@@ -32,7 +32,9 @@ export function summarize(file) {
       const secs = d.end ? `${Math.round((d.end - d.start) / 1000)} s` : 'open';
       out.push(`  ${d.kind} ${what}, take ${d.epoch + 1}, ${secs}, ${mic}`);
       if (d.noise?.floorDb?.p50 != null) out.push(`    noise floor p50 ${d.noise.floorDb.p50} dB, p90 ${d.noise.floorDb.p90} dB; input p50 ${d.noise.rmsDb.p50} dB`);
-      if (d.kind === 'chords') {
+      if (d.kind === 'count-in') {
+        out.push(`    ${(d.marks ?? []).map(([at, ...what]) => `${(at / 1000).toFixed(1)} s ${what.join(' ')}`).join(', ')}`);
+      } else if (d.kind === 'chords') {
         const total = d.strums.reduce((n, r) => n + rowsOf(r), 0);
         out.push(`    strums ${total}${d.strumsDropped ? ` (+${d.strumsDropped} dropped)` : ''}: ${line(tally(d.strums, (r) => r.call, rowsOf))}`);
         const cross = tally(d.strums.filter((r) => r.src === 'strike' && r.call !== 'unsettled'), (r) => `${r.target} -> ${r.heard ?? 'none'}`, rowsOf);

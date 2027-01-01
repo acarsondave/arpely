@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Filming, useRec } from './film';
 import { useAccount } from '../account/session';
 import { prefetchInstall } from '../app/installEntry';
@@ -6,7 +6,7 @@ import { countFinishedSession } from '../app/installState';
 import { useKeepAwake } from '../app/keepAwake';
 import { navigate, ROUTES } from '../app/router';
 import { useInputState, useMicLease } from '../audio/browser';
-import { coachLeft, sleepCoach, wakeCoach } from '../audio/coach';
+import { sleepCoach, wakeCoach } from '../audio/coach';
 import { advance, clearRun, countsForToday, hasProgress, loadRun, newRun, playedSeconds, restAfter, saveRun, settle, type Outcome, type Run } from '../plan/run';
 import { clearSessionPlan, getSessionPlan, type SessionPlan } from '../plan/session';
 import { coachVoice } from '../app/coachVoice';
@@ -54,7 +54,8 @@ import { useHello } from '../plan/useOpening';
 import { betterTake, gradesOf, type RunGrades } from '../store/reps';
 import { playedTime, settleTake } from '../plan/takes';
 import { isBestClean } from './coachRest';
-import { tick } from './autoNext';
+import { useCountdown } from './autoNext';
+import { useCountRecord } from './countRecord';
 
 /**
  * Drills that listen: each opens behind the mic gate. A chord drill with the mic on is counted by ear
@@ -127,7 +128,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   const rec = useRec();
   const [run, setRun] = useState<Run>(() => loadRun(plan) ?? newRun(plan));
   const [stage, setStage] = useState<Stage>(() => openingStage(plan, run));
-  const [rest, setRest] = useState({ left: 0, total: 0 });
+  const [rest, setRest] = useState(0);
   // Unknown until read, so the tip never flashes for someone who has already seen it.
   const [tipSeen, setTipSeen] = useState(true);
   const [saveNote, setSaveNote] = useState<string | null>(null);
@@ -175,6 +176,9 @@ function Session({ plan }: { plan: SessionPlan }) {
   const lib = useLibrary();
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
+  const task = plan.tasks[run.at];
+  // Before the coach and the count: a line said as the screen opens belongs in the record too.
+  useCountRecord(stage, task, rest);
   const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello, lib.status === 'ready' ? lib.earLog : undefined);
   const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
@@ -183,7 +187,6 @@ function Session({ plan }: { plan: SessionPlan }) {
     if (lib.status === 'loading') void library.load();
   }, [lib.status]);
 
-  const task = plan.tasks[run.at];
   const listens = !!task && LISTENS.has(task.drill);
   // A long task may pass without a touch, so its own length comes on top.
   useKeepAwake(!!task && stage !== 'resume' && stage !== 'summary', `${stage} ${run.at}`, 20 + (task?.seconds ?? 0) / 60);
@@ -231,16 +234,7 @@ function Session({ plan }: { plan: SessionPlan }) {
   };
 
   // Rest: the clock runs down and the next task's intro follows.
-  const restOver = useEffectEvent(toIntro);
-  useEffect(() => {
-    if (stage !== 'rest') return;
-    const id = setTimeout(() => {
-      const left = tick(rest.left, coachLeft());
-      if (left > 0) setRest({ ...rest, left });
-      else restOver();
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [stage, rest]);
+  const [restLeft, resetRest] = useCountdown(rest, stage === 'rest', toIntro);
 
   // A Close still saving when the user leaves another way (Back, the sidebar) keeps its mark but stays where they went.
   // A closure rather than a ref: the lint rejects passing a ref into the useState initializer that builds `close`.
@@ -315,8 +309,8 @@ function Session({ plan }: { plan: SessionPlan }) {
     }
     setRun(next);
     if (coached) {
-      const total = restAfter(task);
-      setRest({ left: total, total });
+      setRest(restAfter(task));
+      resetRest();
       setStage('rest');
     } else {
       startTask(plan.tasks[next.at] as Task);
@@ -383,7 +377,7 @@ function Session({ plan }: { plan: SessionPlan }) {
     return <Intro plan={plan} run={run} count={count} hint={listens && !tipSeen && mic.status === 'prompt'} voice={voice} onDismissHint={seeTip} onExit={exit} />;
   }
   if (stage === 'rest') {
-    return <Rest plan={plan} run={run} left={rest.left} total={rest.total} voice={voice} onSkip={toIntro} onExit={exit} />;
+    return <Rest plan={plan} run={run} left={restLeft} total={rest} voice={voice} onSkip={toIntro} onExit={exit} />;
   }
   if (stage === 'gate') {
     return (

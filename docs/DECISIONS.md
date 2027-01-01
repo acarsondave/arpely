@@ -49,6 +49,9 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **The coach only claims what the app measured.** It says a tie, a record or a run well below the best, and stays quiet in between.
 - **Clips are checked before they ship.** The scripts in `scripts/coach` check the words, the loudness and that the speaker is the right one. `publish.mjs` refuses a clip that skipped a step.
 - **Sound plays with an iPhone on silent.** `src/audio/speaker.ts` asks for a playback session just before a sound, and gives it back when the microphone turns on. Safari would otherwise end the recording.
+- **The rest and the result run on the clock.** Counted as one-second timers, a busy Mac made a minute's rest eight seconds longer. They still wait for a line being said.
+- **A line with no sound is reported.** Otherwise the count sits out the length of a line nobody heard.
+- **Each wait before a drill is kept in the diagnostics** (`count-in`), so a count that comes late can be explained from the file.
 
 ## Data and accounts
 

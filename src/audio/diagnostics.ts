@@ -21,7 +21,7 @@ const MARK_CAP = 500;
 /** A session is written at most this long after a change, at each drill's end and when the page hides. */
 const SAVE_MS = 15_000;
 
-type DrillKind = 'chords' | 'strum-timing' | 'picking' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider';
+type DrillKind = 'chords' | 'strum-timing' | 'picking' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider' | 'count-in';
 export type DrillSpec = {
   kind: DrillKind;
   mode?: 'changes' | 'clean';
@@ -104,7 +104,7 @@ class Drill {
   readonly strums = new Capped<StrumRow>(STRUM_CAP, (s) => s.n ?? 1);
   readonly events = new Capped<TimingEvent>(STRUM_CAP);
   // Frames: [ms, rms dB*10, floor dB*10, onset %, flags] in a ring of FRAME_CAP. Released by shed().
-  private ring: Float32Array | null = new Float32Array(FRAME_CAP * FRAME_W);
+  private ring: Float32Array | null;
   private frames = 0;
   private shedFrames = 0;
   private acc = { n: 0, sq: 0, peak: 0, onset: 0, samples: 0, flags: 0 };
@@ -113,6 +113,8 @@ class Drill {
 
   constructor(spec: DrillSpec) {
     this.spec = spec;
+    // Nothing listens between drills.
+    this.ring = spec.kind === 'count-in' ? null : new Float32Array(FRAME_CAP * FRAME_W);
   }
 
   get bytes() {

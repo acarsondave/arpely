@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { loadCount, sayCount } from '../audio/coachCount';
 import { countInto } from '../audio/countedIn';
+import { markCount } from '../audio/countLog';
 import { COUNT_STEP_MS, SAY_MS, skippedTalk } from './intro';
 
 /** The count is booked this long before its first beat: a busy page then can't make a word late. */
@@ -90,6 +91,7 @@ export function useIntroCount({ on, talk, step, clear, onBlocked, onStart }: Int
     const inMs = startedAt.current + talkMs.current - now;
     const wait = sayCount(inMs, stepMs.current);
     spoken.current = wait !== null;
+    markCount('count', `in ${Math.round(inMs + (wait ?? 0))} ms, a beat every ${Math.round(stepMs.current)}${wait === null ? ', silent' : ''}`);
     if (!wait) return false;
     talkMs.current += wait;
     setRetimed((n) => n + 1);
