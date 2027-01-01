@@ -79,3 +79,8 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **Offline files arrive in two parts.** Installing takes only what starts the app. Guitar notes and art follow when the app is idle.
 - **File length and lint suppressions can only go down.** `npm run ratchet` enforces it.
 - **knip fails the build on unused code.** Exports used only by tests are fine.
+
+## 2027-01-01: The wait before a drill runs on the clock, and is kept in the diagnostics
+- The rest and the result counted one-second timers, each late by whatever held the page up. With the page busy for 150 ms at a time, a minute's rest took 67.9 s. They now read the clock, as the drills' stopwatch does, and still wait for a line being said.
+- On Safari on a Mac a line the browser gave no sound was never reported, so the count sat out its full length in silence. It is reported now, as a line that didn't load already was.
+- Each wait is a `count-in` row in the diagnostics: the screens, the lines and their lengths, what was late, and how long the page was held up. The next late count can be explained from the file.

@@ -22,7 +22,7 @@ function Probe() {
 const wait = (seconds: number) => act(async () => vi.advanceTimersByTimeAsync(seconds * 1000));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   coach.over = coach.stopped = 0;
   onNext.mockClear();
 });
@@ -53,5 +53,21 @@ it('quiets the coach and starts over on Again', async () => {
   await wait(3);
   act(() => again());
   expect([left, coach.stopped]).toEqual([AUTO_NEXT, 1]);
+  view.unmount();
+});
+
+it('takes no longer on a page too busy to run its timers on time', async () => {
+  let lost = 0;
+  const now = performance.now.bind(performance);
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + lost);
+  const view = mount(<Probe />);
+  const from = performance.now();
+  // The page runs 250 ms of timers in every 420.
+  while (!onNext.mock.calls.length && performance.now() - from < 20_000) {
+    lost += 170;
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+  }
+  expect(performance.now() - from).toBeLessThan((AUTO_NEXT + 0.5) * 1000);
+  clock.mockRestore();
   view.unmount();
 });

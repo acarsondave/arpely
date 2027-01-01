@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { coachLeft, stopCoach } from '../audio/coach';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
+import { stopCoach } from '../audio/coach';
 import { ArrowCounterClockwise, Check, MicrophoneSlash, SkipForward } from '../ui/icons';
 import { SrLive } from '../ui/feedback';
 import { InfoTip } from '../ui/InfoTip';
@@ -7,7 +7,7 @@ import { Plaque } from '../ui/Plaque';
 import { useDesktop } from '../ui/media';
 import { CountRing } from './countRing';
 import { BestTrack } from './drill';
-import { AUTO_NEXT, tick } from './autoNext';
+import { AUTO_NEXT, useCountdown } from './autoNext';
 import { useRec } from './film';
 import { Act, Actions } from './frame';
 import { SignalBars } from './signalBars';
@@ -28,25 +28,11 @@ export function useOnEnd(over: boolean, settle: () => void) {
  * longer than what is left), then `onNext`. The second value puts it back for Again, which the coach makes way for.
  */
 export function useAutoNext(on: boolean, onNext: () => void) {
-  const active = !useRec()?.saving && on;
-  const [left, setLeft] = useState(AUTO_NEXT);
-  const next = useEffectEvent(onNext);
-  const over = left <= 0;
-  useEffect(() => {
-    if (!active) return;
-    if (over) {
-      next();
-      return;
-    }
-    const id = setInterval(() => {
-      const said = coachLeft();
-      setLeft((n) => tick(n, said));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [active, over]);
+  const saving = useRec()?.saving;
+  const [left, reset] = useCountdown(AUTO_NEXT, !saving && on, onNext);
   const restart = () => {
     stopCoach(true);
-    setLeft(AUTO_NEXT);
+    reset();
   };
   return [left, restart] as const;
 }
