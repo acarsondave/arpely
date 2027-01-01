@@ -39,6 +39,10 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **Headphones that are connected always carry the sound.** On a computer the microphone is the computer's own: opening the headphones' puts them in call mode, which thins the sound and hears a guitar badly. An iPhone plays sound where its microphone is, so listening on the phone would silence the headphones, and there they listen as well. A microphone picked in Settings stays, except a phone's own while headphones or an interface are connected. There are only names and sample rates to go on (`src/audio/headset.ts`, `src/audio/micChoice.ts`). If a computer's mic gives nothing but exact zeros for two seconds (a closed laptop's, say), Arpely goes back to the browser's choice, and doesn't move to that mic again until the page reloads. Firefox is left alone: its prompt already asks which microphone to use.
 - **A timer's metronome doesn't need the microphone.** Nothing listens during a timer, so the click plays through the speaker alone (`src/audio/clickTrack.ts`). Drills that listen click on the microphone's clock, which is what they measure against.
 - **The microphone belongs to the surface that turned it on.** `src/audio/lease.ts` turns it off on close only if that surface started it.
+- **A tune is found one line at a time: hear it, sing it, find it.** Then the whole of it without the tab. The microphone is closed while the player sings, so a voice can't be marked as a string.
+- **A found note is drawn where the tune's tab has it.** The microphone knows the pitch and not the string. The exercise stays in one position, which its first note names, so one place per pitch is right for a hand that stays there.
+- **Only found notes are drawn or read out.** The tab marks when the next note comes, never where it is. A replay lights up found notes only.
+- **The last tune comes back on a later day, once, from memory.** Bringing it back is what makes it stay.
 
 ## Coach voice
 
