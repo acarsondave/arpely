@@ -1,7 +1,7 @@
 // The cases for finding a tune. Shared word for word by Daily Fret and Arpely, where they are part of cases.ts: here a file has a length limit.
 import { TUNES, TuneFollower } from './notes';
 import { addRuns, today, type EarRun, type Part } from './path';
-import { DAY, MONDAY, START, room, same } from './caseKit';
+import { DAY, MONDAY, START, ok, room, same } from './caseKit';
 import { TuneHunt } from './tuneHunt';
 
 export const MARY: Part = { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' };
@@ -29,6 +29,15 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     hunt.mine(); same(r.played.at(-1)!.notes.map((n) => n.midi), [60, 58, 56]); r.wait(5);
     same([hunt.state.phase, hunt.state.at, hunt.state.replaying, hunt.run(1)!.replays], ['find', 3, false, 2]);
     hunt.show(); same([hunt.state.shown, hunt.run(1)!.peeked], [true, true]);
+  }],
+  ['in a phrase, a first note heard an octave off, or a change of octave, never leaves him stuck', () => {
+    const start = () => { const f = new TuneFollower(TUNES[0]!, 60); f.within(0, 7); return f; };
+    const play = (f: TuneFollower, by: number, ...n: number[]) => n.map((x) => f.hear(60 + by + x));
+    const off = start(); play(off, 12, 0); same(play(off, 0, 0, -2, -4, -2, 0, 0, 0).at(-1), 'right'); ok(off.done, 'after it was heard an octave off');
+    const on = start(); play(on, 12, 0); play(on, 0, -2); play(on, 0, 0, -2, -4, -2, 0, 0, 0); ok(on.done, 'after a note refused');
+    const moves = start(); play(moves, 0, 0, -2, -4, -2, 0);
+    same([play(moves, 12, 0, -2, -4), moves.at], [['wrong', 'wrong', 'again'], 5], 'what he found stays');
+    play(moves, 12, -2, 0, 0, 0); ok(moves.done, 'in the other octave');
   }],
   ['in a phrase, playing up to the next note is neither wrong nor right', () => {
     const t = TUNES[1]!, f = new TuneFollower(t, 60), play = (...n: number[]) => n.map((x) => f.hear(60 + x));

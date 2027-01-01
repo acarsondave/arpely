@@ -252,6 +252,8 @@ export class TuneFollower {
     const from = midi - this.startMidi;
     if (this.done) this.restart();
     this.recent = [...this.recent.slice(-2), from];
+    // One note is not enough to be sure of the octave: its first pluck can be heard an octave off.
+    if (this.shift !== null && this.at === 1 && from !== this.shift && from % 12 === 0) this.restart();
     if (this.shift === null) {
       if (from % 12 !== 0) return this.miss();
       this.shift = from;
@@ -275,9 +277,13 @@ export class TuneFollower {
       this.runUp = 1;
       return 'again';
     }
-    if (this.whole && this.at >= 3 && this.recent.length === 3 && this.recent.every((n, i) => n - this.recent[0]! === notes[i]! - notes[0]! && (n - notes[i]!) % 12 === 0)) {
-      this.shift = this.recent[0]!;
-      this.at = 3;
+    // Its first three notes in another octave: he goes on there, and keeps what he has found of a phrase.
+    const moved = this.recent[0]! - notes[this.from]!;
+    if (this.recent.length === 3 && moved % 12 === 0 && this.recent.every((n, i) => n - moved === notes[this.from + i])) {
+      const found = this.at - this.from;
+      this.shift = moved;
+      if (this.whole || found <= 3) this.at = this.from + 3;
+      else this.runUp = 3;
       return 'again';
     }
     return this.miss();

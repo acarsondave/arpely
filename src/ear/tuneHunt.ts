@@ -1,6 +1,6 @@
 // Finding a tune, one line of it at a time: hear it, sing it, find it, then the whole of it without the tab.
 // Shared word for word by Daily Fret and Arpely. Like stages.ts it has no screen: sound and microphone come in from outside.
-import { TUNES, TuneFollower, midiAt, type Song, type Spot, type Tune } from './notes';
+import { TUNES, TuneFollower, midiAt, type Spot, type Tune } from './notes';
 import type { EarRun, Part } from './path';
 import { FRESH, Stage, songSound, type EarIo, type Replayed, type Sound } from './stage';
 
@@ -64,9 +64,6 @@ export class TuneHunt extends Stage<TuneState> {
   hearTune(): void {
     if (this.state.phase === 'whole' || this.state.phase === 'done') this.sound(this.notes(0, this.state.tune.notes.length), () => {});
   }
-  restart(): void {
-    if (this.state.phase === 'whole') this.whole();
-  }
   /** Opens the tab of the phrase in hand. */
   show(): void { if (this.state.phase === 'find') this.set({ shown: true, peeked: true }); }
   /** Without a microphone the player says he found it. */
@@ -86,7 +83,7 @@ export class TuneHunt extends Stage<TuneState> {
   private firstNote(): Sound[] { return [{ midi: midiAt(this.state.start), at: 0, sec: 1.4 }]; }
   private notes(from: number, to: number): Sound[] {
     const { tune, start } = this.state;
-    return songSound({ notes: tune.notes.slice(from, to), beats: tune.beats.slice(from, to) } as unknown as Song, midiAt(start), TUNE_BEAT);
+    return songSound({ notes: tune.notes.slice(from, to), beats: tune.beats.slice(from, to) }, midiAt(start), TUNE_BEAT);
   }
   private sound(notes: Sound[], then: () => void): void {
     this.set({ playing: true });
