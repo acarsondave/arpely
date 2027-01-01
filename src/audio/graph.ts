@@ -1,6 +1,7 @@
-/* The browser's audio behind the mic: one context, its capture worklet and the click. */
+/* The browser's audio behind the mic: one context, its capture worklet, the click and the drums. */
 import workletUrl from './capture.worklet.ts?worker&url';
 import { clickWave } from './click';
+import { drumWave } from './drums';
 import type { AudioGraph } from './input';
 import { inTail } from './tail';
 
@@ -12,7 +13,20 @@ export function createGraph(): AudioGraph {
   let source: MediaStreamAudioSourceNode | null = null;
   let node: AudioWorkletNode | null = null;
   let sink: GainNode | null = null;
-  const clicks: (AudioBuffer | undefined)[] = [];
+  const buffers: Record<string, AudioBuffer> = {};
+  /** Plays a sound of the app's own at `at`, worked out once and kept under `key`; the returned function takes it back. */
+  const sound = (key: string, at: number, wave: () => Float32Array<ArrayBuffer>) => {
+    let buffer = buffers[key];
+    if (!buffer) {
+      const samples = wave();
+      buffer = buffers[key] = new AudioBuffer({ length: samples.length, sampleRate: ctx.sampleRate });
+      buffer.copyToChannel(samples, 0);
+    }
+    const played = new AudioBufferSourceNode(ctx, { buffer });
+    played.connect(ctx.destination);
+    played.start(at);
+    return () => played.stop();
+  };
   const unhook = () => GESTURES.forEach((type) => removeEventListener(type, again, true));
   // One listener per graph, so repeated resumes don't stack. A refused retry waits for the next gesture.
   const again = () => {
@@ -66,19 +80,8 @@ export function createGraph(): AudioGraph {
       source.connect(node);
     },
     now: () => ctx.currentTime,
-    click(at, accent, tone = 'strum') {
-      const key = (accent ? 1 : 0) + (tone === 'chord' ? 2 : 0);
-      let buffer = clicks[key];
-      if (!buffer) {
-        const wave = clickWave(ctx.sampleRate, accent, tone);
-        buffer = clicks[key] = new AudioBuffer({ length: wave.length, sampleRate: ctx.sampleRate });
-        buffer.copyToChannel(wave, 0);
-      }
-      const played = new AudioBufferSourceNode(ctx, { buffer });
-      played.connect(ctx.destination);
-      played.start(at);
-      return () => played.stop();
-    },
+    click: (at, accent, tone = 'strum') => sound(`${tone}:${accent}`, at, () => clickWave(ctx.sampleRate, accent, tone)),
+    drum: (at, drum) => sound(drum, at, () => drumWave(ctx.sampleRate, drum)),
     latency() {
       // Safari before 17.4 has no outputLatency; a guess would be worse than calibrating.
       if (typeof ctx.outputLatency !== 'number') return null;

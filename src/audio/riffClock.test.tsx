@@ -5,11 +5,15 @@ import { mount } from '../app/testDom';
 import { useRiffClock, type RiffTempo } from './riffClock';
 
 /** A context clock the test moves by hand, recording every click booked on it. */
-const clock = { t: 10, clicks: [] as number[] };
+const clock = { t: 10, clicks: [] as number[], drums: [] as { at: number; drum: string }[] };
 vi.mock('./browser', () => ({
   audioInput: {
     get clock() {
-      return { now: () => clock.t, latency: () => 0, click: (at: number) => (clock.clicks.push(at), () => undefined) };
+      return { now: () => clock.t, latency: () => 0, click: (at: number) => (clock.clicks.push(at), () => undefined), drum: (at: number, drum: string) => {
+        const hit = { at, drum };
+        clock.drums.push(hit);
+        return () => void clock.drums.splice(clock.drums.indexOf(hit), 1);
+      } };
     },
   },
 }));
@@ -38,6 +42,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   clock.t = 10;
   clock.clicks = [];
+  clock.drums = [];
 });
 afterEach(() => {
   Object.assign(way, { round: 0, out: 0 });
@@ -105,6 +110,20 @@ describe('useRiffClock', () => {
     mounted?.render(<Probe tempo={at(120, false)} />);
     play(0.1);
     expect(seen.at(-1)?.pos ?? 0).toBeLessThan(0);
+  });
+
+  it('counts in on the click and keeps time on the drums, with nothing left to sound once it is stopped', () => {
+    mounted = mount(<Probe tempo={{ ...at(60, true), bar: 8, drums: true }} />);
+    play(8.3);
+    expect(clock.clicks).toHaveLength(4);
+    const first = (clock.clicks[3] ?? NaN) + 1;
+    const beats = clock.drums.filter((d) => d.drum !== 'hat');
+    expect(beats.map((d) => d.drum)).toEqual(['kick', 'snare', 'kick', 'snare', 'kick']);
+    beats.forEach((d, i) => expect(d.at).toBeCloseTo(first + i, 6));
+    expect(clock.drums.filter((d) => d.drum === 'hat').map((d) => +(d.at - first).toFixed(3))).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5]);
+    mounted.unmount();
+    mounted = null;
+    expect(clock.drums.every((d) => d.at <= clock.t)).toBe(true);
   });
 
   it('says so when the audio clock stops, and takes it back when it runs again', () => {

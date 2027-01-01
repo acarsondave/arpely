@@ -20,8 +20,8 @@ beforeEach(() => void (rows.length = 0));
 
 const riff: UserRiff = { id: 'r', name: 'r', bpm: 100, slots: 4, bar: 4, beat: 2, notes: [{ s: 0, f: 0, t: 0 }, { s: 0, f: 1, t: 2 }], speed: 60, updatedAt: 0 };
 const laps = { from: 0, span: [0, 4], slotSec: 0.5, grain: 1 } as const;
-function Drill({ follow, run = 0, click = true }: { follow: Follow; run?: number; click?: boolean }) {
-  useRiffRecord(riff, { running: true, over: false, run, follow, laps, click, countIn: 4 });
+function Drill({ follow, run = 0, pulse = 'click' }: { follow: Follow; run?: number; pulse?: 'click' | 'off' }) {
+  useRiffRecord(riff, { running: true, over: false, run, follow, laps, pulse, countIn: 4 });
   return null;
 }
 
@@ -29,7 +29,7 @@ it('writes down the pass a switch of the metronome breaks off, and the steps of 
   const fresh = startFollow(riff);
   const { render, unmount } = mount(<Drill follow={fresh} />);
   render(<Drill follow={hearAt(fresh, 64, 0, laps).follow} />);
-  render(<Drill follow={fresh} click={false} />);
+  render(<Drill follow={fresh} pulse="off" />);
   unmount();
   expect(rows.filter((r) => !r.startsWith('end'))).toEqual([
     'run 60%, slots 0-4, count 4, click on',

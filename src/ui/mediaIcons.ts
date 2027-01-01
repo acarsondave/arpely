@@ -4,6 +4,7 @@ import {
   Camera01Icon,
   CameraOff02Icon,
   CenterFocusIcon,
+  DrumIcon,
   EarIcon,
   Film01Icon,
   GuitarIcon,
@@ -24,6 +25,7 @@ export const MusicNoteSimple = /*#__PURE__*/ icon(MusicNote04Icon, 'MusicNoteSim
 export const MusicNotes = /*#__PURE__*/ icon(MusicNote03Icon, 'MusicNotes');
 export const Waveform = /*#__PURE__*/ icon(AudioWave01Icon, 'Waveform');
 export const WaveTriangle = /*#__PURE__*/ icon(WaveTriangleIcon, 'WaveTriangle');
+export const Drum = /*#__PURE__*/ icon(DrumIcon, 'Drum');
 export const Ear = /*#__PURE__*/ icon(EarIcon, 'Ear');
 export const Guitar = /*#__PURE__*/ icon(GuitarIcon, 'Guitar');
 export const YoutubeLogo = /*#__PURE__*/ icon(YoutubeIcon, 'YoutubeLogo');

@@ -57,6 +57,7 @@ export function scriptedEnv({ device, level, permission = 'granted' }: InputScri
       swap: () => {},
       now: () => performance.now() / 1000,
       click: () => () => {},
+      drum: () => () => {},
       latency: () => null,
       close: async () => void (running = false),
     }),

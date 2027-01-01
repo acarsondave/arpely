@@ -1,5 +1,6 @@
 import { Kbd } from './Kbd';
 import { Metronome } from './icons';
+import { Drum } from './mediaIcons';
 
 /** The beat dots: the first a touch larger, the heard one lit. Off, hollow: an empty bar a tap fills. */
 function Beats({ on, beat, big, tight, beats }: { on: boolean; beat: number | null; big: boolean; tight: boolean; beats: number }) {
@@ -18,6 +19,8 @@ function Beats({ on, beat, big, tight, beats }: { on: boolean; beat: number | nu
 
 type Props = {
   on: boolean;
+  /** The beat is played on drums in place of the click. */
+  drums?: boolean;
   /** The beat being heard, 0-based in the bar; null lights none. */
   beat: number | null;
   beats: number;
@@ -37,17 +40,17 @@ type Props = {
  * Every drill's metronome switch: the glyph and the bar's beats as dots, so the click can be seen as well
  * as heard. On, it takes the tint like the drills' other toggles; the dots light only while it's on.
  */
-export function MetronomeToggle({ on, beat, beats, big, disabled, onClick, className = '', keyAtEdge = true, tight = false }: Props) {
+export function MetronomeToggle({ on, drums = false, beat, beats, big, disabled, onClick, className = '', keyAtEdge = true, tight = false }: Props) {
   return (
     <button
       type="button"
       aria-pressed={on}
-      aria-label="Metronome"
+      aria-label={drums ? 'Drums' : 'Metronome'}
       disabled={disabled}
       onClick={onClick}
       className={`press flex h-11 shrink-0 items-center rounded-full font-semibold ${tight ? 'gap-2 px-3' : 'gap-2.5 px-3.5'} disabled:opacity-50 ${big ? 'text-callout' : 'text-subhead'} ${on ? 'bg-tint/15 text-tint-text shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--tint)_55%,transparent)]!' : 'bg-cell text-label2 shadow-[inset_0_0_0_1px_var(--sep)]!'} ${className}`}
     >
-      <Metronome size={18} weight="bold" aria-hidden />
+      {drums ? <Drum size={18} weight="bold" aria-hidden /> : <Metronome size={18} weight="bold" aria-hidden />}
       <Beats on={on} beat={on ? beat : null} big={big} tight={tight && !big} beats={beats} />
       {/* A disabled toggle answers no key, so it names none. */}
       {big && !disabled && (
