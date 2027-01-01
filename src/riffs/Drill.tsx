@@ -22,7 +22,7 @@ import { MetronomeToggle } from '../ui/MetronomeToggle';
 import { Cue, cueSentence, isQuiet, restartSound } from './Cue';
 import { Chip, Shell, Stats } from './drillParts';
 import { RAMP, clamp, restartPass, startFollow, unscored, type Follow } from './follow';
-import { useKeptClick } from './keptClick';
+import { useKeptPulse } from './keptPulse';
 import { saveRiff } from './mine';
 import { NAMING_SEC, hearAt, sweep } from './playhead';
 import { Again, HearIt, HearProblem, StartPause } from './DrillButtons';
@@ -74,7 +74,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const [auto, setAuto] = useState(opening.auto);
   const [follow, setFollow] = useState<Follow>(() => startFollow(riff, opening.speed));
   const [bar, setBar] = useState<number | null>(null);
-  const [click, toggleClick] = useKeptClick(riff.id);
+  const [pulse, stepPulse] = useKeptPulse(riff.id);
   const [counting, setCounting] = useState(true);
   /** One run of the clock: a new one on Again, the count-in switch, and a tempo or loop change by hand. */
   const [run, setRun] = useState({ n: 0, count: true });
@@ -111,7 +111,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
     clickEvery: beat,
     bar: riff.bar,
     countIn: counts,
-    click,
+    click: pulse !== 'off', drums: pulse === 'drums',
     // An earned step speeds up the running line. Started over, the line would drop the rest of the bar and come in early.
     keepPhase: true,
   }, run.n);
@@ -133,7 +133,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const laps = { from: began.passes, span, slotSec, grain };
   // Right after a tempo change by hand or Again the reading is still the last run's: it can't judge the new pass.
   const reading = clock?.run === run.n && clock.start === began.start ? clock : null;
-  const record = useRiffRecord(riff, { running, over: phase === 'done', run: run.n, follow, laps, click, countIn: counts });
+  const record = useRiffRecord(riff, { running, over: phase === 'done', run: run.n, follow, laps, pulse, countIn: counts });
   const heardTo = useHeardNotes(running && !!clock, (midi, _cents, at) => {
     // Where the playhead was when the note was played: it is named about 0.1 s later. Before the count-in ends, nothing counts.
     const slots = reading?.exact(at) ?? NaN;
@@ -207,7 +207,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
     a: again,
     ...(phase === 'idle' && { h: hear }),
     l: cycleLoop,
-    m: toggleClick,
+    m: stepPulse,
     '-': () => setSpeed(-RAMP.step),
     '+': () => setSpeed(RAMP.step),
     '=': () => setSpeed(RAMP.step),
@@ -290,8 +290,8 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const toggles = (
     <>
       {!desk && <Chip on={bar !== null} icon={<Repeat size={18} weight="bold" aria-hidden />} label={loopLabel} onClick={cycleLoop} />}
-      <MetronomeToggle on={click} beat={clock ? beatOf(clock.pos, { bar: riff.bar, beat }, counts, span[0]) : null} beats={beatsIn(riff.bar, beat)}
-        big={desk} onClick={toggleClick} className="min-w-0 flex-auto justify-center" keyAtEdge={false} tight={!desk} />
+      <MetronomeToggle on={pulse !== 'off'} drums={pulse === 'drums'} beat={clock ? beatOf(clock.pos, { bar: riff.bar, beat }, counts, span[0]) : null} beats={beatsIn(riff.bar, beat)}
+        big={desk} onClick={stepPulse} className="min-w-0 flex-auto justify-center" keyAtEdge={false} tight={!desk} />
       <Chip on={counting} icon={<span className="flex gap-0.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="size-1.5 rounded-full bg-current" />)}</span>} label="Count-in" onClick={() => { setCounting((c) => !c); setRun((r) => ({ n: r.n + 1, count: true })); }} />
     </>
   );

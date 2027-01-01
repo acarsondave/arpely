@@ -1,4 +1,5 @@
 import type { ClickTone } from './click';
+import type { Drum } from './drums';
 import type { Microphone } from './headset';
 import type { Permission } from './inputState';
 
@@ -19,6 +20,8 @@ export interface AudioGraph {
   now(): number;
   /** Plays the metronome click at context time `at` (the timing drills' click unless `tone` says otherwise); the returned function cancels it if it hasn't played. */
   click(at: number, accent: boolean, tone?: ClickTone): () => void;
+  /** Plays one stroke of the drums at context time `at`; cancelled as a click is. */
+  drum(at: number, drum: Drum): () => void;
   /** Output plus input latency as the browser reports it, in seconds; null when it reports no output latency. */
   latency(): number | null;
   close(): Promise<void>;

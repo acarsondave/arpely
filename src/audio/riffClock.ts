@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audioInput } from './browser';
 import { firstClick, wasSpoken } from './countedIn';
+import { drumBeat } from './drums';
 import { roundTrip, wayToEar } from './headphonePair';
 
 /** How far ahead clicks are booked on the context clock: covers a timer that fires late. */
@@ -22,6 +23,8 @@ export type RiffTempo = {
   /** Count-in clicks before the first slot; 0 starts at once (a tempo step mid-drill). */
   countIn: number;
   click: boolean;
+  /** The click is a drum beat; the count-in stays a click. */
+  drums?: boolean;
   /** A new slotSec retunes the running click from its next beat instead of restarting it with a count-in. */
   keepPhase?: boolean;
 };
@@ -44,7 +47,7 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
   // The quarter-slot `pos` is for drawing; a note's timing needs the playhead to the sample.
   const exact = useRef<(t?: number) => number>(() => NaN);
   const [readExact] = useState(() => (t?: number) => exact.current(t));
-  const { slotSec, clickEvery, bar, countIn, click, keepPhase } = tempo;
+  const { slotSec, clickEvery, bar, countIn, click, drums, keepPhase } = tempo;
   const [from, to] = tempo.span;
   const live = audioInput.clock !== null;
   const last = useRef('');
@@ -78,8 +81,8 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     };
     exact.current = (t = graph.now()) => slotsAt(t - (roundTrip(graph) ?? 0));
     let booked = 0;
-    /** The first click is booked well ahead, so leaving before it takes it back. */
-    let first = { at: 0, stop: (): void => undefined };
+    /** Booked and not sounded yet, so leaving takes them back: the first click is booked well ahead, and a beat's last hat with its first stroke. */
+    let due: { at: number; stop: () => void }[] = [];
     let stood = { at: NaN, ticks: 0 };
     const book = () => {
       const now = graph.now();
@@ -97,8 +100,13 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
         // A stalled timer would book the missed clicks in the past as one burst: they're skipped.
         if (t >= now && (counting || click)) {
           const slot = (booked - countIn) * clickEvery;
-          const stop = graph.click(t, counting ? booked === 0 : (from + slot) % bar === 0);
-          if (booked === 0) first = { at: t, stop };
+          const inBar = (from + slot) % bar;
+          due = due.filter((s) => s.at > now);
+          if (counting || !drums) due.push({ at: t, stop: graph.click(t, counting ? booked === 0 : inBar === 0) });
+          else for (const { drum, part } of drumBeat(Math.floor(inBar / clickEvery), Math.round(bar / clickEvery), clickEvery)) {
+            const at = t + part * clickEvery * anchor.slot;
+            due.push({ at, stop: graph.drum(at, drum) });
+          }
         }
         booked++;
       }
@@ -116,12 +124,13 @@ export function useRiffClock(on: boolean, tempo: RiffTempo, run: number): { pos:
     book();
     return () => {
       clearInterval(timer);
-      if (first.at > graph.now()) first.stop();
+      const now = graph.now();
+      for (const s of due) if (s.at > now) s.stop();
       last.current = '';
       setAt(null);
       setStalled(false);
     };
-  }, [on, live, run, restartOn, from, to, clickEvery, bar, click]);
+  }, [on, live, run, restartOn, from, to, clickEvery, bar, click, drums]);
 
   return on && live && at ? { ...at, stalled, exact: readExact } : null;
 }

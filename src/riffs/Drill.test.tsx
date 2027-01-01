@@ -11,7 +11,7 @@ import type { Summary } from './session';
 /** The drill on its real clock: the test moves the context time and plays the notes. */
 const drill = vi.hoisted(() => ({ t: 10, heardTo: Infinity, hear: undefined as ((midi: number, cents: number, at: number) => void) | undefined }));
 vi.mock('../audio/browser', () => ({
-  audioInput: { subscribe: () => () => undefined, micInfo: () => null, clock: { now: () => drill.t, latency: () => 0, click: () => undefined } },
+  audioInput: { subscribe: () => () => undefined, micInfo: () => null, clock: { now: () => drill.t, latency: () => 0, click: () => undefined, drum: () => () => undefined } },
   useInputState: () => ({ status: 'live' }),
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => undefined }),
@@ -270,20 +270,22 @@ it('measures new headphones first: nothing runs until then, and the riff starts 
   expect(shown()).toContain('heard');
 });
 
-it('starts with its click on, and keeps it off in the riff where it was turned off', async () => {
-  const clicking = () => [...view.el.querySelectorAll('button[aria-pressed]')].some((b) => /metronome|click/i.test(`${b.getAttribute('aria-label')} ${b.textContent}`) && b.getAttribute('aria-pressed') === 'true');
+it('starts on its click, steps on to drums and to silence, and comes back as the riff was left', async () => {
+  const keeps = () => [...view.el.querySelectorAll('button[aria-pressed]')].filter((b) => /Metronome|Drums/.test(b.getAttribute('aria-label') ?? '')).map((b) => `${b.getAttribute('aria-label')} ${b.getAttribute('aria-pressed')}`).join();
   const open = async (id: string) => {
     view = mount(<RiffDrill riff={{ ...riff, id }} />);
     await act(async () => undefined);
   };
-  await open('r');
-  expect(clicking()).toBe(true);
-  key('m');
-  await act(async () => undefined);
-  view.unmount();
-  await open('r');
-  expect(clicking()).toBe(false);
-  view.unmount();
+  for (const then of ['Metronome true', 'Drums true', 'Metronome false', 'Metronome true']) {
+    await open('r');
+    expect(keeps()).toBe(then);
+    key('m');
+    await act(async () => undefined);
+    view.unmount();
+  }
+  // An older version of the app reads the riff's own switch: on with drums, as with the click.
+  expect(prefs.metronome?.['riff:r']).toBe(true);
+  expect(Object.values(prefs.metronome ?? {}).every((v) => typeof v === 'boolean')).toBe(true);
   await open('another');
-  expect(clicking()).toBe(true);
+  expect(keeps()).toBe('Metronome true');
 });

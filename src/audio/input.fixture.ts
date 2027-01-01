@@ -57,6 +57,7 @@ export function setup(opts: { supported?: boolean; gesture?: boolean; permission
         swap: (s) => void g.swapped.push(s),
         now: () => 0,
         click: () => () => {},
+        drum: () => () => {},
         latency: () => null,
         close: async () => {
           g.closed = true;

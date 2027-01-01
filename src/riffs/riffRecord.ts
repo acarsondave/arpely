@@ -3,6 +3,7 @@ import type { NoteCall } from '../audio/diagnostics';
 import { useDrillRecord } from '../audio/drillRecord';
 import type { UserRiff } from '../store/db';
 import type { Follow } from './follow';
+import type { Pulse } from './keptPulse';
 import { hearAt, type Laps } from './playhead';
 
 /* What the riff drill heard and why it did or didn't count, for the diagnostics. */
@@ -37,10 +38,10 @@ const marksOf = (f: Follow, marks: Follow['marks']) =>
     .map((m) => (m ? LETTER[m] : '-'))
     .join('');
 
-type Drill = { running: boolean; over: boolean; run: number; follow: Follow; laps: Laps; click: boolean; countIn: number };
+type Drill = { running: boolean; over: boolean; run: number; follow: Follow; laps: Laps; pulse: Pulse; countIn: number };
 
 /** Records the drill from Start to its result. Call the function it returns with every note heard, before the drill judges it. */
-export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps, click, countIn }: Drill): (midi: number, slots: number) => void {
+export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps, pulse, countIn }: Drill): (midi: number, slots: number) => void {
   const key = `${riff.id}|riff`;
   const record = useDrillRecord(key, run, over);
   const last = useRef(follow);
@@ -51,7 +52,7 @@ export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps
       () => ({ kind: 'riff', targets: [], pool: [], capo: null, settings: { riff: riff.id, bpm: riff.bpm, slots: riff.slots, bar: riff.bar, grain: laps.grain } }),
       { key, epoch: run },
     );
-    log.mark('run', `${follow.speed}%, slots ${laps.span.join('-')}, count ${countIn}, click ${click ? 'on' : 'off'}`);
+    log.mark('run', `${follow.speed}%, slots ${laps.span.join('-')}, count ${countIn}, ${pulse === 'drums' ? 'drums' : `click ${pulse === 'off' ? 'off' : 'on'}`}`);
     log.mark('steps', follow.steps.map((s) => `${s.t}:${s.notes[0]?.midi}`).join(' '));
     return log;
   });
@@ -64,7 +65,7 @@ export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps
       if (Object.keys(f.marks).length) log.event({ kind: 'pass', n: f.passes + 1, speed: f.speed, marks: marksOf(f, f.marks), whole: false });
       log.mark('stop');
     };
-  }, [running, run, click]);
+  }, [running, run, pulse]);
 
   useEffect(() => {
     if (follow.passes > last.current.passes) record.log?.event({ kind: 'pass', n: follow.passes, speed: last.current.speed, marks: marksOf(follow, follow.prev), whole: true });

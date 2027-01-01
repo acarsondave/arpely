@@ -64,8 +64,8 @@ export class AudioInput {
     return session.graph.running ? session.analysis.level : 0;
   }
 
-  /** The live context's clock and click, or null while not live: what a timing drill schedules on. */
-  get clock(): Pick<AudioGraph, 'sampleRate' | 'now' | 'click' | 'latency'> | null {
+  /** The live context's clock, click and drums, or null while not live: what a timing drill schedules on. */
+  get clock(): Pick<AudioGraph, 'sampleRate' | 'now' | 'click' | 'drum' | 'latency'> | null {
     const session = this.session;
     return this.state.status === 'live' && session ? session.graph : null;
   }
