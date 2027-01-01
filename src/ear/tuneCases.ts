@@ -62,6 +62,7 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     }, 0);
     const at = (t: number, from: number, to: number, ...n: number[]) => { const f = new TuneFollower(TUNES[t]!, 60); f.hear(60); f.within(from, to); n.forEach((x) => f.hear(60 + x)); return f.at; };
     same([at(0, 0, 7, 0, -2, -4, 0), at(2, 0, 6, 0, 0, 0), at(2, 6, 12, 0, 0, 2, 0, 5)], [3, 2, 10], 'the next note stays his to find');
+    same([at(0, 20, 26, 0, -2, -2, 0, 0, -2, -4), at(0, 20, 26, -2, -2)], [26, 20], 'going on from his last note, and a line that starts like the end of the one before');
   }],
   ['the last tune opens the next day, from memory, once', () => {
     const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);

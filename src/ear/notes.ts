@@ -241,6 +241,7 @@ export class TuneFollower {
     this.at = this.from = from;
     this.to = to;
     this.runUp = 0;
+    this.recent = [];
   }
 
   get done(): boolean {
@@ -267,6 +268,8 @@ export class TuneFollower {
         return 'again';
       }
       this.runUp = 0;
+      // It sounded like the start, but he was going on from the last note he found.
+      if (is(this.at + 1) && this.recent.length === 3 && this.recent.every((n, i) => n - this.shift! === notes[this.at - 1 + i])) return this.step(2);
     }
     if (is(this.at)) return this.step(1);
     // The same note picked again before the last one died can sound like one long note.
