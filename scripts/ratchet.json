@@ -402,7 +402,7 @@
     "src/ear/path.ts": 244,
     "src/ear/stage.ts": 105,
     "src/ear/stages.ts": 333,
-    "src/ear/tuneCases.ts": 60,
+    "src/ear/tuneCases.ts": 69,
     "src/ear/tuneHunt.ts": 137,
     "src/ear/turn.ts": 199,
     "src/imports/AddLessons.tsx": 150,
