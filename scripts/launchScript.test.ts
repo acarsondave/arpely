@@ -16,9 +16,14 @@ describe('what paints before the app', () => {
     page.className = '';
     page.removeAttribute('data-app');
     document.head.innerHTML = `<style>${/<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? ''}</style>`;
-    document.body.innerHTML = '<div id="boot"></div><main id="intro">Words for a crawler</main>';
+    document.body.innerHTML = '<div id="boot"><div id="stuck" class="boot-stuck"><button id="boot-again"></button></div></div><main id="intro">Words for a crawler</main>';
   });
-  afterEach(() => vi.useRealTimers());
+  const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
 
   const run = () => {
     new Function(script)();
@@ -42,15 +47,48 @@ describe('what paints before the app', () => {
     expect(shows('intro')).toBe(false);
   });
 
-  it.each([['missing', missing], ['thrown', thrown]])('stays the launch screen on a %s script, then gives up', (_, fail) => {
+  /** One load of the page whose script fails: what it did in the 12 seconds after. */
+  const failedLoad = (fail: () => void) => {
+    page.className = '';
+    reload.mockClear();
     run();
     fail();
     window.dispatchEvent(new Event('load'));
     vi.advanceTimersByTime(3000);
-    expect(page.className).toBe(''); // still the default above; happy-dom keeps a style once it is read
-    vi.advanceTimersByTime(3000);
-    expect(shows('intro')).toBe(true);
-    expect(shows('boot')).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(9000);
+    return reload.mock.calls.length ? 'again' : page.className;
+  };
+
+  it.each([['missing', missing], ['thrown', thrown]])('loads again on a %s script, for about three minutes, then says so with a key', (_, fail) => {
+    for (let i = 0; i < 18; i++) expect(failedLoad(fail)).toBe('again');
+    expect(failedLoad(fail)).toBe('no-app');
+    expect(shows('boot')).toBe(true);
+    expect(shows('intro')).toBe(false);
+    expect(shows('stuck')).toBe(true);
+    document.getElementById('boot-again')?.click();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(failedLoad(fail)).toBe('again');
+  });
+
+  it('leaves an app that starts alone, and gives the next release all its tries', () => {
+    failedLoad(missing);
+    expect(sessionStorage).toHaveLength(1);
+    reload.mockClear();
+    run();
+    thrown();
+    window.dispatchEvent(new Event('load'));
+    page.setAttribute('data-app', '');
+    vi.advanceTimersByTime(60_000);
+    expect(reload).not.toHaveBeenCalled();
+    expect(page.className).toBe('');
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('never loads again where the tries can’t be counted', () => {
+    vi.stubGlobal('sessionStorage', { getItem: () => { throw new Error('blocked'); } });
+    expect(failedLoad(missing)).toBe('no-app');
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('is the intro without scripts', () => {

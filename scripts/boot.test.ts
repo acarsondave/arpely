@@ -41,6 +41,10 @@ describe('launch screen', () => {
     expect(style).toContain(`rgb(${rgb(l3D)} /`);
   });
 
+  it('has its Try again key in the primary button’s colours', () => {
+    expect(style).toContain(`color: ${token('on-tint')}; background-color: ${token('tint')}`);
+  });
+
   it('waits out the hold-wait, enters and leaves on the motion tokens', () => {
     const ease = token('ease-out');
     expect(style).toContain(`${token('dur-enter')} ${ease} ${token('dur-hold-wait')} both`);
