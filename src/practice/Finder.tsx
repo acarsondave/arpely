@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Lock } from '../ui/icons';
+import { useDrillRecord } from '../audio/drillRecord';
 import { useHeardNotes } from '../audio/notes';
 import { useShortcuts } from '../app/shortcuts';
 import type { Outcome } from '../plan/run';
@@ -171,6 +172,15 @@ export function NoteFinder({ task, coached, byEar, ladder, onClimb, nextLabel, s
   const spent = useRef(0);
   const since = useRef(0);
   const live = running && state.status === 'ask';
+  const key = `${task.id}|finder`;
+  const [take, setTake] = useState(0);
+  const record = useDrillRecord(key, take, over);
+  useEffect(() => {
+    if (running) record.start(() => ({ kind: 'finder', targets: [], pool: [], capo: null, settings: { byEar, rung: standing.at, budgetMs: rung.budgetMs } }), { key, epoch: take });
+  }, [running, record, key, take, byEar, standing.at, rung.budgetMs]);
+  useEffect(() => {
+    if (running) record.log?.mark(state.status, state.status === 'ask' ? `${noteName(state.p.midi)} ${state.p.midi}` : state.heard);
+  }, [running, record, state]);
   useEffect(() => {
     if (!live) return;
     since.current = performance.now();
@@ -229,6 +239,7 @@ export function NoteFinder({ task, coached, byEar, ladder, onClimb, nextLabel, s
     const from = climbed ? climbed.ladder : standing;
     setStanding(from);
     reset();
+    setTake((n) => n + 1);
     setFound(0);
     setTimes([]);
     setLog([]);

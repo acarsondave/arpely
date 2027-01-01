@@ -86,6 +86,8 @@ export function Spider({ task, cfg, coached, nextLabel, session, best, onSettle,
   const counting = clock !== null && clock.pos < 0;
 
   useHeardNotes(running, (midi, _cents, at) => {
+    const pos = clock ? Math.round(clock.exact(at) * 100) / 100 : null;
+    record.log?.event({ kind: 'played', midi, pos });
     // The note's own time (not `pos`'s quarter steps, nor when detection got round to it) gates the count-in.
     if (!running || (clock && clock.exact(at) < -0.5)) return;
     setRun((r) => hearSpider(seq, r, midi, at, hearing));

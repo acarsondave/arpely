@@ -2,7 +2,8 @@
 import { HeldNotes, type HeldNote } from 'ear-engine';
 import type { GuitarPitch } from '../app/guitarPitch';
 import type { Ears } from '../ear/stage';
-import type { Held } from '../ear/turn';
+import { isPlayed, isSung, type Held } from '../ear/turn';
+import type { DrillLog } from './diagnostics';
 import type { AudioInput } from './input';
 import { SampleClock } from './sampleClock';
 import { inTail } from './tail';
@@ -15,6 +16,8 @@ const LIKELY_SEC = 0.35;
 /** Odds of a voice, as in src/ear/turn.ts. A note too short to be judged stands at one half. */
 const LIKELY_STRING = 0.3;
 const NOT_JUDGED = 0.5;
+/** Sung this long, a note is judged as an answer (src/ear/turn.ts). */
+const SUNG_SEC = 0.45;
 
 /** A held note as its fret: counted from the capo or the tuning, like every note the drills name. It grows with the note it is made from. */
 class Fretted implements Held {
@@ -45,17 +48,26 @@ export class EarListener {
   private deafUntil = 0;
   private last: Fretted | null = null;
   private told = false;
+  /** For the diagnostics: the lowest odds of a voice while the note lasted, and whether the exercise ever took it for a string. */
+  private low = 1;
+  private string = false;
+  private readonly log: () => Pick<DrillLog, 'event'> | null;
 
-  constructor(input: Pick<AudioInput, 'clock' | 'onBlock'>, pitch: GuitarPitch) {
+  constructor(input: Pick<AudioInput, 'clock' | 'onBlock'>, pitch: GuitarPitch, log: () => Pick<DrillLog, 'event'> | null = () => null) {
     this.input = input;
     this.pitch = pitch;
+    this.log = log;
   }
 
   /** Listens until the function it returns is called. */
   hear(ears: Ears): () => void {
     this.ears = ears;
     this.forget();
-    return this.input.onBlock((block, sampleRate, at) => this.take(block, sampleRate, at));
+    const stop = this.input.onBlock((block, sampleRate, at) => this.take(block, sampleRate, at));
+    return () => {
+      stop();
+      this.forget();
+    };
   }
 
   /** Passes nothing on until the app's own sound, `sec` seconds more of it, is over and the room is quiet. */
@@ -68,7 +80,17 @@ export class EarListener {
 
   private forget() {
     this.notes = null;
+    this.over();
+  }
+
+  /** The note held has ended: it goes into the diagnostics. A shorter one counts for nothing anywhere. */
+  private over() {
+    const { last } = this;
     this.last = null;
+    if (!last || last.sec < PICKED_SEC) return;
+    const hundredth = (x: number) => Math.round(x * 100) / 100;
+    const as = this.string ? 'string' : isSung(last) && last.sec >= SUNG_SEC ? 'voice' : 'neither';
+    this.log()?.event({ kind: 'held', midi: hundredth(last.midi), ms: Math.round(last.sec * 1000), voice: hundredth(last.voice), low: hundredth(this.low), by: last.of.by, as });
   }
 
   private take(block: Float32Array, sampleRate: number, at: number) {
@@ -77,7 +99,7 @@ export class EarListener {
     const heardAt = performance.now() - (now - at) * 1000;
     if (heardAt < this.deafUntil || inTail(at, now)) return this.forget();
     if (this.clock.gap(block, sampleRate, at) || !this.notes) {
-      this.last = null;
+      this.over();
       this.notes = new HeldNotes({ sampleRate, a4Hz: this.pitch.refHz });
     }
     this.notes.expectString = this.ears.guitarNext?.() ?? false;
@@ -91,13 +113,23 @@ export class EarListener {
   private pick(note: Fretted | null) {
     if (note !== this.last) {
       // Too short to be sure about, and over: it was still a note.
-      if (this.last && !this.told && this.last.voice <= NOT_JUDGED && this.last.sec >= PICKED_SEC) this.ears.picked?.(Math.round(this.last.midi));
+      if (this.last && !this.told && this.last.voice <= NOT_JUDGED && this.last.sec >= PICKED_SEC) {
+        this.string ||= !!this.ears.picked;
+        this.ears.picked?.(Math.round(this.last.midi));
+      }
+      this.over();
       this.last = note;
       this.told = false;
+      this.string = false;
+      this.low = 1;
     }
-    if (!note || this.told) return;
+    if (!note) return;
+    this.string ||= isPlayed(note);
+    if (note.sec >= PICKED_SEC) this.low = Math.min(this.low, note.voice);
+    if (this.told) return;
     if ((note.of.by === 'string' && note.sec >= PICKED_SEC) || (note.voice < LIKELY_STRING && note.sec >= LIKELY_SEC)) {
       this.told = true;
+      this.string ||= !!this.ears.picked;
       this.ears.picked?.(Math.round(note.midi));
     }
   }

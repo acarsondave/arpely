@@ -11,7 +11,7 @@ import type { Summary } from './session';
 /** The drill on its real clock: the test moves the context time and plays the notes. */
 const drill = vi.hoisted(() => ({ t: 10, heardTo: Infinity, hear: undefined as ((midi: number, cents: number, at: number) => void) | undefined }));
 vi.mock('../audio/browser', () => ({
-  audioInput: { clock: { now: () => drill.t, latency: () => 0, click: () => undefined } },
+  audioInput: { subscribe: () => () => undefined, micInfo: () => null, clock: { now: () => drill.t, latency: () => 0, click: () => undefined } },
   useInputState: () => ({ status: 'live' }),
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => undefined }),
@@ -108,7 +108,7 @@ it.each([['Metronome', 8], ['Count-in', 0]] as const)('marks slips and missed st
   play(66, first);
   play(64, first + 0.3);
   play(65, first + 2);
-  until(first + 4.2);
+  until(first + 5.2);
   first = begin(name, countSec);
   play(66, first);
   expect(shown()).toBe('wrong');

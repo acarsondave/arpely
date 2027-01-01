@@ -2,6 +2,7 @@
 import { guitarPitch, playedUp } from '../app/guitarPitch';
 import type { EarIo, Sound } from '../ear/stage';
 import { audioInput } from './browser';
+import type { DrillLog } from './diagnostics';
 import { EarListener } from './earListener';
 import { lengthOf, playEarNotes, readyEarNotes } from './earNotes';
 import { speakerLagMs } from './output';
@@ -21,17 +22,19 @@ export class EarRoom {
   private readonly timers = new Set<Timer>();
   private paused = false;
   private readonly onProblem: (why: string | null) => void;
+  private readonly log: () => Pick<DrillLog, 'event' | 'mark'> | null;
 
-  /** `onProblem` hears why nothing sounds, and null once a sound plays again. */
-  constructor(onProblem: (why: string | null) => void) {
+  /** `onProblem` hears why nothing sounds, and null once a sound plays again. `log` is where the diagnostics go. */
+  constructor(onProblem: (why: string | null) => void, log: () => Pick<DrillLog, 'event' | 'mark'> | null = () => null) {
     this.onProblem = onProblem;
+    this.log = log;
   }
 
   /** Readies the speaker, then gives an exercise its sound and ears. `quiet` leaves the microphone out: the player marks it himself. */
   async open(quiet: boolean): Promise<EarIo> {
     const mine = ++this.openings;
     const [pitch] = await Promise.all([guitarPitch(), readyEarNotes()]);
-    const ears = quiet ? null : new EarListener(audioInput, pitch);
+    const ears = quiet ? null : new EarListener(audioInput, pitch, this.log);
     if (mine === this.openings) {
       this.ears = ears;
       this.paused = false;
@@ -96,6 +99,7 @@ export class EarRoom {
 
   private sound(notes: readonly Sound[], up: number): number {
     this.asked?.stop();
+    this.log()?.mark('sound', notes.map((n) => n.midi).join(' '));
     const sec = lengthOf(notes);
     this.ears?.deafFor(Infinity);
     let wanted = true;
@@ -117,6 +121,7 @@ export class EarRoom {
         if (!wanted) return;
         console.warn('Ear training could not play its notes.', err);
         over(0, 0, soundProblem(err));
+        this.log()?.mark('sound-error', err instanceof Error ? err.message : undefined);
       },
     );
     const stop = () => {

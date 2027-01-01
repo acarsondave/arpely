@@ -57,6 +57,8 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **The rest and the result run on the clock.** Counted as one-second timers, a busy Mac made a minute's rest eight seconds longer. They still wait for a line being said.
 - **A line with no sound is reported.** Otherwise the count sits out the length of a line nobody heard.
 - **Each wait before a drill is kept in the diagnostics** (`count-in`), so a count that comes late can be explained from the file.
+- **Every drill that listens, and the tuner, writes to the diagnostics, as facts and never as sound.** A riff keeps a row for each note: which step it counted for, or how far it was from the step that wanted it. Ear training keeps the voice score of each note held. Playing a song doesn't open the microphone, and the first-run setup and the headphone check keep nothing.
+- **An export starts the next file where the last one ended.** The exported sittings stay on the device until a later file is saved, because a saved file can still get lost. With nothing new, the export gives the last file again. A sitting that goes on after the export is given again in full, and so is one that was cut short to fit. The device keeps 30 sittings or about 8 MB: one evening can be three sittings.
 
 ## Data and accounts
 
