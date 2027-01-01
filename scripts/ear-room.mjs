@@ -28,6 +28,13 @@ export function roomScript({ echo, refuse }) {
     gain.gain.value = echo;
     connect.call(connect.call(mic.ctx.createMediaStreamSource(stream), gain), mic.bus);
   };
+  /** What the microphone hears of each element. Stopped with pause() itself: a load() right after it drops the event. */
+  const heard = new WeakMap(), pause = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function () {
+    heard.get(this)?.stop();
+    heard.delete(this);
+    return pause.call(this);
+  };
   /** A file the app plays, at the microphone too. */
   const overhear = async (el) => {
     const { ctx, bus } = mic, src = ctx.createBufferSource(), gain = ctx.createGain();
@@ -36,7 +43,7 @@ export function roomScript({ echo, refuse }) {
     connect.call(connect.call(src, gain), bus);
     if (el.paused) return;
     src.start(0, el.currentTime);
-    el.addEventListener('pause', () => src.stop(), { once: true });
+    heard.set(el, src);
   };
   AudioNode.prototype.connect = function (to, ...rest) {
     if (to === this.context.destination && !(this.context instanceof OfflineAudioContext) && !(mic && this.context === mic.ctx)) {
