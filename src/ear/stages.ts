@@ -1,7 +1,7 @@
 // The exercises themselves, without a screen: what sounds, what is listened for, and when to go on.
 // Shared word for word by Daily Fret and Arpely; each draws them its own way. Sound, microphone and randomness come in from outside.
 import {
-  INTERVALS, NOTE_GAP, ORDER, PLAYS, PLAY_EVERY, TUNES, TuneFollower, learnQuestion, midiAt, tab, tellSet, testSet,
+  INTERVALS, NOTE_GAP, ORDER, PLAYS, PLAY_EVERY, TUNES, TuneFollower, learnQuestion, midiAt, tellSet, testSet,
   type HeardPair, type IntervalId, type Question, type Range, type Song, type Spot, type Tune,
 } from './notes';
 import { knownWith, type EarRun, type Part } from './path';
@@ -334,50 +334,137 @@ export class TellSet extends Stage<TellState> {
 
 // ---------------------------------------------------------------- find a tune
 
-export interface TuneState extends Replayed { tune: Tune; place: 0 | 1; start: Spot; at: number; best: number; last: 'right' | 'wrong' | 'again' | null; tab: Spot[] | null; peeked: boolean; playing: boolean; done: boolean; quiet: boolean }
+export type TunePhase = 'pick' | 'hear' | 'sing' | 'find' | 'got' | 'whole' | 'done';
+export interface TuneState extends Replayed {
+  tune: Tune;
+  place: 0 | 1;
+  start: Spot;
+  /** One phrase at a time: hear it, sing it, find it, got it. Then the whole tune without the tab. */
+  phase: TunePhase;
+  phrase: number;
+  /** Where the phrase begins and ends in the tune. */
+  from: number;
+  to: number;
+  /** How many notes are right so far, from the tune's start. */
+  at: number;
+  /** The notes found, which are the ones written down. */
+  best: number;
+  last: 'right' | 'wrong' | 'again' | null;
+  /** The phrase's tab is open before it is found. */
+  shown: boolean;
+  peeked: boolean;
+  playing: boolean;
+  quiet: boolean;
+  /** An earlier tune, played from memory. */
+  recall: boolean;
+}
+const TUNE_BEAT = 0.5;
 export class TuneHunt extends Stage<TuneState> {
-  private readonly follower: TuneFollower;
+  private follower: TuneFollower;
+  private fromMemory = 0;
   constructor(io: EarIo, part: Part) {
-    const tune = TUNES.find((t) => t.id === part.tune) ?? TUNES[0]!, place = part.place ?? 0, start = tune.starts[place];
-    super(io, { tune, place, start, at: 0, best: 0, last: null, tab: null, peeked: false, playing: false, done: false, quiet: !io.listen, ...FRESH });
+    const tune = TUNES.find((t) => t.id === part.tune) ?? TUNES[0]!, place = part.place ?? 0, start = tune.starts[place], recall = !!part.recall;
+    super(io, { tune, place, start, phase: recall ? 'whole' : 'pick', phrase: 0, from: 0, to: 0, at: 0, best: 0, last: null, shown: false, peeked: false, playing: false, quiet: !io.listen, recall, ...FRESH });
     this.follower = new TuneFollower(tune, midiAt(start));
-    this.hear({ picked: (midi) => this.take(midi), guitarNext: () => true });
+    this.hear({ picked: (midi) => this.take(midi), guitarNext: () => this.finding });
   }
-  start(): void {
-    this.clear();
-    this.set({ playing: true });
-    this.after(this.io.play(this.firstNote()), () => this.set({ playing: false }));
-  }
+  /** A tune to find waits for the choice; one from memory starts at once. */
+  start(): void { if (this.state.recall) this.whole(); }
   timeUp(): void {}
 
-  /** The first note, to start from. The place in the tune is kept. */
-  again(): void { this.sound(this.firstNote()); }
-  /** The whole tune, for somebody who doesn't have it in their head. */
-  hearTune(): void { this.sound(songSound(this.state.tune as unknown as Song, midiAt(this.state.start), 0.5)); }
-  restart(): void {
-    if (this.state.done) return;
-    this.follower.restart();
-    this.set({ at: 0, last: null });
-    this.start();
+  choose(id: string): void {
+    const tune = TUNES.find((t) => t.id === id);
+    if (!tune || this.state.phase !== 'pick') return;
+    const start = tune.starts[this.state.place];
+    this.follower = new TuneFollower(tune, midiAt(start));
+    this.set({ tune, start });
+    this.open(0);
   }
-  peek(): void { this.set({ tab: tab(this.state.tune, this.state.place), peeked: this.state.peeked || !this.state.done }); }
+
+  /** The phrase once more, or the first note when the whole tune is to come from memory. The place is kept. */
+  again(): void {
+    const { phase } = this.state;
+    if (phase === 'whole') this.sound(this.firstNote(), () => {});
+    else if (phase === 'hear' || phase === 'sing' || phase === 'find') this.sound(this.notes(this.state.from, this.state.to), () => this.goOn());
+  }
+  /** What he has so far, from the tune's start. */
+  mine(): void {
+    if (this.state.best && (this.state.phase === 'sing' || this.state.phase === 'find')) this.sound(this.notes(0, this.state.best), () => this.goOn());
+  }
+  hearTune(): void {
+    if (this.state.phase === 'whole' || this.state.phase === 'done') this.sound(this.notes(0, this.state.tune.notes.length), () => {});
+  }
+  restart(): void {
+    if (this.state.phase === 'whole') this.whole();
+  }
+  /** Opens the tab of the phrase in hand. */
+  show(): void { if (this.state.phase === 'find') this.set({ shown: true, peeked: true }); }
   /** Without a microphone the player says he found it. */
-  mark(): void { if (this.state.quiet) this.set({ done: true, best: this.state.tune.notes.length, at: this.state.tune.notes.length }); }
+  mark(): void {
+    if (!this.state.quiet) return;
+    if (this.state.phase === 'find') this.got();
+    else if (this.state.phase === 'whole') this.finish();
+  }
 
   run(at: number): EarRun | null {
-    const { tune, place, best, peeked, quiet, replays } = this.state;
-    return best ? { at, kind: 'tune', tune: tune.id, place, right: best, asked: tune.notes.length, replays, ...(peeked ? { peeked } : {}), ...(quiet ? { quiet } : {}) } : null;
+    const { tune, place, best, peeked, quiet, replays, recall } = this.state, right = recall ? this.fromMemory : best;
+    return right ? { at, kind: 'tune', tune: tune.id, place, right, asked: tune.notes.length, replays, ...(recall ? { recall } : {}), ...(peeked ? { peeked } : {}), ...(quiet ? { quiet } : {}) } : null;
   }
 
+  /** Whether his guitar is listened to now. While he sings it isn't: a voice taken for a string would be marked. */
+  private get finding(): boolean { return this.state.phase === 'find' || this.state.phase === 'whole'; }
   private firstNote(): Sound[] { return [{ midi: midiAt(this.state.start), at: 0, sec: 1.4 }]; }
-  private sound(notes: Sound[]): void {
+  private notes(from: number, to: number): Sound[] {
+    const { tune, start } = this.state;
+    return songSound({ notes: tune.notes.slice(from, to), beats: tune.beats.slice(from, to) } as unknown as Song, midiAt(start), TUNE_BEAT);
+  }
+  private sound(notes: Sound[], then: () => void): void {
     this.set({ playing: true });
-    this.replay(notes, () => this.set({ playing: false }));
+    this.replay(notes, () => { this.set({ playing: false }); then(); });
+  }
+  private open(phrase: number): void {
+    const { tune } = this.state, from = tune.phrases.slice(0, phrase).reduce((a, b) => a + b, 0), to = from + tune.phrases[phrase]!;
+    this.clear();
+    this.follower.within(from, to);
+    this.set({ phase: 'hear', phrase, from, to, at: from, last: null, shown: false, playing: true });
+    this.after(this.io.play(this.notes(from, to)), () => this.sing());
+  }
+  /** As long as the phrase takes, and a breath. */
+  private sing(): void {
+    this.set({ phase: 'sing', playing: false });
+    const last = this.notes(this.state.from, this.state.to).at(-1)!;
+    this.after(last.at + last.sec + 1, () => this.set({ phase: 'find' }));
+  }
+  /** After something was heard again. */
+  private goOn(): void { if (this.state.phase !== 'find') this.sing(); }
+  private got(): void {
+    const { to, tune, phrase } = this.state;
+    this.clear();
+    this.set({ phase: 'got', at: to, best: to, last: 'right', playing: false });
+    this.after(1.2, () => (to < tune.notes.length ? this.open(phrase + 1) : this.whole()));
+  }
+  private whole(): void {
+    const { tune, start } = this.state;
+    this.clear();
+    this.follower = new TuneFollower(tune, midiAt(start));
+    this.set({ phase: 'whole', at: 0, last: null, shown: false, playing: true });
+    this.after(this.io.play(this.firstNote()), () => this.set({ playing: false }));
+  }
+  private finish(): void {
+    this.clear();
+    this.fromMemory = this.state.tune.notes.length;
+    this.set({ phase: 'done', at: this.fromMemory, playing: false });
   }
   private take(midi: number): void {
-    if (this.state.done) return;
-    const last = this.follower.hear(midi);
-    this.set({ at: this.follower.at, best: this.follower.best, last, done: this.follower.done });
+    if (!this.finding) return;
+    const last = this.follower.hear(midi), { at } = this.follower;
+    if (this.state.phase === 'find') {
+      this.set({ at, best: Math.max(this.state.best, at), last });
+      if (this.follower.done) this.got();
+    } else {
+      this.fromMemory = Math.max(this.fromMemory, at);
+      this.set({ at, last });
+      if (this.follower.done) this.finish();
+    }
   }
 }
-

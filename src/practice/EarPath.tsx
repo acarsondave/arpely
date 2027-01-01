@@ -88,7 +88,7 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
     // Finding a note takes two minutes, a tune sometimes one: go on with what the time is for.
     if (!next.length && run && left >= LEAST) {
       if (part.kind === 'note') next = today(all, Date.now(), left);
-      else if (part.kind === 'tune') next = [{ ...part, ...nextTune(standing(all, Date.now()).runs), seconds: left }];
+      else if (part.kind === 'tune') next = [{ ...part, recall: false, ...nextTune(standing(all, Date.now()).runs), seconds: left }];
     }
     setParts([...parts.slice(0, at + 1), ...next]);
     setAt(at + 1);
@@ -202,7 +202,7 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
             last = undefined;
             return;
           }
-          if (last || (it instanceof FindNote ? it.state.phase !== 'done' : it instanceof TuneHunt || !it.state.full)) return;
+          if (last || (it instanceof FindNote ? it.state.phase !== 'done' : it instanceof TuneHunt ? !it.state.recall || it.state.phase !== 'done' : !it.state.full)) return;
           const wrong = it instanceof TellSet ? it.state.verdict === false : it instanceof LearnSet && it.state.verdict?.right === false;
           last = io.later(() => live && finish(it), wrong ? HOLD.wrong : HOLD.right);
         });
