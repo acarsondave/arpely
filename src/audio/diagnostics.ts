@@ -21,7 +21,7 @@ const MARK_CAP = 500;
 /** A session is written at most this long after a change, at each drill's end and when the page hides. */
 const SAVE_MS = 15_000;
 
-type DrillKind = 'chords' | 'strum-timing' | 'picking' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider' | 'count-in';
+type DrillKind = 'chords' | 'strum-timing' | 'picking' | 'strum-pattern' | 'playback' | 'chordtype' | 'nextchord' | 'scales' | 'spider' | 'finder' | 'riff' | 'ear' | 'tuner' | 'tuning-check' | 'count-in';
 export type DrillSpec = {
   kind: DrillKind;
   mode?: 'changes' | 'clean';
@@ -36,11 +36,18 @@ export type DrillSpec = {
   /** The drill's own constants (hold, quiet and stall times; a pattern's strokes). */
   settings: Record<string, unknown>;
 };
-type TimingEventIn =
+/** A note the riff drill heard. diagnosticsLegend.ts explains every field to the file's reader. */
+export type NoteCall = { kind: 'note'; midi: number; call: 'right' | 'wrong' | 'ignored' | 'count-in' | 'unplaced'; pos?: number; slot?: number; offMs?: number };
+type DrillEventIn =
   | { kind: 'timing'; bpm: number; offsetMs: number; scoredMs: number | null }
   | { kind: 'slot'; slot: number; stroke: string; offsetMs: number }
-  | { kind: 'rescored'; strums: number };
-type TimingEvent = TimingEventIn & { at: number };
+  | { kind: 'rescored'; strums: number }
+  | NoteCall
+  | { kind: 'pass'; n: number; speed: number; marks: string; whole: boolean }
+  | { kind: 'held'; midi: number; ms: number; voice: number; low: number; by: string; as: 'string' | 'voice' | 'neither' }
+  | { kind: 'pitch'; from: number | null; to: number | null; ms: number }
+  | { kind: 'played'; midi: number; pos: number | null };
+type DrillEvent = DrillEventIn & { at: number };
 type Mark = [number, string, (string | number | MicInfo | null)?];
 
 const r = (x: number, places: number) => Math.round(x * 10 ** places) / 10 ** places;
@@ -102,7 +109,7 @@ class Drill {
   end: number | null = null;
   readonly marks = new Capped<Mark>(MARK_CAP);
   readonly strums = new Capped<StrumRow>(STRUM_CAP, (s) => s.n ?? 1);
-  readonly events = new Capped<TimingEvent>(STRUM_CAP);
+  readonly events = new Capped<DrillEvent>(STRUM_CAP);
   // Frames: [ms, rms dB*10, floor dB*10, onset %, flags] in a ring of FRAME_CAP. Released by shed().
   private ring: Float32Array | null;
   private frames = 0;
@@ -113,12 +120,12 @@ class Drill {
 
   constructor(spec: DrillSpec) {
     this.spec = spec;
-    // Nothing listens between drills.
-    this.ring = spec.kind === 'count-in' ? null : new Float32Array(FRAME_CAP * FRAME_W);
+    // Only a chord drill hands its sound blocks over.
+    this.ring = spec.kind === 'chords' ? new Float32Array(FRAME_CAP * FRAME_W) : null;
   }
 
   get bytes() {
-    return 600 + this.kept * 30 + this.strums.sum((s) => 150 + s.c.length * 60) + this.marks.length * 24 + this.events.length * 70;
+    return 600 + this.kept * 30 + this.strums.sum((s) => 150 + s.c.length * 60) + this.marks.length * 40 + this.events.length * 100;
   }
 
   private get kept() {
@@ -219,14 +226,14 @@ export type DrillLog = {
   mic(info: MicInfo | null): void;
   /** One settled strum, the chord the drill asked for when it came, and the drill's call on it. */
   strum(h: Heard, target: string, call: string): void;
-  event(e: TimingEventIn): void;
+  event(e: DrillEventIn): void;
   /** One input block, the listener's levels for it and whether a new strike or settled strum came with it. */
   block(block: ArrayLike<number>, rate: number, level: Level, strike: boolean, settled: boolean): void;
   /** Why it ended: finish (the result screen), again, new (another ring or tempo) or leave. */
   end(why: string): void;
 };
 
-type Session = { id: number; drills: Drill[]; last: number; end: number | null; truncated: Set<string> };
+type Session = { id: number; drills: Drill[]; last: number; end: number | null; truncated: Set<string>; exported?: { last: number; at: number } };
 let current: Session | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let warned = false;
@@ -251,7 +258,13 @@ function budget(s: Session) {
 
 function snapshot(s: Session): StoredSession {
   budget(s);
-  return { id: s.id, start: s.id, end: s.end, last: s.last, bytes: bytesOf(s), drills: s.drills.map((d) => d.record()), ...(s.truncated.size ? { truncated: [...s.truncated] } : {}) };
+  const { exported } = s;
+  return { id: s.id, start: s.id, end: s.end, last: s.last, bytes: bytesOf(s), drills: s.drills.map((d) => d.record()), ...(s.truncated.size ? { truncated: [...s.truncated] } : {}), ...(exported?.last === s.last && { exported: exported.at }) };
+}
+
+/** A saved file holds this visit's sitting up to `last`. Practising on makes the whole of it new again. */
+export function sittingExported(id: number, last: number, at: number) {
+  if (current?.id === id) current.exported = { last, at };
 }
 
 function write(snap: StoredSession) {

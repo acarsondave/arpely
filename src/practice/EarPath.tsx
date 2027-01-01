@@ -19,6 +19,7 @@ import { DrillActs, EndAct } from './drillFoot';
 import { EarAbout } from './EarAbout';
 import { EarDone } from './earDone';
 import { useEarQuiet } from './earQuiet';
+import { stageLine, useEarRecord } from './earRecord';
 import { EarScreen } from './earScreen';
 import { FindView, LearnView, TellView, TuneView } from './earStages';
 import { Act, Actions, mmss, Page, ResultTop, Top } from './frame';
@@ -165,24 +166,28 @@ type PartRunProps = {
 /** One exercise from its first sound to its last answer. */
 function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title, onEnd, onOver, onLeft, onReplaying }: PartRunProps) {
   const [trouble, setTrouble] = useState<string | null>(null);
-  const [room] = useState(() => new EarRoom(setTrouble));
+  const record = useEarRecord(part, quiet, paused);
+  const [room] = useState(() => new EarRoom(setTrouble, () => record.log));
   const [stage, setStage] = useState<FindNote | LearnSet | TellSet | TuneHunt | null>(null);
   const [here] = useState(() => standing(addRuns(log, runs), Date.now()));
 
   // It ends once: moving on takes this screen away, which would otherwise keep the same answers again.
   const [ended] = useState(() => new Set<object>());
-  const over = (made: NonNullable<typeof stage>) => {
-    if (ended.has(made)) return;
-    ended.add(made);
-    made.end();
-    onOver(made.run(Date.now()));
-  };
-  const finish = useEffectEvent(over);
-  const leave = useEffectEvent((made: NonNullable<typeof stage>) => {
-    if (ended.has(made)) return;
+  const close = (made: NonNullable<typeof stage>) => {
+    if (ended.has(made)) return undefined;
     ended.add(made);
     made.end();
     const run = made.run(Date.now());
+    record.log?.mark('result', JSON.stringify(run));
+    return run;
+  };
+  const over = (made: NonNullable<typeof stage>) => {
+    const run = close(made);
+    if (run !== undefined) onOver(run);
+  };
+  const finish = useEffectEvent(over);
+  const leave = useEffectEvent((made: NonNullable<typeof stage>) => {
+    const run = close(made);
     if (run) onLeft(run);
   });
 
@@ -195,6 +200,14 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
         if (!live) return;
         const it = part.kind === 'note' ? new FindNote(io) : part.kind === 'learn' ? new LearnSet(io, part, here.range ?? FIRST_RANGE, songFor(here, part.on ?? 'P5')) : part.kind === 'tune' ? new TuneHunt(io, part) : new TellSet(io, part);
         made = it;
+        let line = '';
+        const note = () => {
+          const now = stageLine(it.state);
+          if (now !== line) record.log?.mark('state', now);
+          line = now;
+        };
+        note();
+        it.subscribe(note);
         // The last answer stays up long enough to be read, and heard when it was wrong.
         it.subscribe(() => {
           onReplaying(it.state.replaying);

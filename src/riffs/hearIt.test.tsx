@@ -16,7 +16,7 @@ vi.mock('../audio/player', () => ({
   },
 }));
 vi.mock('../audio/browser', () => ({
-  audioInput: { clock: { now: () => 0, latency: () => 0, click: () => undefined } },
+  audioInput: { subscribe: () => () => undefined, micInfo: () => null, clock: { now: () => 0, latency: () => 0, click: () => undefined } },
   useInputState: () => ({ status: 'off' }),
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => app.did.push('mic') }),

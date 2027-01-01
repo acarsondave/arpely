@@ -2,6 +2,7 @@
    out too, and the diagnostics file for a bug report. */
 import { useEffect, useRef, useState } from 'react';
 import { reread } from '../account/session';
+import type { DiagnosticsFile } from '../audio/diagnosticsFile';
 import { daysIn, downloadPractice, exportPractice, ImportError, importPractice, parsePractice, shareOrDownload } from '../account/practiceFile';
 import { appDb } from '../store/prefs';
 import { Bug, Check, CircleNotch, DownloadSimple, Export, WarningCircle } from '../ui/icons';
@@ -21,8 +22,8 @@ export function DataGroup() {
   const pick = useRef<HTMLInputElement>(null);
   const busy = out?.tone === 'busy';
   // The diagnostics file is built when the pane opens, not on the tap: iOS only opens the share sheet
-  // while the tap's activation lasts, and reading and fitting up to 3 MB can outlast it.
-  const log = useRef<{ at: Date; file: Promise<string | null>; ready?: string | null }>(null);
+  // while the tap's activation lasts, and reading and fitting several MB can outlast it.
+  const log = useRef<{ at: Date; file: Promise<DiagnosticsFile | null>; ready?: DiagnosticsFile | null }>(null);
   const prepare = () => {
     const at = new Date();
     const next: NonNullable<typeof log.current> = { at, file: import('../audio/diagnosticsFile').then((m) => m.diagnosticsFile(at)) };
@@ -62,7 +63,9 @@ export function DataGroup() {
       // Ready: share inside this tap. Still building: wait, and the share falls back to a download if refused.
       const file = built.ready !== undefined ? built.ready : await built.file;
       if (!file) return setOut({ row: 'log', tone: 'warn', text: 'Nothing to export yet' });
-      const how = await shareOrDownload(file, `arpely-diagnostics-${built.at.toISOString().slice(0, 10)}.json`);
+      const how = await shareOrDownload(file.json, `arpely-diagnostics-${built.at.toISOString().slice(0, 10)}.json`);
+      // Saved, so the next file starts after it. Not marked only means the same sittings come again.
+      if (how !== 'cancelled') await file.saved().catch((err: unknown) => console.warn('Diagnostics not marked as exported', err));
       setOut(how === 'cancelled' ? null : { row: 'log', tone: 'ok', text: 'Exported' });
     } catch (err) {
       console.error('Diagnostics export failed', err);
@@ -113,7 +116,7 @@ export function DataGroup() {
           title="Diagnostics"
           label={out?.row === 'log' && out.tone === 'ok' ? `Diagnostics, ${out.text}` : 'Export diagnostics'}
           after={after('log')}
-          accessory={<InfoTip text="What the microphone heard and decided in your last few sessions, never the audio. Send it with a bug report." />}
+          accessory={<InfoTip text="What the microphone heard and decided since your last export, never the audio. Send it with a bug report." />}
         />
         <LeftoverRows onError={(text) => setOut({ row: 'export', tone: 'bad', text })} onGone={() => document.getElementById('acct-data')?.focus()} />
       </Group>

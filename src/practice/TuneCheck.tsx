@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { usePitchFrames } from '../audio/pitch';
+import { usePitchRecord } from '../audio/pitchRecord';
 import { refCentsOf, REF_DEFAULT, STANDARD, type Tuning } from '../audio/tunings';
 import { capoPref } from '../app/capoPref';
 import { drillTuning, tuningSign } from '../app/guitarPitch';
@@ -43,9 +44,12 @@ export function TuneCheck({ onStart, onTune, onClose }: { onStart: () => void; o
   const listening = setup !== null && check.at < 6;
   // Every pitch frame steps the check (~20 a second); the screen redraws only when a string settles or a far note gets named.
   const inner = useRef(check);
+  const record = usePitchRecord('tuning-check', listening, { tuning: setup?.tuning.name, refHz: setup?.refHz, capo: setup?.capo });
   usePitchFrames(listening, (p) => {
     if (!setup) return;
+    record.hear(p);
     const next = stepCheck(inner.current, { ...p, midiFloat: p.midiFloat && p.midiFloat - setup.capo }, setup.tuning, refCentsOf(setup.refHz));
+    if (next.at !== inner.current.at) record.mark('string', `${next.at} ${next.cents[next.at - 1] ?? 0}c`);
     inner.current = next;
     if (next.at !== check.at || heardFar(next) !== heardFar(check)) setCheck(next);
   });

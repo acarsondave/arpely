@@ -27,6 +27,7 @@ import { saveRiff } from './mine';
 import { NAMING_SEC, hearAt, sweep } from './playhead';
 import { Again, HearIt, HearProblem, StartPause } from './DrillButtons';
 import { RiffResult } from './Result';
+import { useRiffRecord } from './riffRecord';
 import { addOffset, addPass, emptyTally, summarise } from './session';
 import { beatOf, beatsIn, countInFor, countInSlots, startSpeed } from './startSpeed';
 import { beatIn, beatsPerMinute, countRow, grainOf } from './count';
@@ -130,11 +131,13 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   }
 
   const laps = { from: began.passes, span, slotSec, grain };
-  // Right after a tempo step or Again the reading is still the last run's: it can't judge the new pass.
+  // Right after a tempo change by hand or Again the reading is still the last run's: it can't judge the new pass.
   const reading = clock?.run === run.n && clock.start === began.start ? clock : null;
+  const record = useRiffRecord(riff, { running, over: phase === 'done', run: run.n, follow, laps, click, countIn: counts });
   const heardTo = useHeardNotes(running && !!clock, (midi, _cents, at) => {
     // Where the playhead was when the note was played: it is named about 0.1 s later. Before the count-in ends, nothing counts.
     const slots = reading?.exact(at) ?? NaN;
+    record(midi, slots);
     if (!(slots >= -0.5 * grain)) return;
     setNamedAt(slots);
     const { late } = hearAt(follow, midi, slots, laps);

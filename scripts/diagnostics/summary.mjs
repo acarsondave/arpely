@@ -20,6 +20,9 @@ const line = (counts) =>
     .map(([k, n]) => `${k} ${n}`)
     .join(', ') || 'none';
 
+/** The drills that keep a row per note: the kind of row, and what to count it by. */
+const COUNTED = { riff: ['note', 'call'], ear: ['held', 'as'], tuner: ['pitch'], 'tuning-check': ['pitch'], spider: ['played'], scales: [], playback: [], chordtype: [], nextchord: [], finder: [] };
+
 /** The summary as lines of text, so a test can read it without a child process. */
 export function summarize(file) {
   if (file?.kind !== 'arpely-diagnostics') throw new Error('Not an Arpely diagnostics file');
@@ -28,7 +31,7 @@ export function summarize(file) {
     out.push('', `session ${i + 1}: ${new Date(s.start).toISOString()}, ${s.drills.length} drill(s)${s.truncated ? `, truncated: ${s.truncated.join(', ')}` : ''}`);
     for (const d of s.drills) {
       const mic = d.mic ? `${d.mic.sampleRate} Hz, ${d.mic.device}` : 'no mic info';
-      const what = d.kind === 'chords' ? `${d.mode} ${d.targets.join('-')}${d.capo ? ` capo ${d.capo}` : ''}` : d.kind === 'strum-pattern' ? `${d.settings?.pattern ?? 'pattern'} ${d.bpm} bpm` : `${d.bpm} bpm`;
+      const what = d.kind in COUNTED ? Object.entries(d.settings ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') : d.kind === 'chords' ? `${d.mode} ${d.targets.join('-')}${d.capo ? ` capo ${d.capo}` : ''}` : d.kind === 'strum-pattern' ? `${d.settings?.pattern ?? 'pattern'} ${d.bpm} bpm` : `${d.bpm} bpm`;
       const secs = d.end ? `${Math.round((d.end - d.start) / 1000)} s` : 'open';
       out.push(`  ${d.kind} ${what}, take ${d.epoch + 1}, ${secs}, ${mic}`);
       if (d.noise?.floorDb?.p50 != null) out.push(`    noise floor p50 ${d.noise.floorDb.p50} dB, p90 ${d.noise.floorDb.p90} dB; input p50 ${d.noise.rmsDb.p50} dB`);
@@ -41,6 +44,11 @@ export function summarize(file) {
         out.push(`    asked -> heard (strikes): ${line(cross)}`);
         const refusals = tally(d.strums.flatMap((r) => r.c.filter((c) => c[1] !== 'accept' && c[0] === r.target)), (c) => c[2]);
         out.push(`    target refused because: ${line(refusals)}`);
+      } else if (d.kind in COUNTED) {
+        const [kind, of] = COUNTED[d.kind];
+        const heard = d.events.filter((e) => e.kind === kind);
+        out.push(`    ${kind} ${heard.length}${d.eventsDropped ? ` (+${d.eventsDropped} dropped)` : ''}${of ? `: ${line(tally(heard, (e) => e[of]))}` : ''}, marks ${d.marks.length}`);
+        for (const e of d.events.filter((e) => e.kind === 'pass')) out.push(`    pass ${e.n} at ${e.speed}%: ${e.marks}${e.whole ? '' : ' (broken off)'}`);
       } else if (d.kind === 'strum-pattern') {
         const slots = d.events.filter((e) => e.kind === 'slot');
         out.push(`    strums ${slots.length}${d.eventsDropped ? ` (+${d.eventsDropped} dropped)` : ''}: ${line(tally(slots, (e) => e.stroke || 'rest'))}`);

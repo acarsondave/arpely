@@ -93,6 +93,20 @@ describe('EarListener', () => {
     expect(picked.mock.calls).toEqual([[52]]);
   });
 
+  it('records each held note once, as a string or a voice, and the one cut off when it stops', () => {
+    const { input, sing } = room();
+    const event = vi.fn();
+    const ears = new EarListener(input, { up: 0, refHz: 440 }, () => ({ event }));
+    const stop = ears.hear({ guitarNext: () => true });
+    sing(55, 1, { fall: 3 });
+    sing(null, 0.4);
+    expect(event.mock.calls).toEqual([[expect.objectContaining({ kind: 'held', as: 'string' })]]);
+    sing(52, 1);
+    stop();
+    expect(event).toHaveBeenCalledTimes(2);
+    expect((event.mock.calls[1]?.[0] as { midi: number }).midi).toBeCloseTo(52, 0);
+  });
+
   it('stops listening when told to', () => {
     const { input, sing } = room();
     const held = vi.fn();

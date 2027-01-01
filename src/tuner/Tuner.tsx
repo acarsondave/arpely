@@ -19,6 +19,7 @@ import { useKeepAwake } from '../app/keepAwake';
 import { useInputLevel, useInputState, useMicLease } from '../audio/browser';
 import type { InputState } from '../audio/input';
 import { usePitchFrames } from '../audio/pitch';
+import { usePitchRecord } from '../audio/pitchRecord';
 import { micShort } from '../app/mic';
 import { useCapo } from '../app/utilities';
 import { useShortcuts } from '../app/shortcuts';
@@ -380,7 +381,13 @@ export function Tuner() {
   useEffect(() => dispatch({ kind: 'restart' }), [tuning, refHz]);
 
   const refCents = refCentsOf(refHz);
-  usePitchFrames(live, (r) => dispatch({ kind: 'hear', r, tuning, refCents }));
+  const record = usePitchRecord('tuner', live, { tuning: tuning.name, refHz });
+  const tuned = tuner.marks.map((m) => Number(m.s === 'ok')).join('');
+  useEffect(() => record.mark('strings', tuned), [record, tuned]);
+  usePitchFrames(live, (r) => {
+    record.hear(r);
+    dispatch({ kind: 'hear', r, tuning, refCents });
+  });
 
   const pinAt = (i: number) => dispatch({ kind: 'pin', string: tuner.pinned === i ? null : i });
   // Per string with nothing pinned starts on the string in hand, else the lowest one not yet in tune.

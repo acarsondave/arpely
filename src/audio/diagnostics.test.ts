@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 const load = async () => ({ ...(await import('./diagnostics')), ...(await import('./diagnosticsFile')) });
 const mic = { sampleRate: RATE, device: 'Test mic', settings: { echoCancellation: false } };
 const spec = (epoch = 0) => ({ kind: 'chords' as const, mode: 'changes' as const, targets: ['G'], pool: ['G'], capo: null, epoch, mic: null, settings: {} });
-const exported = async () => JSON.parse((await (await load()).diagnosticsFile(new Date())) ?? 'null');
+const exported = async () => JSON.parse((await (await load()).diagnosticsFile(new Date()))?.json ?? 'null');
 
 /** Plays `chords` into a changes drill the way useChordDrill wires it. */
 async function drill(ring: string[], chords: string[]) {
@@ -73,10 +73,13 @@ describe('diagnostics', () => {
     expect(text).toMatch(heard ? /asked -> heard \(strikes\): .*G -> G/ : new RegExp(`asked -> heard \\(strikes\\): G -> none ${n(strikes)}`));
   }, 30_000);
 
-  it('keeps only the newest five sessions in storage', async () => {
-    const { saveSession, loadSessions } = await import('./diagnosticsStore');
-    for (let id = 1; id <= 7; id++) await saveSession({ id, bytes: 10, drills: [] });
-    expect((await loadSessions()).map((s) => s.id)).toEqual([3, 4, 5, 6, 7]);
+  it('keeps the newest thirty sessions, within the space for all of them, and drops exported ones first', async () => {
+    const { saveSession, loadSessions, STORE_BYTES } = await import('./diagnosticsStore');
+    const ids = async () => (await loadSessions()).map((s) => s.id).sort((a, b) => a - b);
+    for (let id = 1; id <= 32; id++) await saveSession({ id, bytes: 10, drills: [], ...(id === 20 && { exported: 1 }) });
+    expect(await ids()).toEqual([...Array(33).keys()].filter((id) => id > 1 && id !== 20));
+    await saveSession({ id: 40, bytes: STORE_BYTES - 20, drills: [] });
+    expect(await ids()).toEqual([31, 32, 40]);
   });
 
   it('never grows past its caps, however long a drill runs, and folds a long ring', async () => {
