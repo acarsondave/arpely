@@ -64,6 +64,7 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 
 - **Practice lives in IndexedDB, and the app works without an account.** An account adds sync through Firebase Auth and Firestore. The Firebase SDK loads only when it is needed.
 - **Each change is one read-and-write transaction.** Two open tabs can then never overwrite each other's work.
+- **A past day finds its task in the kept routine versions.** So a version is dropped past the newest 50 only when no day needs it for a name. A new length keeps the task, and its best with it; other chords or another tempo make a new one.
 - **A ready-made riff keeps only your progress until you edit it.** A note corrected in a later version then still reaches you. When two devices disagree, the newer notes are kept along with the later practice and the higher speed.
 - **A riff stores its tempo twice.** `bpm` counts slots a minute, so older versions still play it right, and `tempo` is the beats a minute you see.
 - **Practice from Daily Fret keeps arriving.** Both apps share a Firebase project. Arpely reads the old record after sign-in and later on return, and never writes to it. A day already brought across is not taken again, so something you cleared stays cleared.

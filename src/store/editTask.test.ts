@@ -54,11 +54,9 @@ describe('editing a task', () => {
     expect(savedAs(task, { ...draftOf(task, ''), note: ' Slowly ' })).toEqual([{ ...task, note: 'Slowly' }]);
   });
 
-  it('keeps what it has no field for through a new length, but as a new task', () => {
+  it('keeps what it has no field for through a new length, and stays the same task', () => {
     const block: Task = { id: 'd', title: 'Rock · A', drill: 'trainer', seconds: 60, note: '', group: 'Rock', chords: ['D'], tempo: 95 };
-    const [saved] = savedAs(block, { ...draftOf(block, ''), seconds: 120 });
-    expect(saved).toEqual({ ...block, id: saved?.id, seconds: 120 });
-    expect(saved?.id).not.toBe('d');
+    expect(savedAs(block, { ...draftOf(block, ''), seconds: 120 })).toEqual([{ ...block, seconds: 120 }]);
   });
 
   it('leaves a removed pair and another drill’s chords behind', () => {
