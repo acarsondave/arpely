@@ -213,7 +213,8 @@ export function barLines(tune: Tune): boolean[] {
 
 /**
  * Follows somebody finding a tune. Hunting is the exercise, so a wrong note only waits; it never sends them back.
- * One missed note in a row is let through, and any number of repeats: a right note the microphone lost is worse than a gap.
+ * Repeats the microphone ran together are let through, and in the whole tune one lost note in a row. In a phrase a note
+ * counts only once he has played it: what is found is written down, so passing one over would give it away.
  */
 export class TuneFollower {
   /** How many notes of the tune are right so far, from its start. */
@@ -258,6 +259,7 @@ export class TuneFollower {
       if (from % 12 !== 0) return this.miss();
       this.shift = from;
     }
+    if (this.octave() !== this.shift && this.move()) return 'again';
     const is = (i: number) => i < this.to && from - this.shift! === notes[i];
     if (this.runUp) {
       if (is(this.from + this.runUp)) {
@@ -271,21 +273,13 @@ export class TuneFollower {
     let after = this.at;
     while (this.at > this.from && after < this.to && notes[after] === notes[this.at - 1]) after++;
     if (is(after)) return this.step(after - this.at + 1);
-    if (is(this.at + 1) && notes[this.at + 1] !== notes[this.at]) return this.step(2);
+    if (this.whole && is(this.at + 1) && notes[this.at + 1] !== notes[this.at]) return this.step(2);
     // In one phrase, going back to its start is playing up to the next note. In the whole tune it is starting again.
     if (!this.whole && this.at - this.from > 1 && is(this.from)) {
       this.runUp = 1;
       return 'again';
     }
-    // Its first three notes in another octave: he goes on there, and keeps what he has found of a phrase.
-    const moved = this.recent[0]! - notes[this.from]!;
-    if (this.recent.length === 3 && moved % 12 === 0 && this.recent.every((n, i) => n - moved === notes[this.from + i])) {
-      const found = this.at - this.from;
-      this.shift = moved;
-      if (this.whole || found <= 3) this.at = this.from + 3;
-      else this.runUp = 3;
-      return 'again';
-    }
+    if (this.move()) return 'again';
     return this.miss();
   }
 
@@ -294,6 +288,23 @@ export class TuneFollower {
     this.runUp = 0;
     this.shift = null;
     this.recent = [];
+  }
+
+  /** How far off the last three notes are if they are its first three, else null. */
+  private octave(): number | null {
+    const moved = (this.recent[0] ?? NaN) - this.tune.notes[this.from]!;
+    return this.recent.length === 3 && moved % 12 === 0 && this.recent.every((n, i) => n - moved === this.tune.notes[this.from + i]) ? moved : null;
+  }
+
+  /** Its first three notes, in this octave or another: he goes on there, and keeps what he has found of a phrase. */
+  private move(): boolean {
+    const moved = this.octave();
+    if (moved === null) return false;
+    const found = this.at - this.from;
+    this.shift = moved;
+    if (this.whole || found <= 3) this.at = this.from + 3;
+    else this.runUp = 3;
+    return true;
   }
 
   private get whole(): boolean {

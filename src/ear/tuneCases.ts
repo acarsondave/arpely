@@ -47,6 +47,22 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     f.within(7, 14); same([play(5, 5, 3), f.at], [['right', 'right', 'wrong'], 9]);
     play(4, 4, 2, 2, 0); same([f.at, f.done], [14, true], 'a phrase ends with the tune');
   }],
+  ['in a phrase, only notes he played are found, wherever he starts again', () => {
+    for (const t of TUNES) t.phrases.reduce((from, size) => {
+      const line = t.notes.slice(from, from + size);
+      for (const by of [0, 12, -12]) for (let found = 0; found < size; found++) {
+        const f = new TuneFollower(t, 60), heard = new Set<number>(), at = `${t.id} ${from} ${by} ${found}`;
+        const play = (n: number, o: number) => { f.hear(60 + o + n); heard.add(o + n); ok(t.notes.slice(from, f.at).every((x) => heard.has(x) || heard.has(by + x)), `${at}: gives a note away`); };
+        f.hear(60); f.within(from, from + size); // the octave is known from the line before
+        line.slice(0, found).forEach((n) => play(n, 0));
+        for (let go = 0; go < 2 && !f.done; go++) for (const n of line) if (!f.done) play(n, by);
+        ok(f.done, `${at}: stuck`);
+      }
+      return from + size;
+    }, 0);
+    const at = (t: number, from: number, to: number, ...n: number[]) => { const f = new TuneFollower(TUNES[t]!, 60); f.hear(60); f.within(from, to); n.forEach((x) => f.hear(60 + x)); return f.at; };
+    same([at(0, 0, 7, 0, -2, -4, 0), at(2, 0, 6, 0, 0, 0), at(2, 6, 12, 0, 0, 2, 0, 5)], [3, 2, 10], 'the next note stays his to find');
+  }],
   ['the last tune opens the next day, from memory, once', () => {
     const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);
     const plan = (l: typeof log, day: number, sec = 600) => today(l, MONDAY + day * DAY, sec).map((p) => [p.kind, p.recall ?? false, p.tune, p.seconds]);
