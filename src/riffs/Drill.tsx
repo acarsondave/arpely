@@ -75,7 +75,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   const [bar, setBar] = useState<number | null>(null);
   const [click, toggleClick] = useKeptClick(riff.id);
   const [counting, setCounting] = useState(true);
-  /** One run of the clock: a new one on Again, a tempo or loop change, and a stepped-up pass (that one with no count). */
+  /** One run of the clock: a new one on Again, the count-in switch, and a tempo or loop change by hand. */
   const [run, setRun] = useState({ n: 0, count: true });
   const [seen, setSeen] = useState(0);
   const [tally, setTally] = useState(emptyTally);
@@ -84,11 +84,8 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
   if (follow.passes !== seen) {
     setSeen(follow.passes);
     if (follow.passes > seen) setTally((t) => addPass(t, follow.prev));
-    if (follow.sped) {
-      setRun((r) => ({ n: r.n + 1, count: false }));
-      // A step the player earned isn't the rules' pick any more.
-      setAuto(false);
-    }
+    // A step the player earned isn't the rules' pick any more.
+    if (follow.sped) setAuto(false);
   }
   const best = Math.max(riff.speed, follow.speed);
   const prevSpeed = follow.sped ? follow.speed - RAMP.step : undefined;
@@ -114,6 +111,8 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
     bar: riff.bar,
     countIn: counts,
     click,
+    // An earned step speeds up the running line. Started over, the line would drop the rest of the bar and come in early.
+    keepPhase: true,
   }, run.n);
   const play = usePlayback();
 
@@ -290,7 +289,7 @@ export function RiffDrill({ riff }: { riff: UserRiff }) {
       {!desk && <Chip on={bar !== null} icon={<Repeat size={18} weight="bold" aria-hidden />} label={loopLabel} onClick={cycleLoop} />}
       <MetronomeToggle on={click} beat={clock ? beatOf(clock.pos, { bar: riff.bar, beat }, counts, span[0]) : null} beats={beatsIn(riff.bar, beat)}
         big={desk} onClick={toggleClick} className="min-w-0 flex-auto justify-center" keyAtEdge={false} tight={!desk} />
-      <Chip on={counting} icon={<span className="flex gap-0.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="size-1.5 rounded-full bg-current" />)}</span>} label="Count-in" onClick={() => setCounting((c) => !c)} />
+      <Chip on={counting} icon={<span className="flex gap-0.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="size-1.5 rounded-full bg-current" />)}</span>} label="Count-in" onClick={() => { setCounting((c) => !c); setRun((r) => ({ n: r.n + 1, count: true })); }} />
     </>
   );
   const againBtn = phase === 'idle' ? <HearIt play={play} onClick={hear} desk={desk} /> : <Again onClick={again} desk={desk} />;

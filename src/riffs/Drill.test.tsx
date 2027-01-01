@@ -173,7 +173,7 @@ it('counts misses and timing from the start of a looped bar, lap after lap', () 
   expect(shown()).toBe('75% clean, spread 67');
 });
 
-it('starts the pass after a tempo step with nothing marked', () => {
+it('runs on through an earned tempo step: the next pass starts on the next bar line, at the new speed', () => {
   view = mount(<RiffDrill riff={riff} />);
   const first = begin('Start');
   play(64, first);
@@ -182,9 +182,13 @@ it('starts the pass after a tempo step with nothing marked', () => {
   play(65, first + 6);
   expect(view.el.textContent).toContain('Tempo up to 65 percent');
   expect(shown()).toBe('now');
-  // The new pass starts 0.12 s after the last one was done.
-  play(64, first + 6.1 + 0.12);
+  // Two passes of four slots, a second each; from there a slot is 60 / 65 s.
+  const bar = first + 8;
+  play(64, bar);
   expect(shown()).toBe('heard now');
+  play(65, bar + 2 * (60 / 65));
+  press('End');
+  expect(shown()).toBe('100% clean, spread 0');
 });
 
 it.each([0.6, 0.3])('misses the note a player leaves out of a run of equal ones, also when he plays a little ahead, with slots of %s s', (slot) => {
