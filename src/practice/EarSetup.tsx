@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EarPartPicture, earCaption, earToday } from '../drills/earToday';
-import { minutes, partName, STEP_NAMES } from '../drills/earPlan';
+import { minutes, partTitle, STEP_NAMES } from '../drills/earPlan';
 import { addRuns } from '../ear/path';
 import { storageSentence } from '../store/db';
 import { library, useLibrary } from '../store/library';
@@ -52,7 +52,7 @@ export function EarSetup({ task, onStart, onClose }: { task: Task; onStart: () =
           <ul className="flex flex-col gap-2 text-title3 font-semibold">
             {parts.map((p, i) => (
               <li key={i} className="flex justify-between gap-4">
-                {partName(p)}
+                {partTitle(p)}
                 <span className="num font-normal text-label2">{minutes(p.seconds)}</span>
               </li>
             ))}

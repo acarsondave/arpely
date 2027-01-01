@@ -30,6 +30,8 @@ export interface EarRun {
   place?: 0 | 1;
   /** Tune: the tab was opened, so it was not found by ear. */
   peeked?: boolean;
+  /** Tune: one found on an earlier day, played from memory. */
+  recall?: boolean;
   /** Test: right and asked per interval. */
   per?: Partial<Record<IntervalId, [number, number]>>;
   /** Go: the step chosen by hand. */
@@ -177,13 +179,13 @@ export function standing(log: EarLog | undefined, now: number): Standing {
   return s;
 }
 
-export interface Part { kind: StepKind | 'tune'; on?: IntervalId; level: number; seconds: number; why: string; tune?: string; place?: 0 | 1 }
+export interface Part { kind: StepKind | 'tune'; on?: IntervalId; level: number; seconds: number; why: string; tune?: string; place?: 0 | 1; /** A tune found before, from memory. */ recall?: boolean }
 
 const LEARN_WHY = ['with the shape on screen', 'without looking', 'on other strings', 'anywhere on the neck'];
 
 /** The tune to look for: the first one not yet found in both places. After all of them, round again. */
 export function nextTune(runs: readonly EarRun[]): { tune: string; place: 0 | 1 } {
-  const found = runs.filter((r) => r.kind === 'tune' && !r.peeked && r.asked && r.right === r.asked);
+  const found = runs.filter((r) => r.kind === 'tune' && !r.recall && !r.peeked && r.asked && r.right === r.asked);
   for (const place of [0, 1] as const)
     for (const t of TUNES) if (!found.some((r) => r.tune === t.id && (r.place ?? 0) === place)) return { tune: t.id, place };
   return { tune: TUNES[found.length % TUNES.length]!.id, place: (found.length % 2) as 0 | 1 };
@@ -208,15 +210,28 @@ function main(s: Standing, seconds: number): Part {
   return { kind: 'learn', on: step.on!, level, seconds, why: `${back}Sing the ${INTERVALS[step.on!].short}, ${LEARN_WHY[level]}` };
 }
 
+/** Seconds for the last tune from memory. A session shorter than three of these has no room for it. */
+const RECALL = 60;
+/** The last tune found, when that was on an earlier day and it has not been asked for since: bringing it back is what makes it stay. */
+function toRecall(runs: readonly EarRun[], now: number): Part | null {
+  const i = runs.findLastIndex((r) => r.kind === 'tune' && !r.recall && !!r.asked && r.right === r.asked), last = runs[i];
+  if (!last?.tune || dayOf(last.at) >= dayOf(now) || runs.slice(i + 1).some((r) => r.recall)) return null;
+  return { kind: 'tune', level: 0, seconds: RECALL, why: 'The last tune, from memory', tune: last.tune, place: last.place ?? 0, recall: true };
+}
+
 /** Today's practice. Ten minutes is half singing and half a tune; a short one does one of them, with the tune every third time. */
 export function today(log: EarLog | undefined, now: number, seconds: number): Part[] {
   const s = standing(log, now);
+  const recall = seconds >= 3 * RECALL ? toRecall(s.runs, now) : null;
+  return recall ? [recall, ...parts(s, seconds - RECALL, seconds >= 480)] : parts(s, seconds, seconds >= 480);
+}
+function parts(s: Standing, seconds: number, both: boolean): Part[] {
   const first = main(s, seconds);
   const tune: Part = { kind: 'tune', level: 0, seconds, why: 'Find a tune by ear', ...nextTune(s.runs) };
   if (first.kind === 'about') return [{ ...first, seconds: 60 }, { ...main({ ...s, step: 1 }, seconds), seconds: Math.max(60, seconds - 60) }];
   if (first.kind === 'note' || first.kind === 'test') return [first];
-  if (seconds >= 480) return [{ ...first, seconds: seconds / 2 }, { ...tune, seconds: seconds / 2 }];
-  const last = s.runs.filter((r) => r.kind === 'tune' || r.kind === 'learn' || r.kind === 'tell').slice(-2);
+  if (both) return [{ ...first, seconds: seconds / 2 }, { ...tune, seconds: seconds / 2 }];
+  const last = s.runs.filter((r) => (r.kind === 'tune' && !r.recall) || r.kind === 'learn' || r.kind === 'tell').slice(-2);
   return last.length === 2 && last.every((r) => r.kind !== 'tune') ? [tune] : [first];
 }
 

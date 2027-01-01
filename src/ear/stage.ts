@@ -95,7 +95,7 @@ export abstract class Stage<S extends Replayed> {
 
 const RING = 1.3;
 export const pairSound = (root: number, next: number): Sound[] => [{ midi: root, at: 0, sec: NOTE_GAP + 0.1 }, { midi: next, at: NOTE_GAP, sec: RING }];
-export function songSound(song: Song, root: number, beat = 0.55): Sound[] {
+export function songSound(song: Pick<Song, 'notes' | 'beats'>, root: number, beat = 0.55): Sound[] {
   let at = 0;
   return song.notes.map((n, i) => {
     const sec = song.beats[i]! * beat, s = { midi: root + n, at, sec: sec + 0.08 };

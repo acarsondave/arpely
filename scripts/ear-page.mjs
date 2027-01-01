@@ -69,7 +69,7 @@ export const laidOut = (page) =>
       }
     }
     // The words, the picture and the tools each have their own ground.
-    const parts = [...document.querySelectorAll('[data-ear-part]')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.earPart, e.getBoundingClientRect()]).filter(([, b]) => b.height > 0);
+    const parts = [...document.querySelectorAll('[data-ear-part], [data-tools]')].filter((e) => e.checkVisibility()).map((e) => [e.dataset.earPart ?? 'the tools', e.getBoundingClientRect()]).filter(([, b]) => b.height > 0);
     parts.forEach(([a, r], i) => parts.slice(i + 1).forEach(([b, o]) => {
       if (Math.min(r.right, o.right) - Math.max(r.left, o.left) > 1 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 1) out.push(`${a} lies over ${b}`);
     }));

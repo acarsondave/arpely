@@ -1,7 +1,9 @@
 // The tests of this folder, run by both apps: Daily Fret through tests/ear.test.mjs, Arpely through ear.test.ts.
 import { INTERVALS, ORDER, TUNES, TuneFollower, barLines, learnQuestion, midiAt, questionAt, shape, shapeWords, tab, tellSet, testSet, type IntervalId, type Question } from './notes';
 import { LEARN_LEVELS, STEPS, addRuns, mergeLogs, readRun, songFor, standing, today, type EarRun, type Part } from './path';
-import { FindNote, LearnSet, TellSet, TuneHunt, type EarIo, type Ears } from './stages';
+import { FindNote, LearnSet, TellSet, type EarIo, type Ears } from './stages';
+import { MARY, tuneCases } from './tuneCases';
+import { TuneHunt } from './tuneHunt';
 import { Turn, judgeSung, offBy, type Held } from './turn';
 import { C3, DAY, LEARN, MONDAY, QUICK, SLOW, START, STEADY, at, learned, ok, room, same, seeded, shortDays, simulate, string, turn, voice } from './caseKit';
 
@@ -164,7 +166,9 @@ export const cases: readonly (readonly [string, () => void])[] = [
     const learn = new LearnSet(io, { kind: 'learn', on: 'P5', level: 3, seconds: 300, why: '' }, { lo: 45, hi: 60 }, 'twinkle');
     same(ears.guitarNext?.(), false);
     learn.skip(); learn.skip();
-    new TuneHunt(io, { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' });
+    const hunt = new TuneHunt(io, MARY);
+    hunt.choose('mary'); same([hunt.state.phase, ears.guitarNext?.()], ['hear', false]);
+    new TuneHunt(io, { ...MARY, recall: true });
     same(ears.guitarNext?.(), true);
   }],
   ['nothing sung is not right', () => { const t = new Turn(C3); t.skip(); t.skip(); t.skip(); same([t.phase, t.verdict().right, t.verdict().guitar], ['done', false, null]); }],
@@ -254,15 +258,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     }
     same(set.state.replays, 2);
   }],
-  ['a tune: the first note and the whole tune again without losing the place', () => {
-    const r = room(), hunt = new TuneHunt(r.io, { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' });
-    hunt.start(); r.wait(2);
-    for (const n of TUNES[0]!.notes.slice(0, 5)) r.pick(60 + n);
-    for (let i = 0; i < 5; i++) { hunt.again(); r.wait(2); }
-    hunt.hearTune(); same(hunt.state.replaying, true); r.wait(20);
-    same([hunt.state.at, hunt.state.replaying, hunt.run(1)!.replays], [5, false, 6]);
-    hunt.restart(); same(hunt.state.at, 0);
-  }],
   ['finding a note: heard again without skipping one', () => {
     const r = room(), find = new FindNote(r.io);
     r.sing(47); r.wait(3);
@@ -289,14 +284,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     for (let i = 0; i < 3; i++) { find.skip(); r.wait(3); }
     same(find.state.phase, 'done');
     same([find.run(1)!.lo, find.run(1)!.hi], [37, 49]);
-  }],
-  ['finding a tune: done when its last note is, and opening the tab is remembered', () => {
-    const r = room(), hunt = new TuneHunt(r.io, { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' });
-    hunt.start(); same(r.played[0]!.notes[0]!.midi, 60);
-    for (const n of TUNES[0]!.notes) r.pick(60 + n);
-    same([hunt.state.done, hunt.run(1)!.right, hunt.run(1)!.peeked], [true, 26, undefined]);
-    const peek = new TuneHunt(r.io, { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' });
-    peek.peek(); r.pick(60); same(peek.run(1)!.peeked, true);
   }],
   ['the first day explains the idea, then finds the voice', () => same(today({}, MONDAY, 600).map((p) => p.kind), ['about', 'note'])],
   ['ten minutes is half singing, half a tune; three minutes takes turns', () => {
@@ -397,4 +384,5 @@ export const cases: readonly (readonly [string, () => void])[] = [
       main.forEach((w, i) => { run = w === main[i - 1] ? run + 1 : 1; ok(run <= 10, `${w} ${run} days running`); });
     }
   }],
+  ...tuneCases,
 ];

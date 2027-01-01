@@ -49,14 +49,16 @@ export function missDot(c: Pick<ScaleConfig, 'scale' | 'key' | 'position'>, want
 /**
  * The neck both drills draw (Play back's "Show me", the Scales run): frets `lo` to `lo + SPAN - 1`, high e on
  * top, and whatever `dot` puts at a string and fret. `span` draws more frets; past six only the inlay frets are
- * numbered. `snug` lowers the rows in a short window; `phone` lowers them on the shortest phones instead, and again on a flat one; `all` does both.
+ * numbered. `snug` lowers the rows in a short window; `phone` lowers them on the shortest phones instead, and again on a flat one; `all` does both;
+ * `tab` has them follow a phone's height, which the neck then shares with a tab.
  */
-export function Neck({ lo, label, dot, span = SPAN, snug }: { lo: number; label: string; dot: (s: number, f: number) => ReactNode; span?: number; snug?: boolean | 'phone' | 'all' }) {
+export function Neck({ lo, label, dot, span = SPAN, snug }: { lo: number; label: string; dot: (s: number, f: number) => ReactNode; span?: number; snug?: boolean | 'phone' | 'all' | 'tab' }) {
   const cols = { gridTemplateColumns: `repeat(${span}, minmax(0,1fr))` };
+  const row = snug === 'tab' ? 'h-[clamp(--spacing(5.5),3.75dvh,--spacing(9))] sideways:h-7 flat-phone:h-5.5 lg:h-9' : `h-9 ${typeof snug === 'string' ? 'tiny-phone:h-7 flat-phone:h-5.5' : ''}`;
   return (
-    <div className={`rounded-panel bg-cell px-3 pt-3 pb-2 ${typeof snug === 'string' ? 'flat-phone:pt-1.5 flat-phone:pb-1' : ''}`} role="img" aria-label={label}>
+    <div className={`rounded-panel bg-cell px-3 pt-3 pb-2 ${typeof snug === 'string' ? 'flat-phone:pt-1.5 flat-phone:pb-1' : ''} ${snug === 'tab' ? 'compact-phone:pt-1.5 compact-phone:pb-1' : ''}`} role="img" aria-label={label}>
       {STRINGS.map((str, s) => (
-        <div key={s} className={`relative flex h-9 items-center ${typeof snug === 'string' ? 'tiny-phone:h-7 flat-phone:h-5.5' : ''} ${snug && snug !== 'phone' ? 'short-desk:h-6.5' : ''}`}>
+        <div key={s} className={`relative flex items-center ${row} ${snug && snug !== 'phone' ? 'short-desk:h-6.5' : ''}`}>
           <span className="w-5 shrink-0 text-center text-footnote font-bold text-label2" aria-hidden>
             {s ? str.name : 'e'}
           </span>

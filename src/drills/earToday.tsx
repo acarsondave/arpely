@@ -13,7 +13,7 @@ export function earToday(log: EarLog, now: number, seconds = EAR_SECONDS): { par
 }
 
 /** One line for a part, under its picture. */
-export const earCaption = (part: Part) => (part.kind === 'tune' ? `Find ${partName(part)} by ear` : part.why);
+export const earCaption = (part: Part) => (part.recall ? `${partName(part)}, from memory` : part.why);
 
 /** A part drawn: the shape to sing and find, the notes to tell apart, or the first note of a tune. */
 export function EarPartPicture({ part, step }: { part: Part; step: number }): ReactNode {

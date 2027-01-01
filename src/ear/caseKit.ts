@@ -39,7 +39,7 @@ export function simulate(days: number, skill: (sets: number, kind: string) => nu
       const asked = part.kind === 'test' ? 20 : part.kind === 'learn' ? 8 : part.kind === 'tell' ? 10 : 1;
       const p = skill(sets, part.kind);
       const right = Array.from({ length: asked }, () => rng() < p).filter(Boolean).length;
-      const run: EarRun = { at, kind: part.kind, on: part.on, level: part.level, right, asked, tune: part.tune, place: part.place };
+      const run: EarRun = { at, kind: part.kind, on: part.on, level: part.level, right, asked, tune: part.tune, place: part.place, recall: part.recall };
       if (part.kind === 'note') Object.assign(run, { lo: 45, hi: 60 });
       if (part.kind === 'learn') run.song = songFor(standing(log, at), part.on!);
       if (part.kind === 'tell') Object.assign(run, { gut: Math.round(right * 0.7), mixed: Math.round((asked - right) * 0.7) });

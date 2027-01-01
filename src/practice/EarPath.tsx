@@ -4,10 +4,11 @@ import { useInputState } from '../audio/browser';
 import { EarRoom } from '../audio/earRoom';
 import type { MicLease } from '../audio/lease';
 import { VoiceDisc } from '../drills/earPicture';
-import { EAR_SECONDS, earScore, needsMic, partName } from '../drills/earPlan';
+import { EAR_SECONDS, earScore, needsMic, partTitle } from '../drills/earPlan';
 import { FIRST_RANGE, ORDER } from '../ear/notes';
 import { addRuns, nextTune, songFor, standing, today, type EarLog, type EarRun, type Part } from '../ear/path';
-import { FindNote, LearnSet, TellSet, TuneHunt } from '../ear/stages';
+import { FindNote, LearnSet, TellSet } from '../ear/stages';
+import { TuneHunt } from '../ear/tuneHunt';
 import type { Outcome } from '../plan/run';
 import type { Task } from '../store/model';
 import { ArrowRight, Play } from '../ui/icons';
@@ -88,7 +89,7 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
     // Finding a note takes two minutes, a tune sometimes one: go on with what the time is for.
     if (!next.length && run && left >= LEAST) {
       if (part.kind === 'note') next = today(all, Date.now(), left);
-      else if (part.kind === 'tune') next = [{ ...part, ...nextTune(standing(all, Date.now()).runs), seconds: left }];
+      else if (part.kind === 'tune') next = [{ ...part, recall: false, ...nextTune(standing(all, Date.now()).runs), seconds: left }];
     }
     setParts([...parts.slice(0, at + 1), ...next]);
     setAt(at + 1);
@@ -122,11 +123,11 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
       </Page>
     );
   }
-  if (gated) return <MicGate task={{ ...task, title: partName(part), seconds: left }} lease={lease} without={{ Icon: Play, label: 'Go on without it', long: 'Go on without it' }} onContinue={onQuiet} onClose={onEnd} />;
+  if (gated) return <MicGate task={{ ...task, title: partTitle(part), seconds: left }} lease={lease} without={{ Icon: Play, label: 'Go on without it', long: 'Go on without it' }} onContinue={onQuiet} onClose={onEnd} />;
 
   // The test has its own pace, and the lesson none.
   const timed = part.kind !== 'test' && part.kind !== 'about' && !pass;
-  const top = <Top title={partName(part)} capo={needsMic(part.kind)} {...(timed && { clock: mmss(left), clockLabel: `${left} seconds left` })} end={desk ? undefined : { label: 'End', onClick: onEnd }} rail={session?.rail(Math.min(1, played / total))} />;
+  const top = <Top title={partTitle(part)} capo={needsMic(part.kind)} {...(timed && { clock: mmss(left), clockLabel: `${left} seconds left` })} end={desk ? undefined : { label: 'End', onClick: onEnd }} rail={session?.rail(Math.min(1, played / total))} />;
   if (part.kind === 'about') return <EarAbout top={top} done="Start" end={{ coached, onClick: onEnd }} onDone={() => partOver({ at: Date.now(), kind: 'about' })} />;
   if (pass) {
     const go = (
@@ -202,7 +203,7 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
             last = undefined;
             return;
           }
-          if (last || (it instanceof FindNote ? it.state.phase !== 'done' : it instanceof TuneHunt || !it.state.full)) return;
+          if (last || (it instanceof FindNote ? it.state.phase !== 'done' : it instanceof TuneHunt ? !it.state.recall || it.state.phase !== 'done' : !it.state.full)) return;
           const wrong = it instanceof TellSet ? it.state.verdict === false : it instanceof LearnSet && it.state.verdict?.right === false;
           last = io.later(() => live && finish(it), wrong ? HOLD.wrong : HOLD.right);
         });
