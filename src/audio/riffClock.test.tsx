@@ -126,6 +126,18 @@ describe('useRiffClock', () => {
     expect(clock.drums.every((d) => d.at <= clock.t)).toBe(true);
   });
 
+  it('starts the drums on one in every bar of three, and puts the last hat before a faster beat in its own beat', () => {
+    const waltz = (bpm: number) => ({ ...at(bpm, true), span: [0, 12] as const, bar: 6, countIn: 0, drums: true });
+    mounted = mount(<Probe tempo={waltz(60)} />);
+    play(6.1);
+    expect(clock.drums.filter((d) => d.drum !== 'hat').map((d) => d.drum)).toEqual(['kick', 'snare', 'snare', 'kick', 'snare', 'snare', 'kick']);
+    clock.drums = [];
+    mounted.render(<Probe tempo={waltz(120)} />);
+    play(1.5);
+    const [beat = NaN] = clock.drums.filter((d) => d.drum !== 'hat').map((d) => d.at);
+    expect(clock.drums.filter((d) => d.drum === 'hat').slice(0, 3).map((d) => +(d.at - beat).toFixed(3))).toEqual([0, 0.25, 0.5]);
+  });
+
   it('says so when the audio clock stops, and takes it back when it runs again', () => {
     mounted = mount(<Probe tempo={at(60, true)} />);
     play(1);

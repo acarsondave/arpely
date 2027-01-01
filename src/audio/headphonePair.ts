@@ -85,6 +85,8 @@ function subscribe(l: () => void) {
     stops.forEach((stop) => stop());
   };
 }
+/** Whether the sound goes to headphones, as far as the browser says or a drill found out by ear. */
+export const useOnHeadphones = () => useSyncExternalStore(onHeadphones, () => headphones() !== null, () => false);
 export const useNewPair = () => useSyncExternalStore(subscribe, isNewPair, () => false);
 export const usePairInUse = () => useSyncExternalStore(subscribe, pairInUse, () => null);
 export const useMeasuredDelay = () => useSyncExternalStore(subscribe, measuredDelay, () => null);

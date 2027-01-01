@@ -4,6 +4,7 @@ import { mount } from '../app/testDom';
 import type { UserRiff } from '../store/db';
 import { startFollow, type Follow } from './follow';
 import { hearAt } from './playhead';
+import type { Pulse } from './keptPulse';
 import { judged, useRiffRecord } from './riffRecord';
 
 const rows = vi.hoisted((): string[] => []);
@@ -20,7 +21,7 @@ beforeEach(() => void (rows.length = 0));
 
 const riff: UserRiff = { id: 'r', name: 'r', bpm: 100, slots: 4, bar: 4, beat: 2, notes: [{ s: 0, f: 0, t: 0 }, { s: 0, f: 1, t: 2 }], speed: 60, updatedAt: 0 };
 const laps = { from: 0, span: [0, 4], slotSec: 0.5, grain: 1 } as const;
-function Drill({ follow, run = 0, pulse = 'click' }: { follow: Follow; run?: number; pulse?: 'click' | 'off' }) {
+function Drill({ follow, run = 0, pulse = 'click' }: { follow: Follow; run?: number; pulse?: Pulse }) {
   useRiffRecord(riff, { running: true, over: false, run, follow, laps, pulse, countIn: 4 });
   return null;
 }
@@ -30,6 +31,7 @@ it('writes down the pass a switch of the metronome breaks off, and the steps of 
   const { render, unmount } = mount(<Drill follow={fresh} />);
   render(<Drill follow={hearAt(fresh, 64, 0, laps).follow} />);
   render(<Drill follow={fresh} pulse="off" />);
+  render(<Drill follow={fresh} pulse="drums" />);
   unmount();
   expect(rows.filter((r) => !r.startsWith('end'))).toEqual([
     'run 60%, slots 0-4, count 4, click on',
@@ -38,6 +40,10 @@ it('writes down the pass a switch of the metronome breaks off, and the steps of 
     'stop',
     'resume',
     'run 60%, slots 0-4, count 4, click off',
+    'steps 0:64 2:65',
+    'stop',
+    'resume',
+    'run 60%, slots 0-4, count 4, drums',
     'steps 0:64 2:65',
     'stop',
   ]);

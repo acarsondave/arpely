@@ -16,8 +16,8 @@ vi.mock('../audio/browser', () => ({
   useInputLevel: () => 0,
   useMicLease: () => ({ start: () => undefined }),
 }));
-const pair = vi.hoisted(() => ({ isNew: false }));
-vi.mock('../audio/headphonePair', () => ({ useNewPair: () => pair.isNew, roundTrip: () => 0, wayToEar: () => 0 }));
+const pair = vi.hoisted(() => ({ isNew: false, worn: true }));
+vi.mock('../audio/headphonePair', () => ({ useNewPair: () => pair.isNew, useOnHeadphones: () => pair.worn, roundTrip: () => 0, wayToEar: () => 0 }));
 vi.mock('../app/HeadphoneSheet', () => ({ HeadphoneSheet: ({ onClose }: { onClose: () => void }) => <button onClick={() => ((pair.isNew = false), onClose())}>Measured</button> }));
 vi.mock('../audio/notes', () => ({ useHeardNotes: (on: boolean, onNote: NonNullable<typeof drill.hear>) => { drill.hear = on ? onNote : undefined; return () => drill.heardTo; } }));
 const prefs = vi.hoisted(() => ({ metronome: undefined as TempoPrefs['metronome'] | undefined }));
@@ -288,4 +288,18 @@ it('starts on its click, steps on to drums and to silence, and comes back as the
   expect(Object.values(prefs.metronome ?? {}).every((v) => typeof v === 'boolean')).toBe(true);
   await open('another');
   expect(keeps()).toBe('Metronome true');
+  // Pressed before the saved switch is read, the press stands.
+  view.unmount();
+  view = mount(<RiffDrill riff={{ ...riff, id: 'another' }} />);
+  key('m');
+  await act(async () => undefined);
+  expect(keeps()).toBe('Drums true');
+  // On a speaker the same riff has its click, and no drums to step to.
+  view.unmount();
+  pair.worn = false;
+  await open('another');
+  expect(keeps()).toBe('Metronome true');
+  key('m');
+  expect(keeps()).toBe('Metronome false');
+  pair.worn = true;
 });

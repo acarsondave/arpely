@@ -30,3 +30,17 @@ it('asks for audio again on each gesture until it runs, then stops asking', asyn
   dispatchEvent(new Event('click'));
   expect(ctx.resume).toHaveBeenCalledTimes(5);
 });
+
+it('takes back a click or a stroke of the drums that is still to come', () => {
+  const played: { start: unknown; stop: unknown }[] = [];
+  vi.stubGlobal('AudioContext', function () { return { state: 'running', sampleRate: 48000, destination: {} }; });
+  vi.stubGlobal('AudioBuffer', class { copyToChannel() {} });
+  vi.stubGlobal('AudioBufferSourceNode', class { connect = vi.fn(); start = vi.fn(); stop = vi.fn(); constructor() { played.push(this); } });
+  const graph = createGraph();
+  for (const back of [graph.click(3, true), graph.drum(3, 'kick')]) back();
+  expect(played).toHaveLength(2);
+  for (const p of played) {
+    expect(p.start).toHaveBeenCalledWith(3);
+    expect(p.stop).toHaveBeenCalledOnce();
+  }
+});

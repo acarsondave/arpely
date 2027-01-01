@@ -1,13 +1,13 @@
-/* A plain drum beat as samples, for a riff played with the microphone on. */
+/* A plain drum beat as samples, for a riff played in headphones with the microphone on. */
 
 export type Drum = 'kick' | 'snare' | 'hat';
 
 /**
- * Drawn and not recorded, so that nothing in it holds a pitch the note listener could take for the guitar's: the kick
- * falls through its notes in a few hundredths of a second and rests under the low E, and the rest is noise. Each is
- * also short. A kick or a snare that rang twice as long hid up to one in ten of the notes played with it, from a
- * speaker as loud as the guitar. `sec` long; `peak` is how loud it gets, 1 the most a speaker takes, with room for a
- * hat over either.
+ * Drawn and not recorded, so that what leaks out of headphones holds no pitch the note listener could take for the
+ * guitar's: the kick falls through its notes in a few hundredths of a second and rests under the low E, and the rest is
+ * noise. From a speaker as loud as the guitar they still hide notes played just before a stroke, about one in a hundred
+ * against one in a thousand for the click, and no shape tried was as harmless as the click. So they wait for headphones
+ * (keptPulse.ts). `sec` long; `peak` is how loud it gets, 1 the most a speaker takes, with room for a hat over either.
  */
 const SHAPE: Record<Drum, { sec: number; peak: number; at: (t: number, hiss: number) => number }> = {
   kick: { sec: 0.18, peak: 0.7, at: (t, hiss) => Math.sin(2 * Math.PI * (48 * t + 3.6 * (1 - Math.exp(-t / 0.022)))) * Math.exp(-t / 0.045) + 0.12 * hiss * Math.exp(-t / 0.004) },
