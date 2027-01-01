@@ -1,6 +1,7 @@
 /* What ear training says while it runs: one short line, and at most one under it. */
 import { INTERVALS, shapeWords, type Spot } from '../ear/notes';
-import type { FindState, LearnState, TellState, TuneState } from '../ear/stages';
+import type { FindState, LearnState, TellState } from '../ear/stages';
+import type { TuneState } from '../ear/tuneHunt';
 import { noteName } from '../drills/earPlan';
 
 export type Words = { say: string; sub?: string; tone?: 'right' | 'wrong' | 'nudge'; /** Which way to move, voice or finger. */ go?: 'up' | 'down' };

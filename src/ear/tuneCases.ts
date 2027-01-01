@@ -1,0 +1,60 @@
+// The cases for finding a tune. Shared word for word by Daily Fret and Arpely, where they are part of cases.ts: here a file has a length limit.
+import { TUNES, TuneFollower } from './notes';
+import { addRuns, today, type EarRun, type Part } from './path';
+import { DAY, MONDAY, START, room, same } from './caseKit';
+import { TuneHunt } from './tuneHunt';
+
+export const MARY: Part = { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' };
+export const tuneCases: readonly (readonly [string, () => void])[] = [
+  ['a tune, phrase by phrase: heard, sung unmarked, found, then the whole of it without the tab', () => {
+    const r = room(), hunt = new TuneHunt(r.io, MARY), { notes } = TUNES[0]!, seen: string[] = [];
+    hunt.subscribe(() => { const s = `${hunt.state.phase}${hunt.state.phrase}`; if (seen.at(-1) !== s) seen.push(s); });
+    hunt.start(); same([hunt.state.phase, r.played.length], ['pick', 0], 'the tune is his choice');
+    hunt.choose('mary'); same(r.played[0]!.notes.map((n) => n.midi), notes.slice(0, 7).map((n) => 60 + n));
+    r.wait(5); same(hunt.state.phase, 'sing');
+    r.pick(60); r.pick(61); same([hunt.state.at, hunt.state.last], [0, null], 'singing is not marked');
+    r.wait(6); same(hunt.state.phase, 'find');
+    for (const n of notes.slice(0, 7)) r.pick(60 + n);
+    same([hunt.state.phase, hunt.state.best], ['got', 7]);
+    for (let i = 7; i < 26;) { r.wait(12); same([hunt.state.phase, hunt.state.at], ['find', i]); for (; hunt.state.phase === 'find'; i++) r.pick(60 + notes[i]!); }
+    r.wait(4); same([hunt.state.phase, hunt.state.at, hunt.state.best], ['whole', 0, 26]);
+    for (const n of notes) r.pick(60 + n);
+    same([hunt.state.phase, hunt.run(1)!.right, hunt.run(1)!.peeked, hunt.run(1)!.recall], ['done', 26, undefined, undefined]);
+    same(seen.filter((_, i) => i < 5 || i > 16), ['pick0', 'hear0', 'sing0', 'find0', 'got0', 'whole3', 'done3']);
+  }],
+  ['a tune: the phrase again, and what he has so far, without losing the place', () => {
+    const r = room(), hunt = new TuneHunt(r.io, MARY);
+    hunt.choose('mary'); r.wait(12); r.pick(60); r.pick(58); r.pick(56);
+    hunt.again(); same([hunt.state.replaying, r.played.at(-1)!.notes.length], [true, 7]); r.wait(5);
+    hunt.mine(); same(r.played.at(-1)!.notes.map((n) => n.midi), [60, 58, 56]); r.wait(5);
+    same([hunt.state.phase, hunt.state.at, hunt.state.replaying, hunt.run(1)!.replays], ['find', 3, false, 2]);
+    hunt.show(); same([hunt.state.shown, hunt.run(1)!.peeked], [true, true]);
+  }],
+  ['in a phrase, playing up to the next note is neither wrong nor right', () => {
+    const t = TUNES[1]!, f = new TuneFollower(t, 60), play = (...n: number[]) => n.map((x) => f.hear(60 + x));
+    f.within(0, 7); play(0, 0, 7, 7, 9, 9); same(f.at, 6);
+    same([play(0, 0, 7), f.at], [['again', 'again', 'again'], 6], 'the seventh note is a 7 too: it is not found yet');
+    same([play(7, 9, 9, 7), f.done], [['again', 'again', 'again', 'right'], true]);
+    f.within(7, 14); same([play(5, 5, 3), f.at], [['right', 'right', 'wrong'], 9]);
+    play(4, 4, 2, 2, 0); same([f.at, f.done], [14, true], 'a phrase ends with the tune');
+  }],
+  ['the last tune opens the next day, from memory, once', () => {
+    const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);
+    const plan = (l: typeof log, day: number, sec = 600) => today(l, MONDAY + day * DAY, sec).map((p) => [p.kind, p.recall ?? false, p.tune, p.seconds]);
+    same(plan(log, 0)[0]![0], 'learn', 'not on the same day');
+    same(plan(log, 1), [['tune', true, 'mary', 60], ['learn', false, undefined, 270], ['tune', false, 'twinkle', 270]]);
+    same([plan(log, 1, 180).length, plan(log, 1, 60)[0]![1]], [2, false]);
+    const r = room(), hunt = new TuneHunt(r.io, { ...MARY, recall: true });
+    hunt.start(); same([hunt.state.phase, r.played[0]!.notes.length], ['whole', 1]);
+    for (const n of TUNES[0]!.notes.slice(0, 9)) r.pick(60 + n);
+    const run = hunt.run(MONDAY + DAY)!; same([run.recall, run.right], [true, 9]);
+    same(plan(addRuns(log, [run]), 2)[0]![1], false, 'asked for once, however it went');
+  }],
+  ['without a microphone he says each phrase himself', () => {
+    const r = room(false), hunt = new TuneHunt(r.io, MARY);
+    hunt.choose('twinkle'); same([hunt.state.tune.id, hunt.state.quiet], ['twinkle', true]);
+    for (const best of [7, 14]) { r.wait(12); hunt.mark(); same(hunt.state.best, best); }
+    r.wait(4); hunt.mark(); same([hunt.state.phase, hunt.run(1)!.right, hunt.run(1)!.quiet], ['done', 14, true]);
+  }],
+  ['the phrases of every tune add up to it', () => { for (const t of TUNES) same(t.phrases.reduce((a, b) => a + b, 0), t.notes.length, t.id); }],
+];

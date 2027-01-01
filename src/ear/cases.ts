@@ -1,11 +1,12 @@
 // The tests of this folder, run by both apps: Daily Fret through tests/ear.test.mjs, Arpely through ear.test.ts.
 import { INTERVALS, ORDER, TUNES, TuneFollower, barLines, learnQuestion, midiAt, questionAt, shape, shapeWords, tab, tellSet, testSet, type IntervalId, type Question } from './notes';
 import { LEARN_LEVELS, STEPS, addRuns, mergeLogs, readRun, songFor, standing, today, type EarRun, type Part } from './path';
-import { FindNote, LearnSet, TellSet, TuneHunt, type EarIo, type Ears } from './stages';
+import { FindNote, LearnSet, TellSet, type EarIo, type Ears } from './stages';
+import { MARY, tuneCases } from './tuneCases';
+import { TuneHunt } from './tuneHunt';
 import { Turn, judgeSung, offBy, type Held } from './turn';
 import { C3, DAY, LEARN, MONDAY, QUICK, SLOW, START, STEADY, at, learned, ok, room, same, seeded, shortDays, simulate, string, turn, voice } from './caseKit';
 
-const MARY: Part = { kind: 'tune', tune: 'mary', place: 0, level: 0, seconds: 300, why: '' };
 export const cases: readonly (readonly [string, () => void])[] = [
   ['C on string 5, fret 3 goes to G on string 4, fret 5', () => { same(C3.next, { string: 4, fret: 5 }); same([C3.rootMidi, C3.nextMidi], [48, 55]); }],
   ['the shapes shift by one fret over the B string', () => {
@@ -37,7 +38,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     const seen = new Set(Array.from({ length: 60 }, () => learnQuestion('P8', 3, { lo: 50, hi: 56 }, null, rng).rootMidi));
     ok(seen.size >= 2, `${seen.size}`);
   }],
-  ['the phrases of every tune add up to it', () => { for (const t of TUNES) same(t.phrases.reduce((a, b) => a + b, 0), t.notes.length, t.id); }],
   ['every tune stays in one position from both starts, on its own notes', () => {
     for (const t of TUNES) {
       same(t.beats.length, t.notes.length, t.id);
@@ -258,50 +258,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     }
     same(set.state.replays, 2);
   }],
-  ['a tune, phrase by phrase: heard, sung unmarked, found, then the whole of it without the tab', () => {
-    const r = room(), hunt = new TuneHunt(r.io, MARY), { notes } = TUNES[0]!, seen: string[] = [];
-    hunt.subscribe(() => { const s = `${hunt.state.phase}${hunt.state.phrase}`; if (seen.at(-1) !== s) seen.push(s); });
-    hunt.start(); same([hunt.state.phase, r.played.length], ['pick', 0], 'the tune is his choice');
-    hunt.choose('mary'); same(r.played[0]!.notes.map((n) => n.midi), notes.slice(0, 7).map((n) => 60 + n));
-    r.wait(5); same(hunt.state.phase, 'sing');
-    r.pick(60); r.pick(61); same([hunt.state.at, hunt.state.last], [0, null], 'singing is not marked');
-    r.wait(6); same(hunt.state.phase, 'find');
-    for (const n of notes.slice(0, 7)) r.pick(60 + n);
-    same([hunt.state.phase, hunt.state.best], ['got', 7]);
-    for (let i = 7; i < 26;) { r.wait(12); same([hunt.state.phase, hunt.state.at], ['find', i]); for (; hunt.state.phase === 'find'; i++) r.pick(60 + notes[i]!); }
-    r.wait(4); same([hunt.state.phase, hunt.state.at, hunt.state.best], ['whole', 0, 26]);
-    for (const n of notes) r.pick(60 + n);
-    same([hunt.state.phase, hunt.run(1)!.right, hunt.run(1)!.peeked, hunt.run(1)!.recall], ['done', 26, undefined, undefined]);
-    same(seen.filter((_, i) => i < 5 || i > 16), ['pick0', 'hear0', 'sing0', 'find0', 'got0', 'whole3', 'done3']);
-  }],
-  ['a tune: the phrase again, and what he has so far, without losing the place', () => {
-    const r = room(), hunt = new TuneHunt(r.io, MARY);
-    hunt.choose('mary'); r.wait(12); r.pick(60); r.pick(58); r.pick(56);
-    hunt.again(); same([hunt.state.replaying, r.played.at(-1)!.notes.length], [true, 7]); r.wait(5);
-    hunt.mine(); same(r.played.at(-1)!.notes.map((n) => n.midi), [60, 58, 56]); r.wait(5);
-    same([hunt.state.phase, hunt.state.at, hunt.state.replaying, hunt.run(1)!.replays], ['find', 3, false, 2]);
-    hunt.show(); same([hunt.state.shown, hunt.run(1)!.peeked], [true, true]);
-  }],
-  ['in a phrase, playing up to the next note is neither wrong nor right', () => {
-    const t = TUNES[1]!, f = new TuneFollower(t, 60), play = (...n: number[]) => n.map((x) => f.hear(60 + x));
-    f.within(0, 7); play(0, 0, 7, 7, 9, 9); same(f.at, 6);
-    same([play(0, 0, 7), f.at], [['again', 'again', 'again'], 6], 'the seventh note is a 7 too: it is not found yet');
-    same([play(7, 9, 9, 7), f.done], [['again', 'again', 'again', 'right'], true]);
-    f.within(7, 14); same([play(5, 5, 3), f.at], [['right', 'right', 'wrong'], 9]);
-    play(4, 4, 2, 2, 0); same([f.at, f.done], [14, true], 'a phrase ends with the tune');
-  }],
-  ['the last tune opens the next day, from memory, once', () => {
-    const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);
-    const plan = (l: typeof log, day: number, sec = 600) => today(l, MONDAY + day * DAY, sec).map((p) => [p.kind, p.recall ?? false, p.tune, p.seconds]);
-    same(plan(log, 0)[0]![0], 'learn', 'not on the same day');
-    same(plan(log, 1), [['tune', true, 'mary', 60], ['learn', false, undefined, 270], ['tune', false, 'twinkle', 270]]);
-    same([plan(log, 1, 180).length, plan(log, 1, 60)[0]![1]], [2, false]);
-    const r = room(), hunt = new TuneHunt(r.io, { ...MARY, recall: true });
-    hunt.start(); same([hunt.state.phase, r.played[0]!.notes.length], ['whole', 1]);
-    for (const n of TUNES[0]!.notes.slice(0, 9)) r.pick(60 + n);
-    const run = hunt.run(MONDAY + DAY)!; same([run.recall, run.right], [true, 9]);
-    same(plan(addRuns(log, [run]), 2)[0]![1], false, 'asked for once, however it went');
-  }],
   ['finding a note: heard again without skipping one', () => {
     const r = room(), find = new FindNote(r.io);
     r.sing(47); r.wait(3);
@@ -328,12 +284,6 @@ export const cases: readonly (readonly [string, () => void])[] = [
     for (let i = 0; i < 3; i++) { find.skip(); r.wait(3); }
     same(find.state.phase, 'done');
     same([find.run(1)!.lo, find.run(1)!.hi], [37, 49]);
-  }],
-  ['without a microphone he says each phrase himself', () => {
-    const r = room(false), hunt = new TuneHunt(r.io, MARY);
-    hunt.choose('twinkle'); same([hunt.state.tune.id, hunt.state.quiet], ['twinkle', true]);
-    for (const best of [7, 14]) { r.wait(12); hunt.mark(); same(hunt.state.best, best); }
-    r.wait(4); hunt.mark(); same([hunt.state.phase, hunt.run(1)!.right, hunt.run(1)!.quiet], ['done', 14, true]);
   }],
   ['the first day explains the idea, then finds the voice', () => same(today({}, MONDAY, 600).map((p) => p.kind), ['about', 'note'])],
   ['ten minutes is half singing, half a tune; three minutes takes turns', () => {
@@ -434,4 +384,5 @@ export const cases: readonly (readonly [string, () => void])[] = [
       main.forEach((w, i) => { run = w === main[i - 1] ? run + 1 : 1; ok(run <= 10, `${w} ${run} days running`); });
     }
   }],
+  ...tuneCases,
 ];
