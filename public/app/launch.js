@@ -18,48 +18,43 @@
   function started() {
     return root.hasAttribute('data-app');
   }
+  /** The line and its key (index.html), which is a link to this page. Forgets the tries, so the next load has them all. */
   function stop() {
+    forget();
     // Counts only until the app starts (data-app, main.tsx), so a slow start still takes the page back.
     root.classList.add('no-app');
-    document.getElementById('boot-again').addEventListener('click', function () {
-      try {
-        sessionStorage.removeItem(KEY);
-      } catch (e) {
-        // Storage blocked: nothing was counted.
-      }
-      location.reload();
-    });
+  }
+  function forget() {
+    try {
+      sessionStorage.removeItem(KEY);
+    } catch (e) {
+      // Storage blocked: nothing was counted.
+    }
   }
   function retry() {
-    var tries;
+    var tries = TRIES;
     try {
       tries = Number(sessionStorage.getItem(KEY));
+      sessionStorage.setItem(KEY, tries + 1);
     } catch (e) {
-      // Storage blocked: the tries can't be counted, so they would never end.
+      // Storage blocked or full: uncounted tries would never end.
       tries = TRIES;
     }
     setTimeout(function () {
       if (started()) return;
-      if (tries >= TRIES) return stop();
-      sessionStorage.setItem(KEY, tries + 1);
-      location.reload();
+      if (tries >= TRIES) stop();
+      else location.reload();
     }, tries && tries < TRIES ? AGAIN_MS : WAIT_MS);
   }
-  window.addEventListener('load', function () {
-    setTimeout(function () {
-      // Up: the next release gets all its tries.
-      try {
-        if (started()) sessionStorage.removeItem(KEY);
-      } catch (e) {
-        // Storage blocked: nothing was counted.
-      }
-    }, WAIT_MS);
+  // However late the app came up, the next release gets all its tries.
+  window.addEventListener('pagehide', function () {
+    if (started()) forget();
   });
   window.addEventListener('error', function (e) {
     var t = e.target;
     // Only our own code: a third-party script's error ("Script error." has no filename) isn't a dead app.
     var early = t === window && !started() && !!e.filename && e.filename.indexOf(location.origin + '/') === 0;
-    if (!early && !(t && t.tagName === 'SCRIPT' && t.type === 'module')) return;
+    if (!early && !(t && t.tagName === 'SCRIPT' && t.type === 'module' && t.src.indexOf(location.origin + '/') === 0)) return;
     if (failed) return;
     failed = true;
     if (document.readyState === 'complete') retry();

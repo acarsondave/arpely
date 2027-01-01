@@ -34,7 +34,7 @@
       .no-app:not([data-app]) .boot-stuck { display: grid; justify-items: center; gap: 16px; }
       .no-app:not([data-app]) :is(.boot-ring, .boot-wait) { display: none; }
       .boot-stuck { font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Roboto, system-ui, sans-serif; color: light-dark(#000, #fff); }
-      .boot-stuck button { height: 50px; padding: 0 28px; border: 0; border-radius: 25px; font: inherit; font-weight: 600; color: light-dark(#fff, #000); background-color: light-dark(#c93400, #ff9f0a); cursor: pointer; }
+      .boot-stuck a { padding: 0 28px; border-radius: 25px; font-weight: 600; line-height: 50px; text-decoration: none; color: light-dark(#fff, #000); background-color: light-dark(#c93400, #ff9f0a); }
       @media (prefers-reduced-motion: reduce) { .boot-art { animation-name: boot-fade; } .boot-ring { display: none; } }
       @keyframes boot-fade { from { opacity: 0; } }
     </style>
@@ -59,7 +59,7 @@
         <span class="boot-string"></span><span class="boot-ring"></span>
         <svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="boot-clip"><rect width="100" height="100" rx="28" /></clipPath><rect width="100" height="100" rx="28" fill="#c93400" /><g clip-path="url(#boot-clip)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M0 74.9H100" stroke-width="5" opacity=".72" /><g stroke-width="8.6"><circle cx="50" cy="44.5" r="17.5" /><path d="M67.5 27v35" /></g></g></svg>
       </div>
-      <div class="boot-stuck">Arpely couldn’t load<button type="button" id="boot-again">Try again</button></div>
+      <div class="boot-stuck">Arpely couldn’t load<a href="">Try again</a></div>
       <span class="boot-wait" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Loading Arpely</span>
     </div>
     <!-- What a reader or crawler without the app sees; the app removes it when it starts. A browser that
