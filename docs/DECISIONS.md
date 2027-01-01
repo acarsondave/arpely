@@ -49,6 +49,9 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **The coach only claims what the app measured.** It says a tie, a record or a run well below the best, and stays quiet in between.
 - **Clips are checked before they ship.** The scripts in `scripts/coach` check the words, the loudness and that the speaker is the right one. `publish.mjs` refuses a clip that skipped a step.
 - **Sound plays with an iPhone on silent.** `src/audio/speaker.ts` asks for a playback session just before a sound, and gives it back when the microphone turns on. Safari would otherwise end the recording.
+- **The rest and the result run on the clock.** Counted as one-second timers, a busy Mac made a minute's rest eight seconds longer. They still wait for a line being said.
+- **A line with no sound is reported.** Otherwise the count sits out the length of a line nobody heard.
+- **Each wait before a drill is kept in the diagnostics** (`count-in`), so a count that comes late can be explained from the file.
 
 ## Data and accounts
 
@@ -79,8 +82,3 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **Offline files arrive in two parts.** Installing takes only what starts the app. Guitar notes and art follow when the app is idle.
 - **File length and lint suppressions can only go down.** `npm run ratchet` enforces it.
 - **knip fails the build on unused code.** Exports used only by tests are fine.
-
-## 2027-01-01: The wait before a drill runs on the clock, and is kept in the diagnostics
-- The rest and the result counted one-second timers, each late by whatever held the page up. With the page busy for 150 ms at a time, a minute's rest took 67.9 s. They now read the clock, as the drills' stopwatch does, and still wait for a line being said.
-- On Safari on a Mac a line the browser gave no sound was never reported, so the count sat out its full length in silence. It is reported now, as a line that didn't load already was.
-- Each wait is a `count-in` row in the diagnostics: the screens, the lines and their lengths, what was late, and how long the page was held up. The next late count can be explained from the file.

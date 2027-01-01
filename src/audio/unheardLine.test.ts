@@ -25,7 +25,7 @@ vi.mock('./coachDeck', () => ({
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
-  vi.stubGlobal('AudioContext', class {});
+  vi.stubGlobal('AudioContext', vi.fn());
   vi.stubGlobal('fetch', async (url: string) => (url.endsWith('manifest.json') ? { ok: true, json: async () => ({ lines: { intro_changes: [[0, 6000]] } }) } : { ok: true, arrayBuffer: async () => new ArrayBuffer(8) }));
 });
 afterEach(() => {
