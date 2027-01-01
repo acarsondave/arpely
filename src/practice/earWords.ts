@@ -59,8 +59,22 @@ export function tellWords(s: TellState, same: boolean): Words {
 }
 
 export function tuneWords(s: TuneState): Words {
-  const start = `Start on ${place(s.start)}`;
-  if (s.done) return { say: 'You found it', sub: s.quiet ? 'You said so yourself' : s.peeked ? 'With the tab this time' : 'All by ear', tone: 'right' };
-  if (s.last === 'wrong') return { say: 'Not that one', sub: s.at ? 'Keep hunting. You keep your place.' : start, tone: 'nudge' };
-  return { say: `Play ${s.tune.name}`, sub: `${start}, ${s.place === 0 ? 'first' : 'little'} finger` };
+  const start = s.at === 0 ? `Start on ${place(s.start)}, ${s.place === 0 ? 'first' : 'little'} finger` : undefined;
+  if (s.last === 'wrong' && !s.playing) return { say: 'Not that one', sub: s.phase === 'find' || s.recall ? start : undefined, tone: 'nudge' };
+  switch (s.phase) {
+    case 'pick':
+      return { say: 'Pick a tune', sub: 'One you know by heart' };
+    case 'hear':
+      return { say: 'Listen', sub: `Line ${s.phrase + 1} of ${s.tune.phrases.length}` };
+    case 'sing':
+      return { say: 'Now you sing it' };
+    case 'find':
+      return { say: 'Now on the guitar', sub: start };
+    case 'got':
+      return { say: 'Got it', tone: 'right' };
+    case 'whole':
+      return s.recall ? { say: 'Play it from memory', sub: start } : { say: 'Now the whole tune', sub: 'From memory' };
+    case 'done':
+      return { say: s.recall ? 'You still know it' : s.peeked ? 'Found with the tab' : 'Found by ear', tone: 'right' };
+  }
 }

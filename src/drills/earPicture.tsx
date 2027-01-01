@@ -96,28 +96,6 @@ export function Trail({ marks, label }: { marks: readonly Mark[]; label: string 
   );
 }
 
-/** How far into a tune the player is; `bare` where the count stands beside it. */
-export function TuneBar({ at, of, bare, over }: { at: number; of: number; bare?: boolean; /** Starts it over. */ over?: ReactNode }) {
-  const bar = (
-    <div className="flex w-full items-center gap-3" role="img" aria-label={`${at} of ${of} notes`}>
-      <span className="h-2 flex-1 overflow-hidden rounded-full bg-cell2">
-        <span className="block h-full origin-left rounded-full bg-ok transition-transform duration-(--dur-base) ease-out" style={{ transform: `scaleX(${at / of})` }} />
-      </span>
-      {!bare && (
-        <span className="num text-footnote font-semibold text-label2" aria-hidden>
-          {at} of {of}
-        </span>
-      )}
-    </div>
-  );
-  return (
-    <div className="flex w-full items-center gap-3">
-      {bar}
-      {over}
-    </div>
-  );
-}
-
 const GAP = 16;
 /** Slots narrower than this run neighbouring frets together. */
 const SLOT_MIN = 16;
@@ -135,29 +113,32 @@ function tuneSlots(tune: Tune, tab: readonly Spot[]): { notes: Note[]; bar: numb
   return { notes, bar: beats * perBeat, bars: barLines(tune).filter(Boolean).length + 1 };
 }
 
-/** A tune's tab in lines of whole bars, with the line being played in view. A line is 28 high, and only whole ones show. `at`: the notes found so far, or null when nothing listens. */
-export function TuneTab({ tune, tab, at }: { tune: Tune; tab: readonly Spot[]; at: number | null }) {
+/**
+ * A tune's tab in lines of whole bars, written down as it is found, with the line in hand in view. A line is 28 high, and only whole ones show.
+ * The neck it goes with names the strings. Only the first `open` notes are in it, for a screen reader too. `next` is the note looked for, marked over all six strings: when it comes, and not where it is.
+ */
+export function TuneTab({ tune, tab, at, open, next }: { tune: Tune; tab: readonly Spot[]; at: number; open: number; next: number | null }) {
   const [room, width] = useWidth<HTMLDivElement>();
   const { notes, bar, bars } = tuneSlots(tune, tab);
-  const per = [4, 3, 2].find((n) => (width - 22) / (n * bar) >= SLOT_MIN) ?? 1;
+  const per = [4, 3, 2].find((n) => width / (n * bar) >= SLOT_MIN) ?? 1;
   const lines = Array.from({ length: Math.ceil(bars / per) }, (_, l) => ({ from: l * per * bar, slots: per * bar }));
-  const now = notes[Math.min(at ?? 0, notes.length - 1)]?.t ?? 0;
-  const line = Math.floor(now / (per * bar));
+  const line = Math.floor((notes[next ?? at - 1]?.t ?? 0) / (per * bar));
   const reduced = useReducedMotion();
   useEffect(() => {
     const row = room.current?.children[line];
     if (row instanceof HTMLElement) room.current?.scrollTo({ top: row.offsetTop, behavior: reduced ? 'auto' : 'smooth' });
   }, [line, per, reduced, room]);
   return (
-    <div ref={room} role="region" tabIndex={0} aria-label={`Tab of ${tune.name}`} className="thin-scroll relative max-h-56 w-full overflow-y-auto overscroll-contain rounded-panel bg-cell px-2 card-edge tiny-phone:max-h-28 flat-phone:max-h-28 lg:max-h-112 short-desk:max-h-56">
+    <div ref={room} role="region" tabIndex={0} aria-label={`Tab of ${tune.name}`} className="thin-scroll relative max-h-56 w-full overflow-y-auto overscroll-contain rounded-panel bg-cell px-2 card-edge compact-phone:max-h-28">
       {width > 0 &&
         lines.map(({ from, slots }) => {
-          const first = notes.findIndex((n) => n.t >= from);
-          const here = notes.filter((n) => n.t >= from && n.t < from + slots).map((n) => ({ ...n, t: n.t - from }));
-          const live: Live = Object.fromEntries(here.flatMap((_, i) => (at === null || first + i > at ? [] : [[i, { st: first + i < at ? 'heard' : 'now' }]])));
+          const here = notes.slice(0, open).flatMap((n, i) => (n.t >= from && n.t < from + slots ? [{ ...n, t: n.t - from, i }] : []));
+          const live: Live = Object.fromEntries(here.flatMap(({ i }, k) => (i < at ? [[k, { st: 'heard', fresh: i === at - 1 }]] : [])));
+          const caret = (notes[next ?? -1]?.t ?? -1) - from;
           return (
-            <div key={from} className="pb-1.5">
-              <TabStaff notes={here} slots={slots} bar={bar} size="sm" gapPx={GAP} barNums={false} live={live} label={here.map((n) => `string ${n.s + 1} fret ${n.f}`).join(', ')} />
+            // The caret's line blinks, which would hurry somebody who is listening. Its column is enough.
+            <div key={from} className="pb-1.5 [&_.rf-caret]:hidden">
+              <TabStaff notes={here} slots={slots} bar={bar} size="sm" gapPx={GAP} bare barNums={false} live={live} caret={caret >= 0 && caret < slots ? caret : undefined} label={here.map((n) => `string ${n.s + 1} fret ${n.f}`).join(', ') || 'Nothing yet'} />
             </div>
           );
         })}

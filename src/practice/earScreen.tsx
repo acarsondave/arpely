@@ -16,7 +16,7 @@ function Say({ say, sub, tone, go }: Words) {
     nudge: { Icon: go === 'up' ? ArrowUp : go === 'down' ? ArrowDown : Info, look: 'bg-tint/12 text-tint-text' },
   }[tone];
   return (
-    <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-16 lg:min-h-26 short-desk:min-h-19">
+    <div role="status" data-ear-words className="flex min-h-19 flex-col items-center gap-1 text-center flat-phone:min-h-14 lg:min-h-26 short-desk:min-h-19">
       <p className="flex items-center justify-center gap-2.5 text-title1 leading-tight font-bold tracking-tight text-balance flat-phone:text-title2 lg:text-large">
         {badge && (
           <span key={say} className={`grid size-8 shrink-0 place-items-center rounded-full lg:size-10 ${badge.look}`} aria-hidden>
@@ -34,8 +34,10 @@ type ScreenProps = {
   top: ReactNode;
   acts: ReactNode;
   words: Words;
-  picture: ReactNode;
-  /** The answers to pick from, under the picture. */
+  picture?: ReactNode;
+  /** A tune's tab: under the picture, and beside it on a desktop or a flat phone. */
+  tab?: ReactNode;
+  /** The answers to pick from, under the picture or in its place. */
   choices?: ReactNode;
   tools?: ReactNode;
   /** The questions so far. */
@@ -48,7 +50,7 @@ type ScreenProps = {
   log?: readonly LogRow[];
 };
 
-export function EarScreen({ top, acts, words, picture, choices, tools, trail, ears, trouble, score, log }: ScreenProps) {
+export function EarScreen({ top, acts, words, picture, tab, choices, tools, trail, ears, trouble, score, log }: ScreenProps) {
   const desk = useDesktop();
   const wide = useDeskStep() >= 2;
   const self = <p className="text-center text-footnote text-label2">No mic, so you judge it yourself</p>;
@@ -65,7 +67,7 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
           stage={
             <div className="flex w-full max-w-(--ear-stage-desk) flex-col gap-8 short-desk:gap-4">
               <Say {...words} />
-              {picture}
+              {tab ? <div className="grid grid-cols-2 items-center gap-5">{picture}{tab}</div> : picture}
               {choices}
               {tools}
               {!side && trail && <div className="flex justify-center">{trail}</div>}
@@ -86,16 +88,19 @@ export function EarScreen({ top, acts, words, picture, choices, tools, trail, ea
       </Page>
     );
   }
+  const aside = 'sideways:col-start-1 sideways:row-span-4 sideways:row-start-1';
   return (
     <Page>
       {top}
-      <div className="flex min-h-0 flex-1 flex-col justify-evenly gap-3 py-2 tiny-phone:gap-2 sideways:grid sideways:grid-cols-2 sideways:content-center sideways:items-center sideways:gap-x-6">
-        <div data-ear-part="words" className="sideways:col-start-2 sideways:row-start-1">
+      <div className={`flex min-h-0 flex-1 flex-col justify-evenly gap-3 py-2 tiny-phone:gap-2 sideways:grid sideways:grid-cols-2 sideways:content-center sideways:items-center sideways:gap-x-6 ${tab ? 'flat-phone:py-0' : ''}`}>
+        <div data-ear-part="words" className={`sideways:col-start-2 sideways:row-start-1 ${tab ? 'tiny-phone:*:min-h-14' : ''}`}>
           <Say {...words} />
         </div>
-        <div data-ear-part="picture" className="sideways:col-start-1 sideways:row-span-4 sideways:row-start-1">{picture}</div>
-        {choices && <div data-ear-part="choices" className="sideways:col-start-2">{choices}</div>}
-        {ears !== 'none' && <div className="flex h-6 flex-col justify-center sideways:col-start-2">{ears === 'self' ? self : ears === 'on' ? <DrillMeter fx="listening" /> : null}</div>}
+        {picture && <div data-ear-part="picture" className={aside}>{picture}</div>}
+        {tab && <div data-ear-part="tab" className="sideways:col-start-2">{tab}</div>}
+        {choices && <div data-ear-part="choices" className={picture ? 'sideways:col-start-2' : aside}>{choices}</div>}
+        {/* On the smallest phones a tab takes the meter's room. */}
+        {ears !== 'none' && <div className={`flex h-6 flex-col justify-center sideways:col-start-2 ${tab ? 'tiny-phone:hidden sideways:flex flat-phone:hidden' : ''}`}>{ears === 'self' ? self : ears === 'on' ? <DrillMeter fx="listening" /> : null}</div>}
         {(problem || trail) && <div className="flex justify-center sideways:col-start-2">{problem || trail}</div>}
       </div>
       {tools ? <Foot above={<div className="mt-1 sideways:mt-0">{tools}</div>}>{acts}</Foot> : acts}

@@ -4,7 +4,7 @@ import { useInputState } from '../audio/browser';
 import { EarRoom } from '../audio/earRoom';
 import type { MicLease } from '../audio/lease';
 import { VoiceDisc } from '../drills/earPicture';
-import { EAR_SECONDS, earScore, needsMic, partName } from '../drills/earPlan';
+import { EAR_SECONDS, earScore, needsMic, partTitle } from '../drills/earPlan';
 import { FIRST_RANGE, ORDER } from '../ear/notes';
 import { addRuns, nextTune, songFor, standing, today, type EarLog, type EarRun, type Part } from '../ear/path';
 import { FindNote, LearnSet, TellSet, TuneHunt } from '../ear/stages';
@@ -122,11 +122,11 @@ function Sitting({ task, coached, log, onKeep, lease, bestOf, nextLabel, session
       </Page>
     );
   }
-  if (gated) return <MicGate task={{ ...task, title: partName(part), seconds: left }} lease={lease} without={{ Icon: Play, label: 'Go on without it', long: 'Go on without it' }} onContinue={onQuiet} onClose={onEnd} />;
+  if (gated) return <MicGate task={{ ...task, title: partTitle(part), seconds: left }} lease={lease} without={{ Icon: Play, label: 'Go on without it', long: 'Go on without it' }} onContinue={onQuiet} onClose={onEnd} />;
 
   // The test has its own pace, and the lesson none.
   const timed = part.kind !== 'test' && part.kind !== 'about' && !pass;
-  const top = <Top title={partName(part)} capo={needsMic(part.kind)} {...(timed && { clock: mmss(left), clockLabel: `${left} seconds left` })} end={desk ? undefined : { label: 'End', onClick: onEnd }} rail={session?.rail(Math.min(1, played / total))} />;
+  const top = <Top title={partTitle(part)} capo={needsMic(part.kind)} {...(timed && { clock: mmss(left), clockLabel: `${left} seconds left` })} end={desk ? undefined : { label: 'End', onClick: onEnd }} rail={session?.rail(Math.min(1, played / total))} />;
   if (part.kind === 'about') return <EarAbout top={top} done="Start" end={{ coached, onClick: onEnd }} onDone={() => partOver({ at: Date.now(), kind: 'about' })} />;
   if (pass) {
     const go = (

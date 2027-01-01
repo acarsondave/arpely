@@ -4,9 +4,10 @@ import { mkdirSync } from 'node:fs';
 import { createServer as freePort } from 'node:net';
 import { chromium, webkit } from 'playwright-core';
 import { createServer } from 'vite';
-import { INTERVALS, TUNES } from '../src/ear/notes.ts';
+import { INTERVALS } from '../src/ear/notes.ts';
 import { answers, done, five, keptRun, laidOut, logOf, press, rootOf, secondsLeft, stepAndStart, stored, string, until, voice, words } from './ear-page.mjs';
 import { roomScript } from './ear-room.mjs';
+import { tuneParts } from './ear-tune.mjs';
 
 const OUT = process.env.EAR_SHOTS ?? '.verify/ear';
 mkdirSync(OUT, { recursive: true });
@@ -254,34 +255,7 @@ const PARTS = {
     check('on to the second', await until(page, '2 of 20'), await words(page));
     return { ctx, errors };
   },
-  async tune() {
-    const log = { ...START, l1: { at: T0 + 3000, kind: 'learn', on: 'P5', level: 0, right: 7, asked: 8 }, l2: { at: T0 + 4000, kind: 'learn', on: 'P5', level: 1, right: 7, asked: 8 } };
-    const { ctx, page, errors } = await open({ log, seconds: 90 });
-    check('it says where to start', await until(page, 'string 3, fret 5', 30_000), await words(page));
-    await page.waitForTimeout(2200);
-    await string(page, 61, 0.5);
-    check('a wrong note only waits', await until(page, 'Not that one'), await words(page));
-    await held(page, 'tune');
-    await page.waitForTimeout(400);
-    for (const n of TUNES[0].notes.slice(0, 7)) await string(page, 60 + n, 0.45);
-    await page.waitForTimeout(400);
-    const at = await page.getByRole('img', { name: / of \d+ notes/ }).first().getAttribute('aria-label');
-    check('seven notes on', /^7 of/.test(at ?? ''), at);
-    await five(page, 'First note', 1.4);
-    await press(page, 'Whole tune');
-    await page.waitForTimeout(1500);
-    check('hearing it again keeps the place', /^7 of/.test((await page.getByRole('img', { name: / of \d+ notes/ }).first().getAttribute('aria-label')) ?? ''));
-    await press(page, 'First note');
-    await page.waitForTimeout(2200);
-    await press(page, 'Show tab');
-    await page.waitForTimeout(300);
-    await held(page, 'tab');
-    await page.waitForTimeout(400);
-    for (const n of TUNES[0].notes.slice(7)) await string(page, 60 + n, 0.45);
-    check('found', await until(page, 'You found it'), await words(page));
-    await held(page, 'found');
-    return { ctx, errors };
-  },
+  ...tuneParts({ open, held, check, desk, sizes: desk ? SIZES : [[390, 664], ...SIZES, [360, 640]], at: T0, log: { ...START, l1: { at: T0 + 3000, kind: 'learn', on: 'P5', level: 0, right: 7, asked: 8 }, l2: { at: T0 + 4000, kind: 'learn', on: 'P5', level: 1, right: 7, asked: 8 } } }),
   async coached() {
     const { ctx, page, errors } = await open({ log: go(4), seconds: 25, mode: 'coached', then: [{ id: 'u', title: 'Timer', drill: 'none', seconds: 60, note: '' }], prefs: { coachVoice: true } });
     check('the coach opens it and it starts by itself', await until(page, 'Which one is it', 40_000), await words(page));
@@ -382,7 +356,7 @@ const PARTS = {
 };
 
 for (const [name, run] of Object.entries(PARTS)) {
-  if (only.length && !only.includes(name)) continue;
+  if (only.length && !only.some((part) => name === part || name.startsWith(`${part}-`))) continue;
   console.log(`\n${name}`);
   try {
     const { ctx, errors } = await run();

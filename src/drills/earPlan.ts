@@ -33,6 +33,9 @@ export function partName({ kind, on, tune }: Named): string {
   }
 }
 
+/** A part before it is done: which tune to find is picked once it runs. */
+export const partTitle = (part: Part) => partName(part.kind === 'tune' && !part.recall ? { kind: 'tune' } : part);
+
 const LEARN_LINE: Record<IntervalId, string> = { P5: 'ear_fifth', P4: 'ear_fourth', P8: 'ear_octave' };
 
 /** The coach's line that opens a part (scripts/coach/lines.json). */

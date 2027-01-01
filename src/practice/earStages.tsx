@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useShortcuts } from '../app/shortcuts';
 import type { EarRoom } from '../audio/earRoom';
-import { EarNeck, QuestionNeck } from '../drills/earNeck';
-import { Replay, Trail, TuneBar, TuneTab, TwoNotes, VoiceDisc, type Mark } from '../drills/earPicture';
-import { INTERVALS, type IntervalId, type Song } from '../ear/notes';
+import { QuestionNeck, TuneNeck } from '../drills/earNeck';
+import { Replay, Trail, TuneTab, TwoNotes, VoiceDisc, type Mark } from '../drills/earPicture';
+import { INTERVALS, tab, TUNES, type IntervalId, type Song, type Tune } from '../ear/notes';
 import type { Replayed, Stage } from '../ear/stage';
 import type { FindNote, LearnSet, TellSet, TuneHunt } from '../ear/stages';
-import { ArrowRight, Check, Eye, MusicNote, SkipBack, SkipForward, SpeakerHigh, X } from '../ui/icons';
+import { ArrowRight, Check, Eye, MusicNote, Play, SkipForward, SpeakerHigh, X } from '../ui/icons';
 import { useDesktop } from '../ui/media';
-import { KeyHint } from '../ui/Kbd';
 import { MenuList, Popover } from '../ui/Popover';
 import { Count } from './drill';
 import { EarScreen } from './earScreen';
@@ -61,6 +60,7 @@ function Tool({ icon, ...act }: ToolProps) {
 const hearIcon = <SpeakerHigh size={22} weight="fill" aria-hidden />;
 const skipIcon = <SkipForward size={22} weight="fill" aria-hidden />;
 const nextIcon = <ArrowRight size={22} weight="bold" aria-hidden />;
+const checkIcon = <Check size={22} weight="bold" aria-hidden />;
 
 export function FindView({ stage, paused, trouble, top, acts }: ViewProps<FindNote>) {
   const s = useStage(stage);
@@ -121,7 +121,7 @@ export function LearnView({ stage, room, paused, trouble, top, acts, left }: Vie
             {/* The narrowest phone has room for one word beside the two answers. */}
             <Tool icon={hearIcon} label={<span>Hear<span className="max-narrow:hidden"> again</span></span>} hint="Hear again" keys="R" {...again} />
             <Tool icon={<X size={22} weight="bold" aria-hidden />} label="I was off" keys="X" {...missed} />
-            <Tool icon={<Check size={22} weight="bold" aria-hidden />} label="I had it" keys="Enter" {...had} />
+            <Tool icon={checkIcon} label="I had it" keys="Enter" {...had} />
           </Tools>
         ) : (
           <Tools>
@@ -151,10 +151,13 @@ function SongTool({ stage, songs, now, off }: { stage: LearnSet; songs: readonly
   );
 }
 
+/** A choice nobody has made yet. */
+const useOpenLook = () => `press ${useDesktop() ? 'desk-hover-lift bg-canvas' : 'bg-cell'} text-label shadow-[inset_0_0_0_1px_var(--sep)]`;
+
 type TellProps = ViewProps<TellSet> & { /** The song each interval is sung by, for its button. */ songs: Partial<Record<IntervalId, string>> };
 export function TellView({ stage, room, songs, paused, trouble, top, acts, left }: TellProps) {
   const s = useStage(stage);
-  const desk = useDesktop();
+  const open = useOpenLook();
   const midi = useSounding(room);
   const it = INTERVALS[s.question.interval];
   const rows = useAnswers(s, it.short, left);
@@ -170,7 +173,7 @@ export function TellView({ stage, room, songs, paused, trouble, top, acts, left 
     if (s.verdict === false && id === s.question.interval) return 'text-tint-text shadow-[inset_0_0_0_2.5px_var(--tint)]';
     if (s.verdict === false && id === s.answer) return 'bg-cell2 text-label3 line-through decoration-bad decoration-2';
     if (!answered && id === chosen) return 'bg-tint/15 text-tint-text shadow-[inset_0_0_0_2px_var(--tint)]';
-    return `press ${desk ? 'desk-hover-lift bg-canvas' : 'bg-cell'} text-label shadow-[inset_0_0_0_1px_var(--sep)]`;
+    return open;
   };
   // The test keeps its marks to itself until the end.
   const marks: Mark[] = s.test ? Array.from({ length: s.of }, (_, i) => (i < s.asked ? 'given' : i === s.asked ? 'now' : 'ahead')) : marksOf(rows, !answered);
@@ -207,51 +210,67 @@ export function TellView({ stage, room, songs, paused, trouble, top, acts, left 
   );
 }
 
-/** Back to the tune's first note, which is the only thing that gives up the place in it. */
-const StartOver = ({ off, onClick }: { off: boolean; onClick: () => void }) => (
-  <KeyHint label="Start over" keys={['O']}>
-    <button type="button" aria-label="Start over" aria-disabled={off || undefined} onClick={onClick} className="press -my-3 grid size-11 shrink-0 place-items-center rounded-full bg-cell2 text-label aria-disabled:opacity-40">
-      {/* Not the arrow of Again, which starts the whole exercise over. */}
-      <SkipBack size={20} weight="fill" aria-hidden />
-    </button>
-  </KeyHint>
-);
+/** The tunes to choose from, the one that is next on the path first. */
+function TunePick({ first, off, onPick }: { first: Tune; off: boolean; onPick: (id: string) => void }) {
+  const open = useOpenLook();
+  const tunes = [first, ...TUNES.filter((t) => t !== first)];
+  const pick = (id: string) => !off && onPick(id);
+  useShortcuts(Object.fromEntries(tunes.map(({ id }, i) => [`${i + 1}`, () => pick(id)])), { modal: false });
+  return (
+    <div className="grid auto-rows-fr grid-cols-2 gap-2.5 lg:gap-4" role="group" aria-label="Tune">
+      {tunes.map(({ id, name }, i) => (
+        <button key={id} type="button" aria-keyshortcuts={`${i + 1}`} aria-disabled={off || undefined} onClick={() => pick(id)} className={`min-h-36 rounded-panel px-3 text-title3 leading-tight font-bold text-balance aria-disabled:opacity-40 compact-phone:min-h-28 sideways:min-h-18 lg:text-title1 short-desk:min-h-24 ${open}`}>
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function TuneView({ stage, room, paused, trouble, top, acts, onNext }: ViewProps<TuneHunt> & { onNext: () => void }) {
   const s = useStage(stage);
-  const desk = useDesktop();
   const sounding = useSounding(room);
-  const from = s.place === 0 ? s.start.fret : s.start.fret - 3;
-  const first = () => !paused && stage.again();
-  const over = () => !paused && s.at > 0 && stage.restart();
-  const hear = () => !paused && stage.hearTune();
-  const peek = () => !paused && stage.peek();
-  const mark = () => !paused && stage.mark();
-  useShortcuts(s.done ? { n: onNext, h: hear } : { r: first, h: hear, m: peek, o: over, ...(s.quiet && { n: mark }) }, { modal: false });
-  const hearTool = <Tool icon={<MusicNote size={22} weight="bold" aria-hidden />} label="Whole tune" keys="H" grow={1.2} onClick={hear} disabled={paused} />;
+  // Whether what was asked for is all found already. Any other sound stays off the neck: it would show the next notes.
+  const [known, setKnown] = useState(false);
+  const { phase, at, tune, quiet } = s;
+  const find = phase === 'find', whole = phase === 'whole', done = phase === 'done';
+  const run = (on: boolean, go: () => void) => ({ disabled: paused || !on, onClick: () => !paused && on && go() });
+  const sound = (on: boolean, found: boolean, go: () => void) => run(on, () => { setKnown(found); go(); });
+  const again = sound(phase === 'hear' || phase === 'sing' || find, false, () => stage.again());
+  const mine = sound((phase === 'sing' || find) && at > 0, true, () => stage.mine());
+  const first = sound(whole, true, () => stage.again());
+  const hear = sound(whole || done, done, () => stage.hearTune());
+  const show = run(find && !s.shown, () => stage.show());
+  const mark = run(find || whole, () => stage.mark());
+  const on = whole && quiet ? mark : run(whole || done, onNext);
+  useShortcuts(phase === 'pick' ? {} : whole || done ? { r: first.onClick, h: hear.onClick, n: on.onClick } : { r: again.onClick, m: show.onClick, ...(quiet ? { n: mark.onClick } : { p: mine.onClick }) }, { modal: false });
+  if (phase === 'pick') return <EarScreen top={top} acts={acts} words={tuneWords(s)} choices={<TunePick first={tune} off={paused} onPick={(id) => stage.choose(id)} />} ears="none" trouble={trouble} />;
+
+  const spots = tab(tune, s.place);
   return (
     <EarScreen
       top={top}
       acts={acts}
       words={tuneWords(s)}
-      picture={s.tab ? <TuneTab tune={s.tune} tab={s.tab} at={s.quiet ? null : s.at} /> : <EarNeck dots={[{ at: s.start, tone: 'root', rings: sounding !== null }]} from={from - 1} />}
-      ears={s.quiet ? 'none' : s.done || s.playing || paused ? 'off' : 'on'}
+      picture={<TuneNeck tab={spots} since={Math.max(0, whole || done ? at - 1 : Math.min(s.from, at - 1))} at={at} from={s.start.fret - (s.place === 0 ? 1 : 4)} sounding={known && s.replaying ? sounding : null} />}
+      // From memory it starts empty and is written down again as he plays.
+      tab={<TuneTab tune={tune} tab={spots} at={at} open={s.shown ? s.to : at} next={phase === 'got' || done ? null : at} />}
+      ears={quiet ? 'none' : (find || whole) && !s.playing && !paused ? 'on' : 'off'}
       trouble={trouble}
-      score={!s.quiet && <Score right={s.at} asked={s.tune.notes.length} />}
-      trail={s.quiet ? undefined : <TuneBar at={s.at} of={s.tune.notes.length} bare={desk} over={!s.done && s.at > 0 && <StartOver off={paused} onClick={over} />} />}
+      score={!quiet && <Score right={at} asked={tune.notes.length} />}
       tools={
-        s.done ? (
+        whole || done ? (
           <Tools>
-            {hearTool}
-            <Tool icon={nextIcon} label="Next" keys="N" onClick={onNext} />
+            {whole && <Tool icon={hearIcon} label="First note" keys="R" {...first} />}
+            <Tool icon={<MusicNote size={22} weight="bold" aria-hidden />} label="Hear it all" keys="H" {...hear} />
+            <Tool icon={done ? nextIcon : quiet ? checkIcon : skipIcon} label={done ? 'Next' : quiet ? 'I had it' : 'Skip'} keys="N" grow={done ? 1 : 0.7} {...on} />
           </Tools>
         ) : (
           <Tools>
-            {/* A row holds three. The whole tune opens on its first note, so without the mic that one waits for the tab to be out of the way. */}
-            {(!s.quiet || s.tab) && <Tool icon={hearIcon} label="First note" keys="R" onClick={first} disabled={paused} />}
-            {hearTool}
-            {!s.tab && <Tool icon={<Eye size={22} weight="bold" aria-hidden />} label="Tab" hint="Show tab" keys="M" onClick={peek} disabled={paused} />}
-            {s.quiet && <Tool icon={<Check size={22} weight="bold" aria-hidden />} label="Found it" keys="N" onClick={mark} disabled={paused} />}
+            <Tool icon={hearIcon} label="Hear again" keys="R" grow={1.2} {...again} />
+            {!quiet && <Tool icon={<Play size={22} weight="fill" aria-hidden />} label="Play mine" hint="Play mine so far" keys="P" grow={1.1} {...mine} />}
+            <Tool icon={<Eye size={22} weight="bold" aria-hidden />} label="Tab" hint="Show tab" keys="M" grow={0.7} {...show} />
+            {quiet && <Tool icon={checkIcon} label="Found it" keys="N" {...mark} />}
           </Tools>
         )
       }
