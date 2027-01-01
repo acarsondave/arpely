@@ -48,7 +48,7 @@ export class EarListener {
   private deafUntil = 0;
   private last: Fretted | null = null;
   private told = false;
-  /** For the diagnostics: the lowest odds of a voice while the note lasted, and whether it was ever taken for a string. */
+  /** For the diagnostics: the lowest odds of a voice while the note lasted, and whether the exercise ever took it for a string. */
   private low = 1;
   private string = false;
   private readonly log: () => Pick<DrillLog, 'event'> | null;
@@ -89,7 +89,7 @@ export class EarListener {
     this.last = null;
     if (!last || last.sec < PICKED_SEC) return;
     const hundredth = (x: number) => Math.round(x * 100) / 100;
-    const as = this.string || this.told ? 'string' : isSung(last) && last.sec >= SUNG_SEC ? 'voice' : 'neither';
+    const as = this.string ? 'string' : isSung(last) && last.sec >= SUNG_SEC ? 'voice' : 'neither';
     this.log()?.event({ kind: 'held', midi: hundredth(last.midi), ms: Math.round(last.sec * 1000), voice: hundredth(last.voice), low: hundredth(this.low), by: last.of.by, as });
   }
 
@@ -114,7 +114,7 @@ export class EarListener {
     if (note !== this.last) {
       // Too short to be sure about, and over: it was still a note.
       if (this.last && !this.told && this.last.voice <= NOT_JUDGED && this.last.sec >= PICKED_SEC) {
-        this.told = true;
+        this.string ||= !!this.ears.picked;
         this.ears.picked?.(Math.round(this.last.midi));
       }
       this.over();
@@ -129,6 +129,7 @@ export class EarListener {
     if (this.told) return;
     if ((note.of.by === 'string' && note.sec >= PICKED_SEC) || (note.voice < LIKELY_STRING && note.sec >= LIKELY_SEC)) {
       this.told = true;
+      this.string ||= !!this.ears.picked;
       this.ears.picked?.(Math.round(note.midi));
     }
   }

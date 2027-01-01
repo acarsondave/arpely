@@ -70,7 +70,8 @@ it('keeps the sitting going on, and gives all of it again once more was played',
 
 it('doesn’t count a sitting as saved when it was cut to fit the file', async () => {
   const { saveSession, STORE_BYTES } = await import('./diagnosticsStore');
-  await saveSession(row(1, Array<number>(STORE_BYTES / 4).fill(1000)));
+  // It was trimmed once already, while it was played: that must not hide the second cut.
+  await saveSession({ ...row(1, Array<number>(STORE_BYTES / 4).fill(1000)), truncated: ['frames'] });
   await saveSession(row(2));
   const first = await take();
   expect(first.ids).toEqual([1, 2]);

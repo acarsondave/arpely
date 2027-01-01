@@ -130,10 +130,10 @@ describe('diagnostics', () => {
     const { fit } = await load();
     const drill = () => ({ frames: { hopMs: 20, dropped: 0, data: Array<number>(4000).fill(1) }, strums: Array(200).fill({ t: 1 }), strumsDropped: 0 });
     const file = () => ({ sessions: [1, 2].map((id) => ({ id, start: id, end: id, drills: [drill()] })) });
-    const out = JSON.parse(fit(file(), JSON.stringify(file()).length - 100));
+    const out = JSON.parse(fit(file(), JSON.stringify(file()).length - 100).json);
     expect(out.sessions[0]).toMatchObject({ truncated: ['frames'], drills: [{ frames: { dropped: 1000, data: [] } }] });
     expect(out.sessions[1].drills[0].frames.data).toHaveLength(4000);
-    const tight = JSON.parse(fit(file(), 2000));
+    const tight = JSON.parse(fit(file(), 2000).json);
     expect(tight.sessions[0]).toMatchObject({ truncated: ['frames', 'strums'], drills: [{ strums: [], strumsDropped: 200 }] });
   });
 

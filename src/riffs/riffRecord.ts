@@ -45,13 +45,14 @@ export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps
   const record = useDrillRecord(key, run, over);
   const last = useRef(follow);
 
-  // The values are those the run starts with; a change made by hand starts another one.
+  // The values are those the run starts with; a change made by hand, the metronome's switch too, starts another one.
   const open = useEffectEvent(() => {
     const log = record.start(
-      () => ({ kind: 'riff', targets: follow.steps.map((s) => `${s.t}:${s.notes[0]?.midi}`), pool: [], capo: null, settings: { riff: riff.id, bpm: riff.bpm, slots: riff.slots, bar: riff.bar, grain: laps.grain } }),
+      () => ({ kind: 'riff', targets: [], pool: [], capo: null, settings: { riff: riff.id, bpm: riff.bpm, slots: riff.slots, bar: riff.bar, grain: laps.grain } }),
       { key, epoch: run },
     );
     log.mark('run', `${follow.speed}%, slots ${laps.span.join('-')}, count ${countIn}, click ${click ? 'on' : 'off'}`);
+    log.mark('steps', follow.steps.map((s) => `${s.t}:${s.notes[0]?.midi}`).join(' '));
     return log;
   });
   // Every run of the line, and the pass it broke off. Declared before `last` moves on, so that pass is still in it.
@@ -63,7 +64,7 @@ export function useRiffRecord(riff: UserRiff, { running, over, run, follow, laps
       if (Object.keys(f.marks).length) log.event({ kind: 'pass', n: f.passes + 1, speed: f.speed, marks: marksOf(f, f.marks), whole: false });
       log.mark('stop');
     };
-  }, [running, run]);
+  }, [running, run, click]);
 
   useEffect(() => {
     if (follow.passes > last.current.passes) record.log?.event({ kind: 'pass', n: follow.passes, speed: last.current.speed, marks: marksOf(follow, follow.prev), whole: true });

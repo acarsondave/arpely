@@ -125,7 +125,7 @@ class Drill {
   }
 
   get bytes() {
-    return 600 + this.kept * 30 + this.strums.sum((s) => 150 + s.c.length * 60) + this.marks.length * 40 + this.events.length * 100;
+    return 600 + this.kept * 30 + this.strums.sum((s) => 150 + s.c.length * 60) + this.marks.sum(([, , value]) => 24 + String(value ?? '').length) + this.events.length * 100;
   }
 
   private get kept() {

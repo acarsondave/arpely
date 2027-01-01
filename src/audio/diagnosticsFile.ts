@@ -27,12 +27,15 @@ function noiseOf(data: number[], w = 4) {
 type FileDrill = { frames: { hopMs: number; w?: number; dropped: number; data: number[] }; strums: unknown[]; strumsDropped: number; noise?: ReturnType<typeof noiseOf> };
 type FileSession = { id: number; start: number; end: number | null; drills: FileDrill[]; truncated?: string[] };
 
-/** Drops the oldest sessions' frames, then their strums, until the file fits `max` bytes. */
-export function fit(file: { sessions: FileSession[] }, max = STORE_BYTES): string {
+/** Drops the oldest sessions' frames, then their strums, until the file fits `max` bytes. `cut`: the sessions that lost any. */
+export function fit(file: { sessions: FileSession[] }, max = STORE_BYTES): { json: string; cut: Set<FileSession> } {
+  const cut = new Set<FileSession>();
   let json = JSON.stringify(file);
   for (const what of ['frames', 'strums'] as const) {
     for (const s of file.sessions) {
-      if (json.length <= max) return json;
+      if (json.length <= max) return { json, cut };
+      if (!s.drills.some((d) => (what === 'frames' ? d.frames.data : d.strums).length)) continue;
+      cut.add(s);
       for (const d of s.drills) {
         if (what === 'frames') d.frames = { ...d.frames, dropped: d.frames.dropped + d.frames.data.length / (d.frames.w ?? 4), data: [] };
         else {
@@ -44,7 +47,7 @@ export function fit(file: { sessions: FileSession[] }, max = STORE_BYTES): strin
       json = JSON.stringify(file);
     }
   }
-  return json;
+  return { json, cut };
 }
 
 /** A stored row this version can read; anything else is skipped so one bad row can't sink the export. */
@@ -97,11 +100,9 @@ export async function diagnosticsFile(now: Date): Promise<DiagnosticsFile | null
     legend: LEGEND,
     sessions,
   };
-  const cuts = (s: FileSession) => s.truncated?.length ?? 0;
-  const before = sessions.map(cuts);
-  const json = fit(file);
+  const { json, cut } = fit(file);
   // A sitting cut short to fit isn't in the file whole: it stays for the next one.
-  const whole = taken.filter((_, i) => sessions[i] && cuts(sessions[i]) === before[i]);
+  const whole = taken.filter((_, i) => sessions[i] && !cut.has(sessions[i]));
   const saved = async () => {
     // The last file over again: nothing in it is newly saved.
     if (!fresh.length) return;
