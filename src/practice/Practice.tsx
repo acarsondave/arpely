@@ -176,6 +176,9 @@ function Session({ plan }: { plan: SessionPlan }) {
   const lib = useLibrary();
   const account = useAccount();
   const hello = useHello(stage === 'resume' ? plan.mode : undefined);
+  const task = plan.tasks[run.at];
+  // Before the coach and the count: a line said as the screen opens belongs in the record too.
+  useCountRecord(stage, task, rest);
   const coach = useCoach(stage === 'headphones' ? 'tune' : stage, plan, run, voiceOn, stage === 'summary' ? spokenStreak(lib, run) : null, byEar, hello, lib.status === 'ready' ? lib.earLog : undefined);
   const pitch = useGuitarPitch();
   // A session reopened straight on Practice (a reload) is the first page to need the library: the
@@ -184,7 +187,6 @@ function Session({ plan }: { plan: SessionPlan }) {
     if (lib.status === 'loading') void library.load();
   }, [lib.status]);
 
-  const task = plan.tasks[run.at];
   const listens = !!task && LISTENS.has(task.drill);
   // A long task may pass without a touch, so its own length comes on top.
   useKeepAwake(!!task && stage !== 'resume' && stage !== 'summary', `${stage} ${run.at}`, 20 + (task?.seconds ?? 0) / 60);
@@ -233,7 +235,6 @@ function Session({ plan }: { plan: SessionPlan }) {
 
   // Rest: the clock runs down and the next task's intro follows.
   const [restLeft, resetRest] = useCountdown(rest, stage === 'rest', toIntro);
-  useCountRecord(stage, task, rest);
 
   // A Close still saving when the user leaves another way (Back, the sidebar) keeps its mark but stays where they went.
   // A closure rather than a ref: the lint rejects passing a ref into the useState initializer that builds `close`.
