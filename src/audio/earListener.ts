@@ -48,6 +48,8 @@ export class EarListener {
   private deafUntil = 0;
   private last: Fretted | null = null;
   private told = false;
+  /** When it last wasn't the guitar's turn, on the clock of `notes`. A note from before that is most likely still the singing: no answer. */
+  private sangUntil = -1;
   /** For the diagnostics: the lowest odds of a voice while the note lasted, and whether the exercise ever took it for a string. */
   private low = 1;
   private string = false;
@@ -101,9 +103,11 @@ export class EarListener {
     if (this.clock.gap(block, sampleRate, at) || !this.notes) {
       this.over();
       this.notes = new HeldNotes({ sampleRate, a4Hz: this.pitch.refHz });
+      this.sangUntil = -1;
     }
     this.notes.expectString = this.ears.guitarNext?.() ?? false;
-    this.notes.push(block, ({ note }) => {
+    this.notes.push(block, ({ note, time }) => {
+      if (this.ears.guitarNext?.() === false) this.sangUntil = time;
       const held = note && (note === this.last?.of ? this.last : new Fretted(note, this.pitch.up));
       this.pick(held);
       this.ears.held?.(held);
@@ -114,8 +118,7 @@ export class EarListener {
     if (note !== this.last) {
       // Too short to be sure about, and over: it was still a note.
       if (this.last && !this.told && this.last.voice <= NOT_JUDGED && this.last.sec >= PICKED_SEC) {
-        this.string ||= !!this.ears.picked;
-        this.ears.picked?.(Math.round(this.last.midi));
+        this.tell(this.last);
       }
       this.over();
       this.last = note;
@@ -128,9 +131,14 @@ export class EarListener {
     if (note.sec >= PICKED_SEC) this.low = Math.min(this.low, note.voice);
     if (this.told) return;
     if ((note.of.by === 'string' && note.sec >= PICKED_SEC) || (note.voice < LIKELY_STRING && note.sec >= LIKELY_SEC)) {
-      this.told = true;
-      this.string ||= !!this.ears.picked;
-      this.ears.picked?.(Math.round(note.midi));
+      this.tell(note);
     }
+  }
+
+  private tell(note: Fretted) {
+    this.told = true;
+    if (note.of.start < this.sangUntil || !this.ears.picked) return;
+    this.string = true;
+    this.ears.picked(Math.round(note.midi));
   }
 }
