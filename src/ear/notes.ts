@@ -211,15 +211,21 @@ export function barLines(tune: Tune): boolean[] {
   });
 }
 
-/** One place in the tune he could be at: the notes passed, the octave, the notes in a row that led there, and how many of them since one was passed over. */
-interface Place { at: number; shift: number; run: number; sure: number }
+/** One place in the tune he could be at: the notes passed, the octave, the notes in a row that led there, and at which of them a note of the tune was passed over. */
+interface Place { at: number; shift: number; run: number; gaps: readonly number[] }
+/** How many notes in a row led there since one was passed over. */
+const sure = (p: Place) => p.run - (p.gaps.at(-1) ?? 0);
+/** Which of two is likelier: of the notes both explain, the one that had to pass over fewer. If both passed some over, the one that writes less down; else the one that explains more. */
+function likelier(a: Place, b: Place): Place {
+  const both = Math.min(a.run, b.run), gaps = (p: Place) => p.gaps.filter((n) => n > p.run - both).length;
+  return (gaps(a) - gaps(b) || (gaps(a) ? 0 : b.run - a.run) || a.at - b.at) <= 0 ? a : b;
+}
 
 /**
  * Follows somebody finding a tune. Hunting is the exercise, so a wrong note only waits; it never sends them back.
  * Going on from the last note found and starting over can sound alike, so every place he could be at is followed, and
- * the one that explains the longest run of his notes counts. What is found is written down, so a note counts only once
- * he has played it: one the microphone lost is passed over only where it is written already. Repeats it ran together
- * are let through.
+ * the likeliest one counts. What is found is written down, so a note counts only once he has played it: one the
+ * microphone lost is passed over only where it is written already. Repeats it ran together are let through.
  */
 export class TuneFollower {
   /** How many notes of the tune are right so far, from its start. */
@@ -259,23 +265,25 @@ export class TuneFollower {
     this.strikes = note === this.last ? this.strikes + 1 : 1;
     this.last = note;
     this.places = this.places.flatMap((p) => this.next(p, note));
-    if (start % 12 === 0) this.places.push({ at: this.from + 1, shift: start, run: 1, sure: 1 });
+    if (start % 12 === 0) this.places.push({ at: this.from + 1, shift: start, run: 1, gaps: [] });
     if (shift !== null) {
-      // On from the last note found: surer each time he strikes the next one. Or from that last one struck again, unless he may be starting over.
-      const over = this.places.some((p) => p.shift === shift && p.sure >= 2);
-      this.places.push(...this.next({ at, shift: at === 1 && second % 12 === 0 ? second : shift, run: 0, sure: this.strikes - 0.75 }, note));
-      if (!over && at > this.from) this.places.push(...this.next({ at: at - 1, shift, run: 0, sure: 0 }, note));
+      // On from the last note found: likelier each time he strikes the next one, and a little likelier than starting over.
+      // The first note may have been heard an octave off, so the second can be in another one.
+      const over = this.places.some((p) => p.shift === shift && sure(p) >= 2);
+      this.places.push(...this.next({ at, shift: at === 1 && second % 12 === 0 ? second : shift, run: this.strikes - 0.75, gaps: [] }, note));
+      // Or from that last note struck again, unless he may be starting over.
+      if (!over && at > this.from) this.places.push(...this.next({ at: at - 1, shift, run: 0, gaps: [] }, note));
     }
-    // Another octave takes three notes to believe. The very first pluck can be heard an octave off, so it is believed again at once.
-    const heard = this.places.filter((p) => p.shift === shift || p.sure >= 3 || (at <= 1 && p.at === 1));
+    // Another octave takes three notes to believe, except for the very first note.
+    const heard = this.places.filter((p) => p.shift === shift || sure(p) >= 3 || (at <= 1 && p.at === 1));
     if (!heard.length) {
       this.wrong++;
       return 'wrong';
     }
-    // At the end of the tune there is no next note to tell by, so all that led there counts.
+    // The end of the tune has no next note to tell by, so there the longest run counts.
     // Else a guitar whose repeats run together could never finish one that ends the way it starts.
-    const weight = (p: Place) => (p.at === this.to ? Math.max(p.run, p.sure) : p.sure);
-    const best = heard.reduce((a, b) => (weight(b) > weight(a) || (weight(b) === weight(a) && b.at < a.at) ? b : a));
+    const ends = heard.filter((p) => p.at === this.to && heard.every((q) => q.run <= p.run));
+    const best = (ends.length ? ends : heard).reduce(likelier);
     this.shift = best.shift;
     if (best.at <= at) return 'again';
     this.at = best.at;
@@ -288,14 +296,14 @@ export class TuneFollower {
     this.places = [];
   }
 
-  /** Where this note takes him from there. Passing a note over speaks for less than starting over does. */
-  private next({ at, shift, run, sure }: Place, note: number): Place[] {
+  /** Where this note takes him from there. */
+  private next({ at, shift, run, gaps }: Place, note: number): Place[] {
     const { notes } = this.tune, is = (i: number) => i < this.to && note - shift === notes[i];
-    if (is(at)) return [{ at: at + 1, shift, run: run + 1, sure: sure + 1 }];
+    if (is(at)) return [{ at: at + 1, shift, run: run + 1, gaps }];
     // The same note picked again before the last one died can sound like one long note.
     let after = at;
     while (at > this.from && after < this.to && notes[after] === notes[at - 1]) after++;
-    if (is(after)) return [{ at: after + 1, shift, run: run + 1, sure: 0 }];
-    return at < this.at && is(at + 1) ? [{ at: at + 2, shift, run: run + 1, sure: 0 }] : [];
+    if (!is(after) && at < this.at) after = at + 1;
+    return is(after) ? [{ at: after + 1, shift, run: run + 1, gaps: [...gaps, run + 1] }] : [];
   }
 }

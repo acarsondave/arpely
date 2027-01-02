@@ -80,6 +80,7 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     same([said, back.at], [['right', 'right', 'right', 'again', 'again', 'again', 'right'], 4], 'what he has stays, and he goes on from there');
     const ends = (t: number, ...n: number[]) => { const f = new TuneFollower(TUNES[t]!, 60); n.forEach((x) => f.hear(60 + x)); return f.at; }, mary = TUNES[0]!.notes;
     for (const slip of [0, -4, 3]) same(ends(0, ...mary.slice(0, 22), slip, ...mary.slice(22)), 26, `playing on after a slip to ${slip}, where the end sounds like the start`);
+    for (const had of [12, 14]) same(ends(0, ...mary.slice(0, had), ...mary.slice(0, 7), ...mary.slice(8, 11)), had, 'started over with a note lost: the rest of the tune is not filled in');
     same(ends(2, 0, 0, 2, 0, 5, 4, 0, 0, 2, 5, 4, 0, 0, 0), 10, 'the next note struck until it counts');
     same(ends(3, 12, ...TUNES[3]!.notes.slice(1)), 14, 'played on after the first note was heard an octave off');
   }],
