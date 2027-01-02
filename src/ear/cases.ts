@@ -51,12 +51,11 @@ export const cases: readonly (readonly [string, () => void])[] = [
       }
     }
   }],
-  ['hunting for a tune: wrong notes wait, a lost one is let through, starting again works', () => {
+  ['hunting for a tune: wrong notes wait, starting again works, a lost one is not written down', () => {
     const t = TUNES[1]!, f = new TuneFollower(t, 60);
     same([60, 60, 67, 66, 67, 69].map((m) => f.hear(m)), ['right', 'right', 'right', 'wrong', 'right', 'right']);
     f.hear(69); f.hear(65); // the 67 between them went unheard
-    same(f.at, 8);
-    f.restart();
+    same(f.at, 6);
     for (const n of t.notes) f.hear(60 + n);
     ok(f.done, 'done');
     const blurred = new TuneFollower(TUNES[0]!, 60);

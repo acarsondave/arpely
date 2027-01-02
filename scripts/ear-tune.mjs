@@ -2,7 +2,7 @@
 import { TUNES, midiAt, noteName, tab } from '../src/ear/notes.ts';
 import { five, keptRun, press, secondsLeft, string, until, words } from './ear-page.mjs';
 
-const MARY = TUNES[0];
+const [MARY, TWINKLE] = TUNES;
 const SPOTS = tab(MARY, 0);
 /** Everything there is to read on the screen at once, with the strings and frets that the neck names. */
 const MOST_WORDS = 40;
@@ -37,8 +37,8 @@ const places = (page) =>
       return b && [b.x, b.y, b.width, b.height].map(Math.round).join(' ');
     }).join(' / '),
   );
-const play = async (page, from, to) => {
-  for (const n of MARY.notes.slice(from, to)) await string(page, 60 + n, 0.45);
+const play = async (page, from, to, tune = MARY) => {
+  for (const n of tune.notes.slice(from, to)) await string(page, 60 + n, 0.45);
 };
 /** The notes that ripple on the neck for so many seconds. */
 const ripples = (page, sec) =>
@@ -55,9 +55,9 @@ export function tuneParts({ open, held, check, desk, sizes, log, at }) {
     const all = await read(page);
     check(`${when}: ${all.length} words`, all.length <= MOST_WORDS, all.join(' '));
   };
-  const isWritten = async (page, label, count) => {
+  const isWritten = async (page, label, count, spots = SPOTS) => {
     const { seen, told } = await written(page);
-    const want = SPOTS.slice(0, count).map((x) => x.fret);
+    const want = spots.slice(0, count).map((x) => x.fret);
     same(label, seen, want);
     same(`${label}, for a screen reader too`, told, want);
   };
@@ -198,23 +198,25 @@ export function tuneParts({ open, held, check, desk, sizes, log, at }) {
     },
     // Its minute is over while the tune is still coming back.
     async 'tune-slow'() {
-      const was = { at: at + 5000, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 };
+      const was = { at: at + 5000, kind: 'tune', tune: 'twinkle', place: 0, right: 14, asked: 14 };
       const { ctx, page, errors } = await open({ log: { ...log, t: was }, seconds: 300 });
       check('from memory', await until(page, 'Play it from memory', 30_000), await words(page));
       const from = await secondsLeft(page);
       const spent = async (sec) => { while (from - (await secondsLeft(page)) < sec) await page.waitForTimeout(200); };
       const there = async (when) => check(when, (await page.getByRole('button', { name: 'First note' }).count()) === 1, await words(page));
       await spent(50);
-      await play(page, 0, 2);
+      await play(page, 0, 4, TWINKLE);
       await spent(66);
       await there('a minute is over and he is still at it');
-      await play(page, 0, 2);
-      await spent(80);
-      await there('each right note gives him time, also when he starts over');
-      await play(page, 2, 5);
-      check('without one it ends', await page.getByRole('button', { name: 'First note' }).waitFor({ state: 'detached', timeout: 40_000 }).then(() => true, () => false), await words(page));
+      await play(page, 0, 4, TWINKLE);
+      await page.waitForTimeout(300);
+      await isWritten(page, 'started over, the four he played stay written', 4, tab(TWINKLE, 0));
+      await spent(82);
+      await there('notes played again give him time too');
+      await play(page, 4, 6, TWINKLE);
+      check('without one it ends', await page.getByRole('button', { name: 'First note' }).waitFor({ state: 'detached', timeout: 30_000 }).then(() => true, () => false), await words(page));
       const run = await keptRun(page, 'tune', (r) => r.recall);
-      check('kept: 5 of 26', run?.right === 5 && run.asked === 26, JSON.stringify(run));
+      check('kept: 6 of 14', run?.right === 6 && run.asked === 14, JSON.stringify(run));
       return { ctx, errors };
     },
   };

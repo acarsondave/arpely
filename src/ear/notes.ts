@@ -211,23 +211,25 @@ export function barLines(tune: Tune): boolean[] {
   });
 }
 
+/** One place in the tune he could be at: the notes passed, the octave, the notes in a row that led there, and how many of them since one was passed over. */
+interface Place { at: number; shift: number; run: number; sure: number }
+
 /**
  * Follows somebody finding a tune. Hunting is the exercise, so a wrong note only waits; it never sends them back.
- * Repeats the microphone ran together are let through, and in the whole tune one lost note in a row. In a phrase a note
- * counts only once he has played it: what is found is written down, so passing one over would give it away.
+ * Going on from the last note found and starting over can sound alike, so every place he could be at is followed, and
+ * the one that explains the longest run of his notes counts. What is found is written down, so a note counts only once
+ * he has played it: one the microphone lost is passed over only where it is written already. Repeats it ran together
+ * are let through.
  */
 export class TuneFollower {
   /** How many notes of the tune are right so far, from its start. */
   at = 0;
-  best = 0;
   wrong = 0;
   private shift: number | null = null;
-  private recent: number[] = [];
+  private places: Place[] = [];
   /** The phrase being found, as the notes it lies between; all of them for the whole tune. */
   private from = 0;
   private to: number;
-  /** How far into what he already has he is, playing up to the note he is looking for. */
-  private runUp = 0;
   private readonly tune: Tune;
   private readonly startMidi: number;
   constructor(tune: Tune, startMidi: number) {
@@ -240,88 +242,53 @@ export class TuneFollower {
   within(from: number, to: number): void {
     this.at = this.from = from;
     this.to = to;
-    this.runUp = 0;
-    this.recent = [];
+    this.places = [];
   }
 
   get done(): boolean {
     return this.at >= this.to;
   }
 
-  /** What the note did: moved the tune on, was not the next one, or started it again. */
+  /** What the note did: moved the tune on, was not the next one, or was one he already has, on the way back to it. */
   hear(midi: number): 'right' | 'wrong' | 'again' {
-    const { notes } = this.tune;
-    const from = midi - this.startMidi;
     if (this.done) this.restart();
-    this.recent = [...this.recent.slice(-2), from];
-    // One note is not enough to be sure of the octave: its first pluck can be heard an octave off.
-    if (this.shift !== null && this.at === 1 && from !== this.shift && from % 12 === 0) this.restart();
-    if (this.shift === null) {
-      if (from % 12 !== 0) return this.miss();
-      this.shift = from;
+    const note = midi - this.startMidi, { at, shift } = this, start = note - this.tune.notes[this.from]!;
+    this.places = this.places.flatMap((p) => this.next(p, note));
+    if (start % 12 === 0) this.places.push({ at: this.from + 1, shift: start, run: 1, sure: 1 });
+    // From the last note found, or from the one before it, struck again to go on. Left out when he may be starting over.
+    if (shift !== null && !this.places.some((p) => p.shift === shift && p.sure >= 2)) {
+      for (const back of [at, at - 1]) if (back >= this.from) this.places.push(...this.next({ at: back, shift, run: 0, sure: back === at ? 0.25 : 0 }, note));
     }
-    if (this.octave() !== this.shift && this.move()) return 'again';
-    const is = (i: number) => i < this.to && from - this.shift! === notes[i];
-    if (this.runUp) {
-      if (is(this.from + this.runUp)) {
-        this.runUp = (this.runUp + 1) % (this.at - this.from);
-        return 'again';
-      }
-      this.runUp = 0;
-      // It sounded like the start, but he was going on from the last note he found.
-      if (is(this.at + 1) && this.recent.length === 3 && this.recent.every((n, i) => n - this.shift! === notes[this.at - 1 + i])) return this.step(2);
+    // Another octave takes three notes to believe, but the very first pluck can be heard an octave off.
+    const heard = this.places.filter((p) => p.shift === shift || p.sure >= 3 || at <= 1);
+    if (!heard.length) {
+      this.wrong++;
+      return 'wrong';
     }
-    if (is(this.at)) return this.step(1);
-    // The same note picked again before the last one died can sound like one long note.
-    let after = this.at;
-    while (this.at > this.from && after < this.to && notes[after] === notes[this.at - 1]) after++;
-    if (is(after)) return this.step(after - this.at + 1);
-    if (this.whole && is(this.at + 1) && notes[this.at + 1] !== notes[this.at]) return this.step(2);
-    // In one phrase, going back to its start is playing up to the next note. In the whole tune it is starting again.
-    if (!this.whole && this.at - this.from > 1 && is(this.from)) {
-      this.runUp = 1;
-      return 'again';
-    }
-    if (this.move()) return 'again';
-    return this.miss();
+    // At the end of the tune there is no next note to tell by, so all that led there counts.
+    // Else a guitar whose repeats run together could never finish one that ends the way it starts.
+    const weight = (p: Place) => (p.at === this.to ? Math.max(p.run, p.sure) : p.sure);
+    const best = heard.reduce((a, b) => (weight(b) > weight(a) || (weight(b) === weight(a) && b.at < a.at) ? b : a));
+    this.shift = best.shift;
+    if (best.at <= at) return 'again';
+    this.at = best.at;
+    return 'right';
   }
 
   restart(): void {
     this.at = this.from;
-    this.runUp = 0;
     this.shift = null;
-    this.recent = [];
+    this.places = [];
   }
 
-  /** How far off the last three notes are if they are its first three, else null. */
-  private octave(): number | null {
-    const moved = (this.recent[0] ?? NaN) - this.tune.notes[this.from]!;
-    return this.recent.length === 3 && moved % 12 === 0 && this.recent.every((n, i) => n - moved === this.tune.notes[this.from + i]) ? moved : null;
-  }
-
-  /** Its first three notes, in this octave or another: he goes on there, and keeps what he has found of a phrase. */
-  private move(): boolean {
-    const moved = this.octave();
-    if (moved === null) return false;
-    const found = this.at - this.from;
-    this.shift = moved;
-    if (this.whole || found <= 3) this.at = this.from + 3;
-    else this.runUp = 3;
-    return true;
-  }
-
-  private get whole(): boolean {
-    return this.from === 0 && this.to === this.tune.notes.length;
-  }
-
-  private step(by: number): 'right' {
-    this.at += by;
-    this.best = Math.max(this.best, this.at);
-    return 'right';
-  }
-
-  private miss(): 'wrong' {
-    this.wrong++;
-    return 'wrong';
+  /** Where this note takes him from there. Passing a note over speaks for less than starting over does. */
+  private next({ at, shift, run, sure }: Place, note: number): Place[] {
+    const { notes } = this.tune, is = (i: number) => i < this.to && note - shift === notes[i];
+    if (is(at)) return [{ at: at + 1, shift, run: run + 1, sure: sure + 1 }];
+    // The same note picked again before the last one died can sound like one long note.
+    let after = at;
+    while (at > this.from && after < this.to && notes[after] === notes[at - 1]) after++;
+    if (is(after)) return [{ at: after + 1, shift, run: run + 1, sure: 0 }];
+    return at < this.at && is(at + 1) ? [{ at: at + 2, shift, run: run + 1, sure: 0 }] : [];
   }
 }
