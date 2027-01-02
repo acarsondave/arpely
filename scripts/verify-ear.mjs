@@ -137,6 +137,8 @@ const PARTS = {
     check(`the first note${low ? ', an octave down,' : ''} is right`, await until(page, 'Now sing the 5th'), await words(page));
     await page.waitForTimeout(500);
     await string(page, a);
+    check('one string could be a steady voice', !(await until(page, 'Sing the 5th first', 1500)), await words(page));
+    await string(page, a);
     check('the guitar is not taken for singing', await until(page, 'Sing the 5th first'), await words(page));
     await voice(page, b - low);
     check('then the guitar', await until(page, 'Now play the first note'), await words(page));

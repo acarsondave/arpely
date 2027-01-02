@@ -2,7 +2,7 @@
 import { HeldNotes, type HeldNote } from 'ear-engine';
 import type { GuitarPitch } from '../app/guitarPitch';
 import type { Ears } from '../ear/stage';
-import { isPlayed, isSung, type Held } from '../ear/turn';
+import { isPlayed, isSung, isSurelyString, type Held } from '../ear/turn';
 import type { DrillLog } from './diagnostics';
 import type { AudioInput } from './input';
 import { SampleClock } from './sampleClock';
@@ -53,6 +53,8 @@ export class EarListener {
   /** For the diagnostics: the lowest odds of a voice while the note lasted, and whether the exercise ever took it for a string. */
   private low = 1;
   private string = false;
+  /** The note began where singing was asked for. */
+  private singing = false;
   private readonly log: () => Pick<DrillLog, 'event'> | null;
 
   constructor(input: Pick<AudioInput, 'clock' | 'onBlock'>, pitch: GuitarPitch, log: () => Pick<DrillLog, 'event'> | null = () => null) {
@@ -91,7 +93,8 @@ export class EarListener {
     this.last = null;
     if (!last || last.sec < PICKED_SEC) return;
     const hundredth = (x: number) => Math.round(x * 100) / 100;
-    const as = this.string ? 'string' : isSung(last) && last.sec >= SUNG_SEC ? 'voice' : 'neither';
+    const sung = last.sec >= SUNG_SEC && (this.singing ? !isSurelyString(last) : isSung(last));
+    const as = this.string ? 'string' : sung ? 'voice' : 'neither';
     this.log()?.event({ kind: 'held', midi: hundredth(last.midi), ms: Math.round(last.sec * 1000), voice: hundredth(last.voice), low: hundredth(this.low), by: last.of.by, as });
   }
 
@@ -124,10 +127,12 @@ export class EarListener {
       this.last = note;
       this.told = false;
       this.string = false;
+      this.singing = this.ears.guitarNext?.() === false;
       this.low = 1;
     }
     if (!note) return;
-    this.string ||= isPlayed(note);
+    // Where singing is asked for only a sure string is one, and its last look decides (Strings in src/ear/turn.ts).
+    this.string = this.singing ? isSurelyString(note) && note.sec >= SUNG_SEC : this.string || isPlayed(note);
     if (note.sec >= PICKED_SEC) this.low = Math.min(this.low, note.voice);
     if (this.told) return;
     if ((note.of.by === 'string' && note.sec >= PICKED_SEC) || (note.voice < LIKELY_STRING && note.sec >= LIKELY_SEC)) {
