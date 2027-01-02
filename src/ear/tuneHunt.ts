@@ -127,13 +127,13 @@ export class TuneHunt extends Stage<TuneState> {
   private take(midi: number): void {
     if (!this.finding) return;
     const last = this.follower.hear(midi), { at } = this.follower;
-    if (last !== 'wrong') this.set({ fitted: this.state.fitted + 1 });
+    const fitted = this.state.fitted + Number(last !== 'wrong');
     if (this.state.phase === 'find') {
-      this.set({ at, best: Math.max(this.state.best, at), last });
+      this.set({ at, best: Math.max(this.state.best, at), last, fitted });
       if (this.follower.done) this.got();
     } else {
       this.fromMemory = Math.max(this.fromMemory, at);
-      this.set({ at, last });
+      this.set({ at, last, fitted });
       if (this.follower.done) this.finish();
     }
   }

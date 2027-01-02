@@ -227,6 +227,9 @@ export class TuneFollower {
   wrong = 0;
   private shift: number | null = null;
   private places: Place[] = [];
+  /** The last note heard, and how many times it was struck running. */
+  private last = NaN;
+  private strikes = 0;
   /** The phrase being found, as the notes it lies between; all of them for the whole tune. */
   private from = 0;
   private to: number;
@@ -252,15 +255,19 @@ export class TuneFollower {
   /** What the note did: moved the tune on, was not the next one, or was one he already has, on the way back to it. */
   hear(midi: number): 'right' | 'wrong' | 'again' {
     if (this.done) this.restart();
-    const note = midi - this.startMidi, { at, shift } = this, start = note - this.tune.notes[this.from]!;
+    const note = midi - this.startMidi, { at, shift } = this, start = note - this.tune.notes[this.from]!, second = note - this.tune.notes[1]!;
+    this.strikes = note === this.last ? this.strikes + 1 : 1;
+    this.last = note;
     this.places = this.places.flatMap((p) => this.next(p, note));
     if (start % 12 === 0) this.places.push({ at: this.from + 1, shift: start, run: 1, sure: 1 });
-    // From the last note found, or from the one before it, struck again to go on. Left out when he may be starting over.
-    if (shift !== null && !this.places.some((p) => p.shift === shift && p.sure >= 2)) {
-      for (const back of [at, at - 1]) if (back >= this.from) this.places.push(...this.next({ at: back, shift, run: 0, sure: back === at ? 0.25 : 0 }, note));
+    if (shift !== null) {
+      // On from the last note found: surer each time he strikes the next one. Or from that last one struck again, unless he may be starting over.
+      const over = this.places.some((p) => p.shift === shift && p.sure >= 2);
+      this.places.push(...this.next({ at, shift: at === 1 && second % 12 === 0 ? second : shift, run: 0, sure: this.strikes - 0.75 }, note));
+      if (!over && at > this.from) this.places.push(...this.next({ at: at - 1, shift, run: 0, sure: 0 }, note));
     }
-    // Another octave takes three notes to believe, but the very first pluck can be heard an octave off.
-    const heard = this.places.filter((p) => p.shift === shift || p.sure >= 3 || at <= 1);
+    // Another octave takes three notes to believe. The very first pluck can be heard an octave off, so it is believed again at once.
+    const heard = this.places.filter((p) => p.shift === shift || p.sure >= 3 || (at <= 1 && p.at === 1));
     if (!heard.length) {
       this.wrong++;
       return 'wrong';
