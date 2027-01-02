@@ -1,4 +1,4 @@
-import { newId, patternName, type DayLog, type DrillKind, type Routine, type Task } from './model';
+import { newId, patternName, type DayLog, type DrillKind, type Routine, type RoutineVersion, type Task } from './model';
 
 /** What the task editor and quick-add produce before the split. */
 export type TaskDraft = {
@@ -76,12 +76,12 @@ const chordSet = (chords: readonly string[] = []) => [...new Set(chords)].sort()
 
 /**
  * Whether a saved task is what was practised before, so it keeps the id, and with it today's tick and its best.
- * A pair is its chords, whatever the title says: older accounts name one "Changes · G ↔ C".
+ * A pair is its chords, whatever the title says: older accounts name one "Changes · G ↔ C". A new length is still
+ * the same exercise: each mark has the length it was played for.
  */
 const sameExercise = (a: Task, b: Task) =>
   (a.title === b.title || (a.drill === 'changes' && a.chords?.length === 2)) &&
   a.drill === b.drill &&
-  a.seconds === b.seconds &&
   a.tempo === b.tempo &&
   a.strum === b.strum &&
   chordSet(a.chords) === chordSet(b.chords);
@@ -106,6 +106,18 @@ export const movedPick = (pick: string[], taskId: string, tasks: Task[]) => pick
 export function hasUnkept(routine: Routine, kept: Routine, days: ReadonlyMap<string, DayLog>): boolean {
   const held = new Set(kept.tasks.map((t) => t.id));
   return routine.tasks.some((t) => !held.has(t.id) && [...days.values()].some((d) => d.marks[t.id]));
+}
+
+/**
+ * The versions, of these newest first, that past days read a name and chords from: each is the newest to hold
+ * some marked task that no routine has any more.
+ */
+export function stillNeeded(versions: readonly RoutineVersion[], routines: readonly Routine[], days: ReadonlyMap<string, DayLog>): Set<string> {
+  const unnamed = new Set([...days.values()].flatMap((d) => Object.keys(d.marks)));
+  // Every task is taken off the list, so this can't stop at the first match.
+  const names = (r: Routine) => r.tasks.filter((t) => unnamed.delete(t.id)).length > 0;
+  routines.forEach(names);
+  return new Set(versions.filter((v) => names(v.routine)).map((v) => v.id));
 }
 
 /**

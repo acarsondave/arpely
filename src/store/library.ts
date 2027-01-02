@@ -18,7 +18,7 @@ import {
   type Undo,
   QUICK_MINUTES,
 } from './model';
-import { hasUnkept, movedPick } from './editTask';
+import { hasUnkept, movedPick, stillNeeded } from './editTask';
 import { addRuns, type EarLog, type EarRun } from '../ear/path';
 import { earKey } from './earLog';
 import { snapshot } from './snapshot';
@@ -27,7 +27,7 @@ import { snapshot } from './snapshot';
 export const UNDO_MS = 8000;
 /** Edits closer together than this share one "before an edit" version, so typing doesn't flood history. */
 const EDIT_WINDOW_MS = 10 * 60_000;
-/** Oldest versions beyond this many are dropped as new ones are kept. */
+/** Oldest versions beyond this many are dropped as new ones are kept, unless a past day needs one (stillNeeded). */
 const HISTORY_CAP = 50;
 
 export class LimitError extends Error {
@@ -196,16 +196,15 @@ export class Library {
     const now = this.now();
     const recent = s.history.find((v) => v.routineId === before.id && v.reason === 'edit' && now - v.at < EDIT_WINDOW_MS);
     if (recent && !hasUnkept(before, recent.routine, s.days)) return { ops: [], history: s.history };
-    return this.keep(s.history, { id: newId(), routineId: before.id, reason: 'edit', at: now, routine: before });
+    return this.keep(s, { id: newId(), routineId: before.id, reason: 'edit', at: now, routine: before });
   }
 
-  private keep(history: RoutineVersion[], v: RoutineVersion): { ops: Op[]; history: RoutineVersion[] } {
-    const all = [v, ...history];
-    const dropped = all.slice(HISTORY_CAP);
-    return {
-      ops: [{ store: 'history', key: v.id, value: v }, ...dropped.map((d): Op => ({ store: 'history', key: d.id }))],
-      history: all.slice(0, HISTORY_CAP),
-    };
+  private keep(s: LibraryState, v: RoutineVersion): { ops: Op[]; history: RoutineVersion[] } {
+    const all = [v, ...s.history];
+    const needed = stillNeeded(all, s.routines, s.days);
+    const stays = (x: RoutineVersion, i: number) => i < HISTORY_CAP || needed.has(x.id);
+    const dropped = all.filter((x, i) => !stays(x, i)).map((d): Op => ({ store: 'history', key: d.id }));
+    return { ops: [{ store: 'history', key: v.id, value: v }, ...dropped], history: all.filter(stays) };
   }
 
   /** Replaces one routine's record (keeping a version first) and swaps it into state. */
@@ -265,7 +264,7 @@ export class Library {
       const routine = this.routine(s, id);
       const at = this.now();
       const versionId = newId();
-      const kept = this.keep(s.history, { id: versionId, routineId: id, reason: 'delete', at, routine });
+      const kept = this.keep(s, { id: versionId, routineId: id, reason: 'delete', at, routine });
       const wasActive = s.active === id;
       const routines = s.routines.filter((r) => r.id !== id);
       const active = wasActive ? (routines[0]?.id ?? null) : s.active;

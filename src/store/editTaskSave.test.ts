@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { taskIndex } from '../progress/derive';
 import { openDb } from './db';
-import { withChords } from './editTask';
+import { draftOf, savedAs, withChords } from './editTask';
 import { Library, scoreHistory } from './library';
 import type { Task } from './model';
 
@@ -31,5 +31,49 @@ it('starts a best again on other chords, and keeps the old pair’s days and Qui
   expect(s.quick[id]).toEqual([next.id, 'y']);
   await lib.load();
   expect(lib.get().quick[id]).toEqual([next.id, 'y']);
+  (await db).close();
+});
+
+it('names every past day however many edits follow, and lets go of versions no day needs', async () => {
+  const db = openDb('edits');
+  let now = new Date(2026, 5, 18, 20).getTime();
+  const lib = new Library(
+    () => db,
+    () => now,
+  );
+  await lib.load();
+  const id = await lib.createRoutine({ name: 'Module 1', tasks: [task('first'), task('last')] });
+  await lib.markDone(['first']);
+  await lib.deleteTask(id, 'first');
+  // A day between edits, so each keeps a version of its own. Every tenth task added is played before it goes.
+  for (let i = 0; i < 60; i++) {
+    now += 86_400_000;
+    await lib.addTasks(id, [task(`t${i}`)]);
+    if (i % 10 === 0) await lib.markDone([`t${i}`]);
+    now += 86_400_000;
+    await lib.deleteTask(id, `t${i}`);
+  }
+  await lib.load();
+  const s = lib.get();
+  const marked = [...s.days.values()].flatMap((d) => Object.keys(d.marks));
+  expect(marked).toEqual(['first', 't0', 't10', 't20', 't30', 't40', 't50']);
+  expect(marked.map((m) => taskIndex(s).get(m)?.task.title)).toEqual(marked);
+  // The newest 50 hold t40 and t50; the five before them each need one older version.
+  expect(s.history).toHaveLength(50 + 5);
+  (await db).close();
+});
+
+it('keeps a task’s best and today’s tick when only its length changes', async () => {
+  const db = openDb('length');
+  const lib = new Library(() => db);
+  await lib.load();
+  const strum: Task = { ...task('x'), drill: 'pattern', seconds: 300 };
+  const id = await lib.createRoutine({ name: 'Module 6', tasks: [strum] });
+  await lib.markDone(['x'], { score: { value: 92, unit: '%' } });
+  await lib.replaceTask(id, 'x', savedAs(strum, { ...draftOf(strum, ''), blocks: [{ name: '', seconds: 180 }] }));
+  const s = lib.get();
+  expect(s.routines[0]?.tasks).toMatchObject([{ id: 'x', seconds: 180 }]);
+  expect(scoreHistory(s, 'x', '%').best).toBe(92);
+  expect([...s.days.values()][0]?.marks.x?.seconds).toBe(300);
   (await db).close();
 });
