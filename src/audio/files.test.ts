@@ -99,6 +99,12 @@ test('Safari before 16.4, which can’t say it is in a press, readies them in th
   await (await files.openFile(file)).start();
 });
 
+test('the player gets the whole file, and never has to ask the page for more', async () => {
+  press();
+  const s = await files.openFile(new Blob(['sound'], { type: 'audio/wav' }));
+  expect((s.el as unknown as FakeAudio).src).toBe(`data:audio/wav;base64,${btoa('sound')}`);
+});
+
 test('an element is used again once its sound is over', async () => {
   press();
   for (let i = 0; i < 20; i++) {

@@ -87,6 +87,18 @@ export type FileSound = {
   halted: () => boolean;
 };
 
+/**
+ * The whole file as an address. Of a blob: address Safari's player asks the page for each piece, and when a play() comes
+ * before the last one, the page can be waiting for the player: both then stand still until the player gives up, 10 s later.
+ */
+const address = (file: Blob) =>
+  new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as string);
+    reader.onerror = () => fail(new SoundProblem('stuck', { cause: reader.error }));
+    reader.readAsDataURL(file);
+  });
+
 /** Loads `url`, again if it fails. */
 async function load(el: HTMLAudioElement, url: string) {
   for (let tries = LOAD_TRIES; ; tries--) {
@@ -104,8 +116,8 @@ async function load(el: HTMLAudioElement, url: string) {
 /** Puts a file on an element, ready to start. `ended` is called when it has played to its end or the Mac paused it. */
 export async function openFile(file: Blob, ended?: () => void): Promise<FileSound> {
   unlockFiles();
+  const url = await address(file);
   const el = idle.pop() ?? new Audio();
-  const url = URL.createObjectURL(file);
   let freed = false;
   let started = false;
   let noticed = 0;
@@ -119,7 +131,6 @@ export async function openFile(file: Blob, ended?: () => void): Promise<FileSoun
     el.pause();
     el.removeAttribute('src');
     el.load();
-    URL.revokeObjectURL(url);
     idle.push(el);
   };
   el.volume = 1;
