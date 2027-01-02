@@ -25,8 +25,14 @@ describe('what paints before the app', () => {
     sessionStorage.clear();
   });
 
+  /** What the last load listens for. A real reload takes it along; here every load shares one window. */
+  let heard: Parameters<typeof window.addEventListener>[] = [];
   const run = () => {
+    for (const [type, listener, options] of heard) window.removeEventListener(type, listener, options);
+    const add = vi.spyOn(window, 'addEventListener');
     new Function(script)();
+    heard = add.mock.calls.slice() as typeof heard;
+    add.mockRestore();
   };
   /** The app's module script failing to load. */
   const missing = () => {
@@ -89,6 +95,14 @@ describe('what paints before the app', () => {
     window.dispatchEvent(new Event('pagehide'));
     page.removeAttribute('data-app');
     expect(failedLoad(missing)).toBe(4);
+  });
+
+  it('keeps counting when the app starts while the page is already loading again', () => {
+    expect(failedLoad(missing)).toBe(4);
+    page.setAttribute('data-app', '');
+    window.dispatchEvent(new Event('pagehide'));
+    page.removeAttribute('data-app');
+    expect(failedLoad(missing)).toBe(10);
   });
 
   it('keeps out of a script that is not its own', () => {

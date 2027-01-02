@@ -15,6 +15,7 @@
   // For this tab, so that it outlives the reload and the tries come to an end.
   var KEY = 'arpely.loads';
   var failed = false;
+  var leaving = false;
   function started() {
     return root.hasAttribute('data-app');
   }
@@ -42,13 +43,15 @@
     }
     setTimeout(function () {
       if (started()) return;
-      if (tries >= TRIES) stop();
-      else location.reload();
+      if (tries >= TRIES) return stop();
+      leaving = true;
+      location.reload();
     }, tries && tries < TRIES ? AGAIN_MS : WAIT_MS);
   }
-  // However late the app came up, the next release gets all its tries.
+  // However late the app came up, the next release gets all its tries. Not when it comes up while this script's own
+  // reload is under way: forgetting the count then would let the page load itself for ever.
   window.addEventListener('pagehide', function () {
-    if (started()) forget();
+    if (started() && !leaving) forget();
   });
   window.addEventListener('error', function (e) {
     var t = e.target;
