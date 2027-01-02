@@ -35,7 +35,7 @@
     "scripts/verify-art.mjs": 127,
     "scripts/verify-art.test.mjs": 51,
     "scripts/verify-checks.mjs": 328,
-    "scripts/verify-ear.mjs": 373,
+    "scripts/verify-ear.mjs": 375,
     "scripts/verify-focus.mjs": 88,
     "scripts/verify-headers.mjs": 87,
     "scripts/verify-install.mjs": 75,
