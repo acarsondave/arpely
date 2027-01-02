@@ -20,9 +20,9 @@ export const stored = (page, store) =>
 export const secondsLeft = (page) => page.evaluate(() => /(\d):(\d\d)/.exec(document.querySelector('main')?.textContent ?? '')?.slice(1).map(Number) ?? []).then(([m, s]) => m * 60 + s);
 export const logOf = async (page) => Object.entries(await stored(page, 'meta')).flatMap(([k, v]) => (k.startsWith('earLog:') ? Object.values(v) : []));
 /** What a part left in the log. It is written as the screen closes, which takes a moment. */
-export async function keptRun(page, kind) {
+export async function keptRun(page, kind, is = () => true) {
   for (let i = 0; i < 30; i++) {
-    const run = (await logOf(page)).find((r) => r.kind === kind);
+    const run = (await logOf(page)).find((r) => r.kind === kind && is(r));
     if (run) return run;
     await page.waitForTimeout(100);
   }

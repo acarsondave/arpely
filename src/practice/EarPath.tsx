@@ -173,9 +173,9 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
 
   // It ends once: moving on takes this screen away, which would otherwise keep the same answers again.
   const [ended] = useState(() => new Set<object>());
-  /** From memory: when the last new note of the tune came back, on the same clock as `past`. */
+  /** From memory: when the last right note came, also after starting over, on the same clock as `past`. */
   const [cameBack, setCameBack] = useState(-Infinity);
-  const newNote = useEffectEvent(() => setCameBack(past));
+  const rightNote = useEffectEvent(() => setCameBack(past));
   const close = (made: NonNullable<typeof stage>) => {
     if (ended.has(made)) return undefined;
     ended.add(made);
@@ -212,11 +212,10 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
         note();
         it.subscribe(note);
         if (it instanceof TuneHunt && it.state.recall) {
-          let most = 0;
+          let was = 0;
           it.subscribe(() => {
-            const right = it.run(0)?.right ?? 0;
-            if (right > most) newNote();
-            most = right;
+            if (it.state.at > was) rightNote();
+            was = it.state.at;
           });
         }
         // The last answer stays up long enough to be read, and heard when it was wrong.

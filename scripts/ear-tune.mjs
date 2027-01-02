@@ -1,6 +1,6 @@
 // Finding a tune by ear, for `npm run verify:ear -- tune`: with a microphone, without one, and an earlier tune from memory.
 import { TUNES, midiAt, noteName, tab } from '../src/ear/notes.ts';
-import { five, keptRun, logOf, press, secondsLeft, string, until, words } from './ear-page.mjs';
+import { five, keptRun, press, secondsLeft, string, until, words } from './ear-page.mjs';
 
 const MARY = TUNES[0];
 const SPOTS = tab(MARY, 0);
@@ -205,14 +205,15 @@ export function tuneParts({ open, held, check, desk, sizes, log, at }) {
       const spent = async (sec) => { while (from - (await secondsLeft(page)) < sec) await page.waitForTimeout(200); };
       const there = async (when) => check(when, (await page.getByRole('button', { name: 'First note' }).count()) === 1, await words(page));
       await spent(50);
-      await play(page, 0, 3);
+      await play(page, 0, 2);
       await spent(66);
       await there('a minute is over and he is still at it');
-      await play(page, 3, 5);
+      await play(page, 0, 2);
       await spent(80);
-      await there('each new note gives him time');
-      check('without one it ends', await page.getByRole('button', { name: 'First note' }).waitFor({ state: 'detached', timeout: 20_000 }).then(() => true, () => false), await words(page));
-      const run = (await logOf(page)).find((r) => r.recall);
+      await there('each right note gives him time, also when he starts over');
+      await play(page, 2, 5);
+      check('without one it ends', await page.getByRole('button', { name: 'First note' }).waitFor({ state: 'detached', timeout: 40_000 }).then(() => true, () => false), await words(page));
+      const run = await keptRun(page, 'tune', (r) => r.recall);
       check('kept: 5 of 26', run?.right === 5 && run.asked === 26, JSON.stringify(run));
       return { ctx, errors };
     },
