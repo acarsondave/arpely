@@ -42,8 +42,9 @@ Choices that someone could undo by accident, with the reason for each. If you wa
 - **The microphone belongs to the surface that turned it on.** `src/audio/lease.ts` turns it off on close only if that surface started it.
 - **A tune is found one line at a time: hear it, sing it, find it.** Then the whole of it without the tab. The microphone is closed while the player sings, so a voice can't be marked as a string.
 - **A found note is drawn where the tune's tab has it.** The microphone knows the pitch and not the string. The exercise stays in one position, which its first note names, so one place per pitch is right for a hand that stays there.
+- **Starting a tune over costs nothing, and a lost note may cost one more try.** Going on with one note unheard and starting over can sound alike. Only notes that were played are written, so a note the microphone lost isn't filled in.
 - **Only found notes are drawn or read out.** The tab marks when the next note comes, never where it is. A replay lights up found notes only.
-- **The last tune comes back on a later day, once, from memory.** Bringing it back is what makes it stay.
+- **The last tune comes back on a later day, from memory, until it was played whole.** Bringing it back is what makes it stay.
 
 ## Coach voice
 

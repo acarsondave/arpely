@@ -19,6 +19,8 @@ export interface TuneState extends Replayed {
   at: number;
   /** The notes found, which are the ones written down. */
   best: number;
+  /** How many notes fitted: the right ones, and those he played again on the way back to them. */
+  fitted: number;
   last: 'right' | 'wrong' | 'again' | null;
   /** The phrase's tab is open before it is found. */
   shown: boolean;
@@ -34,7 +36,7 @@ export class TuneHunt extends Stage<TuneState> {
   private fromMemory = 0;
   constructor(io: EarIo, part: Part) {
     const tune = TUNES.find((t) => t.id === part.tune) ?? TUNES[0]!, place = part.place ?? 0, start = tune.starts[place], recall = !!part.recall;
-    super(io, { tune, place, start, phase: recall ? 'whole' : 'pick', phrase: 0, from: 0, to: 0, at: 0, best: 0, last: null, shown: false, peeked: false, playing: false, quiet: !io.listen, recall, ...FRESH });
+    super(io, { tune, place, start, phase: recall ? 'whole' : 'pick', phrase: 0, from: 0, to: 0, at: 0, best: 0, fitted: 0, last: null, shown: false, peeked: false, playing: false, quiet: !io.listen, recall, ...FRESH });
     this.follower = new TuneFollower(tune, midiAt(start));
     this.hear({ picked: (midi) => this.take(midi), guitarNext: () => this.finding });
   }
@@ -125,12 +127,13 @@ export class TuneHunt extends Stage<TuneState> {
   private take(midi: number): void {
     if (!this.finding) return;
     const last = this.follower.hear(midi), { at } = this.follower;
+    const fitted = this.state.fitted + Number(last !== 'wrong');
     if (this.state.phase === 'find') {
-      this.set({ at, best: Math.max(this.state.best, at), last });
+      this.set({ at, best: Math.max(this.state.best, at), last, fitted });
       if (this.follower.done) this.got();
     } else {
       this.fromMemory = Math.max(this.fromMemory, at);
-      this.set({ at, last });
+      this.set({ at, last, fitted });
       if (this.follower.done) this.finish();
     }
   }
