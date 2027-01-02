@@ -26,6 +26,17 @@ export const isSurelyString = (n: Held): boolean => n.voice <= SURE_STRING;
 /** A likely string is given longer than a sure one: most voices show by then. */
 export const isPlayed = (n: Held): boolean => (n.voice <= SURE_STRING && n.sec >= PLAYED_SEC) || (n.voice < LIKELY_STRING && n.sec >= LIKELY_SEC);
 
+/** Strings where singing is asked for. A steady voice now and then reads as a sure string, so nobody is told to sing before a second one. */
+export class Strings {
+  private first: Held | null = null;
+  /** True for a sure string that is not the first. The first is looked at again: it may have turned out to be a voice. */
+  again(note: Held): boolean {
+    if (this.first && this.first !== note && isSurelyString(this.first)) return true;
+    this.first = note;
+    return false;
+  }
+}
+
 /** After this many different notes that were not the first one, go on: he will hear it on the guitar. */
 const ROOT_TRIES = 4;
 
@@ -76,6 +87,7 @@ export class Turn {
   private played = false;
   private playedRoot = 0;
   private spent: Held | null = null;
+  private strings = new Strings();
   private tries: Held[] = [];
   readonly question: Question;
   constructor(question: Question) {
@@ -120,16 +132,20 @@ export class Turn {
   private to(phase: Phase, used: Held | null): void {
     this.phase = phase;
     this.spent = used;
+    this.strings = new Strings();
     this.hint = null;
     this.fretsOff = null;
   }
 
+  /** A note that could be either is taken for singing. */
+  private isString(note: Held): boolean {
+    if (!isSurelyString(note)) return false;
+    if (this.strings.again(note)) this.hint = 'sing-first';
+    return true;
+  }
+
   private singRoot(note: Held): void {
-    if (note.sec < SUNG_SEC) return;
-    if (!isSung(note)) {
-      this.hint = 'sing-first';
-      return;
-    }
+    if (note.sec < SUNG_SEC || this.isString(note)) return;
     const off = offBy(note.midi, this.question.rootMidi);
     if (Math.abs(off) <= VOICE_OK) {
       this.sungRoot = note.midi;
@@ -146,11 +162,7 @@ export class Turn {
   }
 
   private singNext(note: Held): void {
-    if (note.sec < SUNG_SEC) return;
-    if (!isSung(note)) {
-      this.hint = 'sing-first';
-      return;
-    }
+    if (note.sec < SUNG_SEC || this.isString(note)) return;
     // The first note was skipped: an octave is judged from the one that was heard. That note itself, or one below it, is only the start.
     if (this.sungRoot === null && this.question.interval === 'P8' && Math.abs(offBy(note.midi, this.question.rootMidi)) <= VOICE_OK) {
       const up = note.midi - this.question.rootMidi > 6;
@@ -160,6 +172,8 @@ export class Turn {
       this.hint = 'same-note';
       return;
     }
+    // This one is scored: what could be a string counts when it is right, and is never a wrong answer.
+    if (!isSung(note) && Math.abs(judgeSung(this.question.interval, this.question.rootMidi, this.sungRoot, note.midi)) > VOICE_OK) return;
     this.sungNext = note.midi;
     this.to('play-root', note);
   }

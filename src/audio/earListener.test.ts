@@ -132,6 +132,17 @@ describe('EarListener', () => {
     expect(event.mock.calls).toEqual([[expect.objectContaining({ kind: 'held', voice: 0.5, as: 'neither' })]]);
   });
 
+  it('records by the singing rule where singing is asked for: too short is neither, a sure string is a string', () => {
+    const { input, sing } = room();
+    const event = vi.fn();
+    new EarListener(input, { up: 0, refHz: 440 }, () => ({ event })).hear({ held: () => undefined, guitarNext: () => false });
+    sing(55, 0.3, { fall: 3 });
+    sing(null, 0.4);
+    sing(55, 1, { fall: 3 });
+    sing(null, 0.4);
+    expect(event.mock.calls).toEqual([[expect.objectContaining({ as: 'neither' })], [expect.objectContaining({ as: 'string' })]]);
+  });
+
   it('stops listening when told to', () => {
     const { input, sing } = room();
     const held = vi.fn();

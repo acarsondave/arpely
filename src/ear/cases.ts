@@ -114,6 +114,8 @@ export const cases: readonly (readonly [string, () => void])[] = [
   }],
   ['a string is not singing, and singing is not a string', () => {
     const t = turn(C3, string(48, 0.6));
+    same([t.phase, t.hint], ['sing-root', null], 'one could be a steady voice');
+    t.hear(string(48, 0.6));
     same([t.phase, t.hint], ['sing-root', 'sing-first']);
     const played = turn(C3, voice(48), voice(55), voice(48));
     same(played.phase, 'play-root');
@@ -124,6 +126,19 @@ export const cases: readonly (readonly [string, () => void])[] = [
     same([t.phase, t.verdict().right, t.verdict().guitar], ['done', true, true]);
     const early = turn(C3, voice(48), voice(55), { ...unsure(48), sec: 0.4 });
     same(early.phase, 'play-root', 'not before there was time to tell');
+  }],
+  ['singing that could be a string is judged by its pitch, and never blamed', () => {
+    const unsure = (midi: number): Held => ({ midi, sec: 0.6, voice: 0.2 });
+    same(turn(C3, unsure(50)).hint, 'lower');
+    same(turn(C3, unsure(48), unsure(55)).verdict().right, true);
+    const t = turn(C3, unsure(48), unsure(53));
+    same([t.phase, t.hint, t.sungNext], ['sing-next', null, null]);
+    const late = { midi: 48, sec: 0.5, voice: 0.05 }, grown = turn(C3, late);
+    late.voice = 0.4; grown.hear(late);
+    same([grown.phase, grown.hint], ['sing-next', null], 'it turned out to be a voice');
+    const one = { midi: 50, sec: 0.5, voice: 0.05 }, two = turn(C3, one);
+    one.voice = 0.4; two.hear(string(48, 0.6));
+    same(two.hint, null, 'the first string was none');
   }],
   ['a wrong fret says how far, and the note is still asked for', () => {
     const t = turn(C3, voice(48), voice(55), string(48), string(54));
@@ -277,6 +292,7 @@ export const cases: readonly (readonly [string, () => void])[] = [
     const r = room(), find = new FindNote(r.io);
     r.sing(47); same([find.state.phase, find.state.there], ['hum', true]);
     r.wait(3); same(r.played.at(-1)!.notes[0]!.midi, 47);
+    r.play(47, 0.6); same([find.state.hint, find.state.there], [null, false], 'one could be a steady voice');
     r.play(47, 0.6); same([find.state.hint, find.state.there], ['sing-first', false], 'the guitar is no voice');
     r.sing(45); same(find.state.hint, 'higher');
     r.sing(47.3);

@@ -5,7 +5,7 @@ import {
   type HeardPair, type IntervalId, type Question, type Range, type Song,
 } from './notes';
 import { knownWith, type EarRun, type Part } from './path';
-import { Turn, VOICE_OK, isSurelyString, offBy, type Held, type Hint, type Phase, type Verdict } from './turn';
+import { Strings, Turn, VOICE_OK, isSurelyString, offBy, type Held, type Hint, type Phase, type Verdict } from './turn';
 import { FRESH, Stage, pairSound, songSound, type EarIo, type Replayed, type Sound } from './stage';
 
 export { songSound, type EarIo, type Ears, type Sound } from './stage';
@@ -20,10 +20,11 @@ export class FindNote extends Stage<FindState> {
   private want = 0;
   private spent: Held | null = null;
   private late = false;
+  private strings = new Strings();
   private readonly sung: number[] = [];
   constructor(io: EarIo) {
     super(io, { phase: 'hum', n: 0, of: AROUND.length, hint: null, there: false, playing: false, ...FRESH });
-    this.hear({ held: (note) => this.take(note) });
+    this.hear({ held: (note) => this.take(note), guitarNext: () => false });
   }
 
   again(): void {
@@ -49,7 +50,7 @@ export class FindNote extends Stage<FindState> {
   private take(note: Held | null): void {
     if (!note || note === this.spent || note.sec < 0.45 || this.state.there) return;
     if (isSurelyString(note)) {
-      if (this.state.hint !== 'sing-first') this.set({ hint: 'sing-first' });
+      if (this.strings.again(note) && this.state.hint !== 'sing-first') this.set({ hint: 'sing-first' });
       return;
     }
     if (this.state.phase === 'hum') {
@@ -79,6 +80,7 @@ export class FindNote extends Stage<FindState> {
   }
   private next(): void {
     this.clear();
+    this.strings = new Strings();
     this.want = Math.round(this.centre + AROUND[this.state.n]!);
     this.set({ playing: true, hint: null });
     this.after(this.io.play(this.wanted()), () => this.set({ playing: false }));
