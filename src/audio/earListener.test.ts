@@ -93,6 +93,22 @@ describe('EarListener', () => {
     expect(picked.mock.calls).toEqual([[52]]);
   });
 
+  it('takes no note he was still singing when the guitar’s turn came, and the string struck after it', () => {
+    for (const before of [0.1, 0.2, 0.3, 0.5]) {
+      const { input, sing } = room();
+      const picked = vi.fn();
+      const from = performance.now() + before * 1000;
+      new EarListener(input, { up: 0, refHz: 440 }).hear({ picked, guitarNext: () => performance.now() >= from });
+      // Steady, as this voice reads as a string.
+      sing(49, before + 0.6, { fall: 1 });
+      sing(null, 0.3);
+      expect(picked).not.toHaveBeenCalled();
+      sing(60, 0.8, { fall: 3 });
+      sing(null, 0.3);
+      expect(picked.mock.calls).toEqual([[60]]);
+    }
+  });
+
   it('records each held note once, as a string or a voice, and the one cut off when it stops', () => {
     const { input, sing } = room();
     const event = vi.fn();
