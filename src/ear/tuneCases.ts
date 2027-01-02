@@ -64,7 +64,7 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     same([at(0, 0, 7, 0, -2, -4, 0), at(2, 0, 6, 0, 0, 0), at(2, 6, 12, 0, 0, 2, 0, 5)], [3, 2, 10], 'the next note stays his to find');
     same([at(0, 20, 26, 0, -2, -2, 0, 0, -2, -4), at(0, 20, 26, -2, -2)], [26, 20], 'going on from his last note, and a line that starts like the end of the one before');
   }],
-  ['the last tune opens the next day, from memory, once', () => {
+  ['the last tune opens the next day, from memory, until it has come back whole', () => {
     const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);
     const plan = (l: typeof log, day: number, sec = 600) => today(l, MONDAY + day * DAY, sec).map((p) => [p.kind, p.recall ?? false, p.tune, p.seconds]);
     same(plan(log, 0)[0]![0], 'learn', 'not on the same day');
@@ -74,7 +74,13 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     hunt.start(); same([hunt.state.phase, r.played[0]!.notes.length], ['whole', 1]);
     for (const n of TUNES[0]!.notes.slice(0, 9)) r.pick(60 + n);
     const run = hunt.run(MONDAY + DAY)!; same([run.recall, run.right], [true, 9]);
-    same(plan(addRuns(log, [run]), 2)[0]![1], false, 'asked for once, however it went');
+    const tried = addRuns(log, [run]), first = (l: typeof log, day: number) => { const [kind, recall, tune] = plan(l, day)[0]!; return recall ? tune : kind; };
+    same([first(tried, 1), first(tried, 2)], ['learn', 'mary'], 'nine notes of it: again, but not on the same day');
+    const more = addRuns(tried, [{ ...found, at: MONDAY + DAY + 1, tune: 'twinkle', right: 14, asked: 14 }]);
+    same(first(more, 2), 'twinkle', 'the newest first');
+    const knew = addRuns(more, [{ at: MONDAY + 2 * DAY, kind: 'tune', tune: 'twinkle', place: 0, right: 14, asked: 14, recall: true }]);
+    same([first(knew, 2), first(knew, 3)], ['learn', 'mary'], 'then the one still owed');
+    same(first(addRuns(knew, [{ ...run, at: MONDAY + 3 * DAY, right: 26 }]), 4), 'learn', 'played whole, it is not asked for again');
   }],
   ['without a microphone he says each phrase himself', () => {
     const r = room(false), hunt = new TuneHunt(r.io, MARY);

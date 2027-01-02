@@ -1,6 +1,6 @@
 // Finding a tune by ear, for `npm run verify:ear -- tune`: with a microphone, without one, and an earlier tune from memory.
 import { TUNES, midiAt, noteName, tab } from '../src/ear/notes.ts';
-import { five, keptRun, press, string, until, words } from './ear-page.mjs';
+import { five, keptRun, press, secondsLeft, string, until, words } from './ear-page.mjs';
 
 const MARY = TUNES[0];
 const SPOTS = tab(MARY, 0);
@@ -194,6 +194,27 @@ export function tuneParts({ open, held, check, desk, sizes, log, at }) {
       check('still known', await until(page, 'You still know it'), await words(page));
       await short(page, 'tune-recalled');
       check('and it moves on by itself', await until(page, '^(?!You still know it)'), await words(page));
+      return { ctx, errors };
+    },
+    // Its minute is over while the tune is still coming back.
+    async 'tune-slow'() {
+      const was = { at: at + 5000, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 };
+      const { ctx, page, errors } = await open({ log: { ...log, t: was }, seconds: 300 });
+      check('from memory', await until(page, 'Play it from memory', 30_000), await words(page));
+      const from = await secondsLeft(page);
+      const spent = async (sec) => { while (from - (await secondsLeft(page)) < sec) await page.waitForTimeout(200); };
+      const there = async (when) => check(when, (await page.getByRole('button', { name: 'First note' }).count()) === 1, await words(page));
+      await spent(50);
+      await play(page, 0, 2);
+      await spent(66);
+      await there('a minute is over and he is still at it');
+      await play(page, 0, 2);
+      await spent(80);
+      await there('each right note gives him time, also when he starts over');
+      await play(page, 2, 5);
+      check('without one it ends', await page.getByRole('button', { name: 'First note' }).waitFor({ state: 'detached', timeout: 40_000 }).then(() => true, () => false), await words(page));
+      const run = await keptRun(page, 'tune', (r) => r.recall);
+      check('kept: 5 of 26', run?.right === 5 && run.asked === 26, JSON.stringify(run));
       return { ctx, errors };
     },
   };

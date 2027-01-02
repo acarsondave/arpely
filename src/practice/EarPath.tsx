@@ -173,6 +173,9 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
 
   // It ends once: moving on takes this screen away, which would otherwise keep the same answers again.
   const [ended] = useState(() => new Set<object>());
+  /** From memory: when the last right note came, also after starting over, on the same clock as `past`. */
+  const [cameBack, setCameBack] = useState(-Infinity);
+  const rightNote = useEffectEvent(() => setCameBack(past));
   const close = (made: NonNullable<typeof stage>) => {
     if (ended.has(made)) return undefined;
     ended.add(made);
@@ -208,6 +211,13 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
         };
         note();
         it.subscribe(note);
+        if (it instanceof TuneHunt && it.state.recall) {
+          let was = 0;
+          it.subscribe(() => {
+            if (it.state.at > was) rightNote();
+            was = it.state.at;
+          });
+        }
         // The last answer stays up long enough to be read, and heard when it was wrong.
         it.subscribe(() => {
           onReplaying(it.state.replaying);
@@ -248,8 +258,10 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
   }, [paused, stage, room]);
 
   // Time up: a question already asked may be answered, a tune or a note to find just ends.
+  // A tune coming back from memory isn't broken off while it comes, up to a minute more.
   const timeUp = !!stage && past >= 0;
-  const waited = !!stage && (past >= GRACE || (timeUp && (stage instanceof TuneHunt || stage instanceof FindNote)));
+  const grace = stage instanceof TuneHunt ? Math.min(LEAST, cameBack + GRACE) : stage instanceof FindNote ? 0 : GRACE;
+  const waited = timeUp && past >= grace;
   useEffect(() => {
     if (timeUp) stage?.timeUp();
   }, [timeUp, stage]);
