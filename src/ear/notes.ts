@@ -233,6 +233,8 @@ export class TuneFollower {
   wrong = 0;
   private shift: number | null = null;
   private places: Place[] = [];
+  /** Where he is if he played on past one note the microphone lost. It writes nothing down; it only keeps his right notes from being called wrong. */
+  private past: Place | undefined;
   /** The last note heard, and how many times it was struck running. */
   private last = NaN;
   private strikes = 0;
@@ -252,13 +254,14 @@ export class TuneFollower {
     this.at = this.from = from;
     this.to = to;
     this.places = [];
+    this.past = undefined;
   }
 
   get done(): boolean {
     return this.at >= this.to;
   }
 
-  /** What the note did: moved the tune on, was not the next one, or was one he already has, on the way back to it. */
+  /** What the note did: moved the tune on, was not the next one, or fitted without moving it: one he already has, or one after a note that was lost. */
   hear(midi: number): 'right' | 'wrong' | 'again' {
     if (this.done) this.restart();
     const note = midi - this.startMidi, { at, shift } = this, start = note - this.tune.notes[this.from]!, second = note - this.tune.notes[1]!;
@@ -274,9 +277,12 @@ export class TuneFollower {
       // Or from that last note struck again, unless he may be starting over.
       if (!over && at > this.from) this.places.push(...this.next({ at: at - 1, shift, run: 0, gaps: [] }, note));
     }
+    const by = shift ?? (second % 12 ? NaN : second);
+    this.past = (this.past && this.next(this.past, note)[0]) ?? (at + 1 < this.to && note - by === this.tune.notes[at + 1] ? { at: at + 2, shift: by, run: 1, gaps: [] } : undefined);
     // Another octave takes three notes to believe, except for the very first note.
     const heard = this.places.filter((p) => p.shift === shift || sure(p) >= 3 || (at <= 1 && p.at === 1));
     if (!heard.length) {
+      if (this.past) return 'again';
       this.wrong++;
       return 'wrong';
     }
@@ -294,6 +300,7 @@ export class TuneFollower {
     this.at = this.from;
     this.shift = null;
     this.places = [];
+    this.past = undefined;
   }
 
   /** Where this note takes him from there. */

@@ -84,6 +84,16 @@ export const tuneCases: readonly (readonly [string, () => void])[] = [
     same(ends(2, 0, 0, 2, 0, 5, 4, 0, 0, 2, 5, 4, 0, 0, 0), 10, 'the next note struck until it counts');
     same(ends(3, 12, ...TUNES[3]!.notes.slice(1)), 14, 'played on after the first note was heard an octave off');
   }],
+  ['a note the microphone lost costs him no wrong ones after it, and a really wrong note is still wrong', () => {
+    for (const t of TUNES) for (const by of [0, 12, -12]) t.notes.forEach((_, lost) => {
+      const f = new TuneFollower(t, 60), at = `${t.id} ${by} lost ${lost}`;
+      t.notes.forEach((n, i) => i === lost || f.done || ok(f.hear(60 + by + n) !== 'wrong', `${at}: note ${i} is called wrong`));
+      for (let n = 0; !f.done && n < 2 * t.notes.length; n++) f.hear(60 + by + t.notes[f.at]!);
+      ok(f.done, `${at}: he can't go on from where the tab stands`);
+    });
+    const f = new TuneFollower(TUNES[0]!, 60), said = [0, -2, -2, 0, 0, 3, -4].map((n) => f.hear(60 + n));
+    same([said, f.at], [['right', 'right', 'again', 'again', 'again', 'wrong', 'right'], 3], 'the tab waits for the lost -4');
+  }],
   ['the last tune opens the next day, from memory, until it has come back whole', () => {
     const found: EarRun = { at: MONDAY, kind: 'tune', tune: 'mary', place: 0, right: 26, asked: 26 }, log = addRuns({}, [...START, found]);
     const plan = (l: typeof log, day: number, sec = 600) => today(l, MONDAY + day * DAY, sec).map((p) => [p.kind, p.recall ?? false, p.tune, p.seconds]);
