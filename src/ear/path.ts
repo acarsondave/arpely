@@ -212,11 +212,12 @@ function main(s: Standing, seconds: number): Part {
 
 /** Seconds for the last tune from memory. A session shorter than three of these has no room for it. */
 const RECALL = 60;
-/** The last tune found, when that was on an earlier day and it has not been asked for since: bringing it back is what makes it stay. */
+/** The newest tune found on an earlier day and not yet played whole from memory since, one a day: one that didn't come back whole is asked for again. */
 function toRecall(runs: readonly EarRun[], now: number): Part | null {
-  const i = runs.findLastIndex((r) => r.kind === 'tune' && !r.recall && !!r.asked && r.right === r.asked), last = runs[i];
-  if (!last?.tune || dayOf(last.at) >= dayOf(now) || runs.slice(i + 1).some((r) => r.recall)) return null;
-  return { kind: 'tune', level: 0, seconds: RECALL, why: 'The last tune, from memory', tune: last.tune, place: last.place ?? 0, recall: true };
+  const day = dayOf(now), whole = (r: EarRun) => r.kind === 'tune' && !!r.asked && r.right === r.asked;
+  if (runs.some((r) => r.recall && dayOf(r.at) >= day)) return null;
+  const last = runs.findLast((r, i) => whole(r) && !r.recall && dayOf(r.at) < day && !runs.slice(i + 1).some((x) => x.recall && x.tune === r.tune && whole(x)));
+  return last?.tune ? { kind: 'tune', level: 0, seconds: RECALL, why: 'The last tune, from memory', tune: last.tune, place: last.place ?? 0, recall: true } : null;
 }
 
 /** Today's practice. Ten minutes is half singing and half a tune; a short one does one of them, with the tune every third time. */
