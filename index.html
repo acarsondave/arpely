@@ -15,10 +15,9 @@
     <style>
       :root { color-scheme: light dark; background: light-dark(#f2f2f7, #0f0f11); }
       :root.light { color-scheme: light; } :root.dark { color-scheme: dark; }
-      /* The default, so no script has to run for it. .no-app (launch.js) and the noscript below turn it round. */
-      #intro, .no-app:not([data-app]) #boot { display: none; }
-      .no-app:not([data-app]) #intro { display: block; }
-      #boot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; background: light-dark(#f2f2f7, #0f0f11); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+      /* The default, so no script has to run for it. Only the noscript below turns it round. */
+      #intro, .boot-stuck { display: none; }
+      #boot { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; align-content: center; gap: 28px; background: light-dark(#f2f2f7, #0f0f11); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
       #boot.is-out { opacity: 0; pointer-events: none; }
       /* Stills that land under the cover skip their own fade: they arrive with the cover's. */
       body:has(#boot) [data-art-group] > div > :not(.art-skel), body:has(#boot) [data-art-group] > picture, body:has(#boot) [data-art-group] > ol { transition: none; }
@@ -31,6 +30,11 @@
       @media (min-width: 1024px) { .boot-art { --mark: 104px; } .boot-string, .boot-ring { width: 480px; } }
       @keyframes boot-in { from { opacity: 0; transform: scale(.96); } }
       @keyframes boot-ring { 0% { opacity: 0; transform: scale(.2, 1); } 12% { opacity: 1; transform: scale(.45, .9); } 70%, 100% { opacity: 0; transform: scale(1, .3); } }
+      /* The app never came, and launch.js has stopped trying. */
+      .no-app:not([data-app]) .boot-stuck { display: grid; justify-items: center; gap: 16px; }
+      .no-app:not([data-app]) :is(.boot-ring, .boot-wait) { display: none; }
+      .boot-stuck { font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', Roboto, system-ui, sans-serif; color: light-dark(#000, #fff); }
+      .boot-stuck a { padding: 0 28px; border-radius: 25px; font-weight: 600; line-height: 50px; text-decoration: none; color: light-dark(#fff, #000); background-color: light-dark(#c93400, #ff9f0a); }
       @media (prefers-reduced-motion: reduce) { .boot-art { animation-name: boot-fade; } .boot-ring { display: none; } }
       @keyframes boot-fade { from { opacity: 0; } }
     </style>
@@ -55,10 +59,11 @@
         <span class="boot-string"></span><span class="boot-ring"></span>
         <svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="boot-clip"><rect width="100" height="100" rx="28" /></clipPath><rect width="100" height="100" rx="28" fill="#c93400" /><g clip-path="url(#boot-clip)" fill="none" stroke="#fff" stroke-linecap="round"><path d="M0 74.9H100" stroke-width="5" opacity=".72" /><g stroke-width="8.6"><circle cx="50" cy="44.5" r="17.5" /><path d="M67.5 27v35" /></g></g></svg>
       </div>
-      <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Loading Arpely</span>
+      <div class="boot-stuck">Arpely couldn’t load<a href="">Try again</a></div>
+      <span class="boot-wait" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap">Loading Arpely</span>
     </div>
     <!-- What a reader or crawler without the app sees; the app removes it when it starts. A browser that
-         runs scripts paints it only when the app never starts (launch.js). -->
+         runs scripts never paints it. -->
     <main id="intro" class="mx-auto max-w-prose px-5 py-12 font-sans text-label">
       <!-- seo:intro -->
     </main>
