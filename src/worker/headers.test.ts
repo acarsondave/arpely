@@ -16,6 +16,11 @@ it('lets a song load the YouTube player, and frames nothing else', () => {
   expect(csp).toContain('frame-src https://www.youtube-nocookie.com');
 });
 
+it('lets sounds and clips made on the page play', () => {
+  const csp = withHeaders(new Response('x'), 'arpely.com').headers.get('Content-Security-Policy')?.split('; ');
+  expect(csp).toContain("media-src 'self' blob: data:");
+});
+
 describe('search by host', () => {
   it('lets search engines read arpely.com', () => {
     expect(robotsOn('arpely.com')).toBeNull();
