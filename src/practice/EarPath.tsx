@@ -173,7 +173,7 @@ function PartRun({ part, log, runs, quiet, paused, past, left, top, acts, title,
 
   // It ends once: moving on takes this screen away, which would otherwise keep the same answers again.
   const [ended] = useState(() => new Set<object>());
-  /** From memory: when a note last fitted, also one played again after starting over, on the same clock as `past`. */
+  /** From memory: when a note last fitted, also one that moved nothing on, on the same clock as `past`. */
   const [cameBack, setCameBack] = useState(-Infinity);
   const fitting = useEffectEvent(() => setCameBack(past));
   const close = (made: NonNullable<typeof stage>) => {

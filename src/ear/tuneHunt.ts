@@ -19,7 +19,7 @@ export interface TuneState extends Replayed {
   at: number;
   /** The notes found, which are the ones written down. */
   best: number;
-  /** How many notes fitted: the right ones, and those he played again on the way back to them. */
+  /** How many notes fitted: the right ones, those he played again on the way back to them, and those after one that was lost. */
   fitted: number;
   last: 'right' | 'wrong' | 'again' | null;
   /** The phrase's tab is open before it is found. */
